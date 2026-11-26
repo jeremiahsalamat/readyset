@@ -1,4 +1,4 @@
-const BUILD = 'fe35f9eaf697';
+const BUILD = '458c915d6364';
 const CACHE = 'readyset-' + BUILD;
 const PAGE = './index.html', ASSETS = ['./manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'], FONT_CACHE = 'readyset-fonts'; // fonts outlive a build: every update used to wipe them
@@ -15,7 +15,8 @@ self.addEventListener('install', e => { e.waitUntil((async () => {
   await keepPage(html); // last: a cache that has the page is complete
   await self.skipWaiting();
 })()); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== REST_CACHE && k !== FONT_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(restLoad).then(r => { if (r && !r.fired) restArm(r); })); });
+// Only ReadySet's own old caches go: username.github.io is one origin for every Pages project of the account.
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('readyset-') && k !== CACHE && k !== REST_CACHE && k !== FONT_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(restLoad).then(r => { if (r && !r.fired) restArm(r); })); });
 // Rest-timer alert. iOS freezes this worker with the page soon after ReadySet leaves the screen,
 // so a banner can only go out in the first seconds after you switch away; on screen, the page chimes
 // instead. The worker is the only one that posts a banner, once per deadline: a page awake in the
@@ -30,6 +31,7 @@ function restArm(r) {
   if (restTimer) { clearTimeout(restTimer); restTimer = null; }
   if (restDone) { restDone(); restDone = null; } // the replaced rest's waitUntil settles
   if (!r) return Promise.resolve();
+  restAt = r.at; // a deadline re-armed from disk is the one a cancel means too
   return new Promise(res => { restDone = res; restTimer = setTimeout(() => { restTimer = null; restDone = null; restFire(r).then(res, res); }, Math.max(0, r.at - Date.now())); });
 }
 async function restFire(r, handed) { // handed: the hidden page says this rest is due
@@ -39,6 +41,7 @@ async function restFire(r, handed) { // handed: the hidden page says this rest i
   if (Date.now() - r.at > 5000) return restSave(null);
   if (!handed) { const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); if (cs.some(c => c.visibilityState === 'visible')) return; } // on screen: the page chimes
   if (self.serviceWorker && self.registration.active && self.registration.active !== self.serviceWorker) return; // a replaced worker: the new one has the deadline
+  if (restOff === r.at) return; // cancelled while the lines above waited (Done, or the page back on screen)
   if (restShown === r.at) return; restShown = r.at; // no await between the check and the set
   await restSave({ at: r.at, fired: 1 });
   await self.registration.showNotification('Rest done', { body: String(r.body || 'Next set').slice(0, 80), tag: 'readyset-rest-' + r.at });

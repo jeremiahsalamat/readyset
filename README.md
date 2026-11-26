@@ -23,7 +23,7 @@ The site is served by GitHub Pages from the `docs/` folder on `main`. To ship a 
 
 ```bash
 python build.py
-node tests/engine_fuzz.js && node tests/app_units.js && node tests/app_behaviour.js && node tests/sw_budget.js && node tests/static_checks.js
+node tests/engine_fuzz.js && node tests/app_units.js && node tests/app_behaviour.js && BLUR_MODEL=W node tests/app_behaviour.js && node tests/sw_budget.js && node tests/static_checks.js
 git status          # only intended files: never a backup file (readyset-backup-*.json) or scratch files
 git add -A
 git commit -m "describe the change"
@@ -32,13 +32,30 @@ git push
 
 `build.py` checks the page (script hashes in the CSP, no attributed script tags, LF only, size
 budget) before it writes anything, so a failed build leaves the last good files in place.
+The built page leaves out the sources' full-line comments, indentation and blank lines (JS and
+CSS; `src/` keeps them): about 17% of the page and a fifth of its gzip. Lines inside a template
+literal or string are kept as written; a source the stripper cannot follow (an unclosed template,
+a string continued with a backslash) stops the build with the file and line.
 
 Pages rebuilds in about a minute. The installed app checks `version.txt` every time it comes to
-the front and reloads itself when a new build is there (immediately when idle, after a tap on the
-banner mid-session); all data lives in storage and survives the reload. Each build carries a
+the front and reloads itself when a new build is there (immediately when idle; mid-session a bar
+offers it, and it installs when the session ends or on a tap); all data lives in storage and survives the reload. Each build carries a
 content hash of the page, worker, manifest and icons (`meta readyset-build`, `docs/version.txt`,
 the service-worker cache name), so an unchanged build never triggers a reload. Never ask the owner to delete and re-add the icon: that
 deletes the data.
+
+If an update breaks the app, go back to the last good build:
+
+```bash
+git revert HEAD     # or: git revert <bad commit>
+python build.py
+node tests/engine_fuzz.js && node tests/app_units.js && node tests/app_behaviour.js && BLUR_MODEL=W node tests/app_behaviour.js && node tests/sw_budget.js && node tests/static_checks.js
+git push
+```
+
+Pages serves the old build in about a minute. The build id is a content hash of its inputs, so a revert gives the earlier
+id exactly; installed phones see a different id and reload to it at the next return, and the data stays in storage. Never
+delete the icon to fix it: back up first, because deleting it deletes the data.
 
 ## Files
 
@@ -58,7 +75,8 @@ tests/            engine_fuzz.js, app_units.js, app_behaviour.js, sw_budget.js, 
 dev/sim/          the training simulators; dev/reviews/ the review reports the rules came from
 ```
 
-Rebuild after editing anything in `src/`:
+Needs Python 3 for the build and Node 18 or newer for the tests and simulators (checked with Python
+3.11 and 3.14 and Node 24); either Python builds the same files. Rebuild after editing anything in `src/`:
 
 ```bash
 python build.py
@@ -97,6 +115,7 @@ erases everything and cannot be undone.
 node tests/engine_fuzz.js
 node tests/app_units.js
 node tests/app_behaviour.js
+BLUR_MODEL=W node tests/app_behaviour.js
 node tests/sw_budget.js
 node tests/static_checks.js
 ```
@@ -109,43 +128,90 @@ a hostile backup (prototype keys, markup in names, out-of-range values, unknown 
 regression checks for every rule in the guide (openers, bonus-rep caps, earned sets, the stop
 rule, calibration guards, the layoff and stall rules, the dial, the readiness triggers, each chronic
 and acute deload signal, the test week and the calibration-off block-end rules, accessory double
-progression), and that the
-reviews never write to a logged session; that the time budget covers only the required work; and
+progression, a test reading just over a max typed off the 2.5 lb grid never lowering it, a block re-read starting
+from the same counts live calibration did, the simulator's lens M failing opener singles over capacity and each miss firing the fatigue stop), and that the reviews never write to a logged session; that the time budget covers only the required work;
+that each rule has a check that fails when the rule is broken (223 engine mutants, all but one caught; the one left is a
+duplicate clamp), with a fingerprint of the tuned tables (`RM`, `BLOCKS`, `MACRO`, `REST`, `TEST`, `TUNE`, the caps, `DAYS`)
+so that changing a tuned value means updating it on purpose; and
 that storage compaction is lossless (36 simulated weeks plus hand-made cases round-trip byte for
 byte, in the new format and the old one). `app_units.js` covers `src/appcore.js`: the per-session
 pack cache against an uncached pack, where a session logged after the fact lands among that date's
 sessions, the typo check and number cleaning, the mid-session rebase after a max or plate change,
 the layoff rule's tiers, and the claude.ai copy's merge against a stubbed account store (a delete
-that never landed stays deleted; Undo and a restore bring a session back). `app_behaviour.js` runs the
+that never landed stays deleted; Undo and a restore bring a session back; a call that never settles is given up), and that the sanitizer keeps
+what the app writes (a missed set's 0 reps, sets not done, the session order, default-true settings
+left off). `app_behaviour.js` runs the
 real `src/app.js` with the engine, sanitizer and appcore in node, one vm context per window, on a small
-fake DOM (the HTML the app draws, parsed), a localStorage shared by the windows (with the storage events
+fake DOM (the HTML the app draws, parsed; run it twice, as above: `BLUR_MODEL=W` makes every page send a change event when the app moves the focus off an edited field, as headless Edge does, and the iPhone may or may not, so a fix must pass under both), a localStorage shared by the windows (with the storage events
 a browser sends between them) and one manual clock; it clicks the buttons the app drew and reads what it
 stored: finishing a session and the week and block reviews, a session logged after the fact in a test
-week and in a two-red week, edit, delete and Undo, two windows (a window that is behind never writes,
+week and in a two-red week, edit, delete and Undo (an edit that moves a session out of the block re-reads it), two windows (a window that is behind never writes,
 no account push from it, a save during an update download, a save made while the claude.ai copy waits
 for the account, a window that changed nothing writes nothing while a repair made on load is still saved), the typo check's "Fix it" and carried "Use",
 focus into and out of the sheets, when a backup counts, the copy set aside after an error, the update
-and save bars keeping the sets in place as they appear, the storage-full text (short, and about sets only with a session open), the two-tap skip, the session buttons' labels (no two
+and save bars keeping the sets in place as they appear, the storage-full text (short, and about sets only with a session open), a delete saved without its Undo copy saying so, the first tick after a reload not packing the history again, the two-tap skip, the session buttons' labels (no two
 alike) and the check-in's named answer groups, a value the typo check would question (typed the phone's way,
 with no blur) neither saved nor used until a tick, leaving the field or any other tap asks, a tab or rest-bar touch
 included, whether or not the phone sends a change event when the app leaves the field (never dropped
 without a word, and the plates under it no longer describe another weight), while a sane typed value is still
 saved as you type and is committed before another session button acts, so it carries to the later sets as on a desktop, "Earlier" and "Later" under a chart and "Remove sets" held under the finger (the chart
 details keep their height while you step), the rest bar naming the next exercise after a fatigue stop, a cut
-or a delete and this one again when cut sets come back, and the taps it ignores on purpose just
-after a tick opens the RPE sheet or a set is deleted.
+or a delete and this one again when cut sets come back, sets cut after a missed opener coming back as planned, and the taps it ignores on purpose just
+after a tick opens the RPE sheet or a set is deleted; the row's own tick on a questioned value asking once and its answer still ticking the set, under
+both blur models and after "Fix it"; and Start over, Deload now and Easy week (with their Undo), the layoff choice, a backup pasted in
+Settings and the bike after lifting, each read back from storage; the session screen holding the tapped control still when
+leaving a typed field adds a note and when a typo-check answer ticks the set, a sane weight typed before a touch on "+30s" or a tab
+carrying to the later sets, the rest bar after an exercise is skipped, sets restored on a max changed after a missed opener, a logged
+session holding only what a reload keeps, the warm-up rows named for their exercise, and their fold near the page top held by a
+spacer that goes unseen once scrolled past; around the sessions: the setup wizard
+asking again for a number it would not keep, its "from a set" calculator refusing over 12 reps or an RPE outside 5-10, a stale Undo saying so, a jump back to a History row laying every row out for two frames, History naming deload, easy and test weeks, Program's week
+plan matching Today, the week dots, past-session dates, the check-in's answers and red-day choice, edits, cancels and deletes and
+what they do to accessories, and the Settings fields, each read back from storage; and the app shell: an update taken back
+before it installs losing its bar while a waiting one still installs once when idle, the rest timer across a hidden spell, a
+reload, midnight, +30s, Done, the last set and an hour, the screen kept awake once per session, and card folds that survive
+unreadable values; and the backup size Settings quotes matching the real backup (an edit of an older session included),
+and the boot's pack of the stored data waiting for the first frame while a hide or a tap before it still saves exactly as
+before; and the data paths: what a backup leaves out, its kind, file name and the count since it, the log's 200 lines, the restore
+question (both sides, the older and empty warnings, Cancel), a chosen file or pasted text up to 20 MB, the account copy (a boot in step
+and a hide after a push send nothing, a restore sends every session, a delete reaches it, a write that never settles given up after 8 s so the later ones still go), the recovery card (unreadable bytes kept,
+Start over after a boot error setting the data aside, Copy), a #history address, the one-time re-read, setup reloading onto a
+program its first read missed, accessories on full and light days, the easy-week and stall reports, an edited bike time and the
+chart details; and the Peak block: no correction over the plan, a max changed mid-test moving the test's lines without a
+re-aim or a cut, the test week's end setting the maxes and queuing the easy week, which moves no max and hands over to Build,
+a top single typed under the bar offering Fix it, and a weight then its reps typed within the save pause both kept when the
+page closes; and the buttons and field handlers: what each stores or draws at once, and that none runs on into the next
+(folds, warm-ups, Undo delete, the finish and post screens, the bike's guards, setup, Push on, the dismissals, the dial's log,
+plates, days, a bike ride removed, a big max, Copy and Save backup, the data set aside, Edit, a refused edit, Delete's Keep, a past
+session, a tab touch lifted elsewhere); and the session and view rules the mutation map left open: Peak off unless ticked in
+setup, the 55 lb plate, a calculator weight kept on screen, no deload card in a light week or with none suggested, a red day
+in an easy week run as planned, one red day after a green one not counted as two, a past session dated today, a Monday's bike
+ride in the week's total, an Undo saved by an older build keeping the older log, the rest after an exercise's last set naming
+the next one with sets left, Undo delete keeping carried weights on their set, Restore, a delete, its Undo and an untick never
+cutting sets while a stop waits for the next tick (an untick of the set a stop was read from bringing the cut sets back), the
+main rest and backup offer changed in Settings, and Program's folded macro card naming an easy week. A run that stops inside a
+test (a promise that never settles) fails.
 `sw_budget.js` runs the built `docs/sw.js` (so build first)
 with stubbed caches and network: a return never waits on the network, offline, updates, fonts, the
-captive-portal guard, and one rest banner per deadline (a cancel, a restarted worker, the 5 s limit).
+captive-portal guard (and a page cut off before its end), an install that fails part-way leaving no
+page, other origins and non-GET requests left alone, the page request skipping the HTTP cache, and
+one rest banner per deadline (a cancel, also one landing while the worker checks for a visible page,
+a restarted worker and an update mid-rest, the fired mark on disk, the page on screen, a replaced
+worker, the 5 s limit, a tap on the banner focusing the open app), with only ReadySet's own caches
+deleted on an update.
 `static_checks.js` (also after a build) compiles every script, source and built (`app_behaviour.js` runs
-only the source `app.js`, so a syntax error in a built script would otherwise ship a blank app), and guards the layout rules behind the rest bar and RPE sheet
+only the source `app.js`, so a syntax error in a built script would otherwise ship a blank app), compares each
+built script's syntax tree with its source's (Node's own parser, behind `--expose-internals`; skipped with a
+note where it is missing) and the built style's rules with the source's, so stripping comments cannot change
+what runs, and guards the layout rules behind the rest bar and RPE sheet
 (nothing placed with `position: fixed`; the rest bar sits on the dock above the tab bar; overlays
-inside `#app`; a page left panned is put back), the display name ReadySet in the sources and the
+inside `#app`; a page left panned is put back; no text under 11 px; History's rows skipping their layout off screen,
+laid out in full for a jump to a row), the display name ReadySet in the sources and the
 built files, and the identifiers installed phones depend on (storage keys, cache names, the build
-meta tag, the manifest's install fields).
+meta tag, the manifest's install fields), read from the code with its comments left out, so a name kept only in a comment does not count.
 
 The training rules were tuned with the simulators in `dev/sim/`: `sim2.js` fits the calibration
-against a hidden true max; `sim3.js` is a fitness-fatigue model of four lifter types (normal,
+against a hidden true max (with the older wiring: no fatigue stop, no caps on the in-session correction, so it
+is kept for reference like `sim4.js`); `sim3.js` is a fitness-fatigue model of four lifter types (normal,
 fragile, robust, noisy) that scores a rule change by true strength gained at equal or lower
 fatigue, never by the app's own numbers; `sim4.js` is the earlier fitness-fatigue model, kept for
 reference (`node dev/sim/sim4.js src/engine.js normal app`). Run sim3 with
@@ -158,7 +224,13 @@ node dev/sim/run3.js fragile baseline 36 7
 wiring), `B` (A plus realistic rating noise and structural gain) or `F` (B plus load-based
 stimulus); judge a change under both B and F, over several seeds. In A, B and F a set misses reps
 only when the lifter's real effort passes failure; rating noise above 10 is a set rated 10 (the
-legacy lens keeps the old rule). `sim3.run()` takes `preload` and
+legacy lens keeps the old rule), and no set ever ends with 0 reps, so no single is ever missed.
+Lens `M` is B plus sets that fail outright: a load that leaves no rep at all (for a single, a
+real effort a rep or more past failure) is a 0-rep set, read as the app reads one, and its line
+adds the count (`fails`). Use it for rules built on misses (the opener's fatigue stop, the floor,
+test-week misses); F with misses is `Object.assign(lens.F(p), { fails: true })`. The lifters it
+models rarely get there: in 36-week runs it fails nothing, so a trial of a miss rule also has to
+put loads past capacity (the fuzz types the maxes 30% high before an opener week). `sim3.run()` takes `preload` and
 `patch` hooks for variants, and `dev/sim/variants.js` holds the older named variants (`jt2like`, the
 high-volume program that buried the owner, is the yardstick) for scripts that call `applyVariant`. The three review reports the rules came from are in `dev/reviews/`.
 
@@ -171,7 +243,10 @@ high-volume program that buried the owner, is the yardstick) for scripts that ca
   coerced, unknown exercise ids and prototype keys dropped. Rendering escapes all text.
 - `docs/index.html` carries a Content Security Policy that allows only the page's own scripts by
   hash, so injected markup cannot execute, and no network calls except to its own origin and fonts.
-- The service worker caches same-origin GET responses and font files only.
+- The service worker stores only the app page (and only a page carrying the build tag, so a
+  captive portal's page is never kept), the manifest and icons, the Google Fonts files and the
+  rest-timer deadline. Other origins are never cached or answered by it, and an update deletes only
+  ReadySet's own old caches.
 - If the saved data ever fails to load, the app shows a recovery card (copy the stored data,
   start over) instead of a dead page.
 - Known limits: `username.github.io` is one origin for every GitHub Pages project under that

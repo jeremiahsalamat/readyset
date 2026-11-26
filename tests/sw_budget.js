@@ -9,45 +9,51 @@ const ok = (c, m, extra) => { checks++; if (!c) { fails++; console.log('FAIL  ' 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const isPageUrl = u => u === IDX || u === SCOPE;
 const appHtml = b => `${b}:<html><head><meta name="readyset-build" content="${b}"></head></html>\n`;
-const net = () => ({ delay: 5, bodyDelay: 0, down: false, build: 'A', portal: false, n: 0 });
+const net = () => ({ delay: 5, bodyDelay: 0, down: false, build: 'A', portal: false, n: 0, log: [] }); // log: each request's URL and cache mode
 function worldCaches() {
   const stores = new Map(), key = r => (typeof r === 'string' ? new URL(r, SCOPE).href : r.url);
   const obj = n => ({
     match: async r => { const v = stores.get(n).get(key(r)); return v ? v.clone() : undefined; },
-    put: async (r, res) => { stores.get(n).set(key(r), res); },
+    put: async (r, res) => { if (C.putDelay) await sleep(C.putDelay); stores.get(n).set(key(r), res); }, // putDelay: a slow disk
     delete: async r => stores.get(n).delete(key(r)),
     addAll: async rs => { for (const q of rs) stores.get(n).set(key(q), await obj.fetch(q)); },
   });
-  return { obj, stores, api: { open: async n => { if (!stores.has(n)) stores.set(n, new Map()); return obj(n); }, keys: async () => [...stores.keys()], delete: async n => stores.delete(n), match: async r => { for (const [n] of stores) { const m = await obj(n).match(r); if (m) return m; } } } };
+  const C = { obj, stores, api: { open: async n => { if (!stores.has(n)) stores.set(n, new Map()); return obj(n); }, keys: async () => [...stores.keys()], delete: async n => stores.delete(n), match: async r => { for (const [n] of stores) { const m = await obj(n).match(r); if (m) return m; } } } };
+  return C;
 }
-class Req { constructor(u, o = {}) { this.url = typeof u === 'string' ? new URL(u, SCOPE).href : u.url; this.mode = o.mode || (typeof u === 'object' ? u.mode : 'cors'); this.method = 'GET'; } clone() { return this; } }
+class Req { constructor(u, o = {}) { this.url = typeof u === 'string' ? new URL(u, SCOPE).href : u.url; this.mode = o.mode || (typeof u === 'object' ? u.mode : 'cors'); this.method = o.method || 'GET'; this.cache = o.cache || 'default'; } clone() { return this; } }
 function startWorker(C, N, build, opts = {}) {
   const h = {}, timers = new Set(); // kill(): the worker dies (iOS ended it); its pending timers die with it
   const setT = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); return t; }, clearT = t => { timers.delete(t); clearTimeout(t); };
   const Clock = opts.now ? Object.assign(function () { return new Date(...arguments); }, { now: opts.now }) : Date; // a frozen clock for exact deadlines
   const fetchStub = async q => {
-    N.n++; const u = typeof q === 'string' ? q : q.url; await sleep(N.delay);
-    if (N.down) throw new TypeError('offline');
+    N.n++; const u = typeof q === 'string' ? q : q.url; N.log.push({ u, cache: typeof q === 'string' ? 'default' : q.cache }); await sleep(N.delay);
+    if (N.down || (N.assetDown && !isPageUrl(u))) throw new TypeError('offline');
     if (N.bodyDelay) await sleep(N.bodyDelay);
-    if (isPageUrl(u)) return new Response(N.portal ? '<html>Sign in to the gym wifi</html>' : appHtml(N.build));
+    if (isPageUrl(u)) return new Response(N.portal ? '<html>Sign in to the gym wifi</html>' : N.cut ? appHtml(N.build).replace('</html>', '') : appHtml(N.build)); // cut: a page whose download stopped short
+    if (N.opaque && u === CSS) return { type: 'opaque', ok: false, status: 0, clone() { return this; }, text: async () => '' }; // a no-cors stylesheet, as a real browser hands it over
     return new Response(N.build + ':' + u);
   };
   C.obj.fetch = fetchStub;
-  const shown = [];
-  const ctx = { self: { location: new URL(SCOPE + 'sw.js'), addEventListener: (t, f) => { h[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [] }, registration: { showNotification: async (t, o) => { shown.push(o); } } }, caches: C.api, fetch: fetchStub, Request: Req, Response, URL, Set, Promise, setTimeout: setT, clearTimeout: clearT, console, JSON, Math, Date: Clock, String, location: { origin: new URL(SCOPE).origin } };
+  const shown = [], seen = { skipped: 0, opened: 0 };
+  // opts.clients: the windows matchAll finds (after opts.matchDelay ms); opts.replaced: a newer worker is the active one.
+  const me = {}, reg = { showNotification: async (t, o) => { shown.push(o); } }; if (opts.replaced) reg.active = {};
+  const matchAll = async () => { if (opts.matchDelay) await sleep(opts.matchDelay); return opts.clients || []; };
+  const ctx = { self: { location: new URL(SCOPE + 'sw.js'), addEventListener: (t, f) => { h[t] = f; }, skipWaiting: async () => { seen.skipped++; }, clients: { claim: async () => {}, matchAll, openWindow: async () => { seen.opened++; } }, registration: reg, serviceWorker: opts.replaced ? me : undefined }, caches: C.api, fetch: fetchStub, Request: Req, Response, URL, Set, Promise, setTimeout: setT, clearTimeout: clearT, console, JSON, Math, Date: Clock, String, location: { origin: new URL(SCOPE).origin } };
   vm.createContext(ctx); vm.runInContext(code.replace(/const BUILD = '[^']+'/, `const BUILD = '${build}'`), ctx);
   const life = async ev => { let p; h[ev]({ waitUntil: x => { p = x; } }); await p; };
-  const req = async (u, mode) => {
+  const req = async (u, mode, method) => {
     let r; const t0 = Date.now(), w = [];
-    h.fetch({ request: new Req(u, { mode }), respondWith: x => { r = x; }, waitUntil: x => w.push(x) });
+    h.fetch({ request: new Req(u, { mode, method }), respondWith: x => { r = x; }, waitUntil: x => w.push(x) });
     let res; try { res = r ? await r : 'pass'; } catch (e) { res = undefined; }
     const ms = Date.now() - t0; let body = null;
     try { body = res && res !== 'pass' ? await res.clone().text() : null; } catch (e) { body = null; }
     if (res && res.type === 'error') body = null;
-    return { ms, body, settle: () => Promise.all(w) };
+    return { ms, body, passed: !r, settle: () => Promise.all(w) }; // passed: the worker left it to the browser
   };
   const msg = (data) => new Promise(res => { let p = null; h.message({ data, waitUntil: x => { p = x; } }); setTimeout(() => res(p), 0); });
-  return { life, req, msg, shown, kill: () => { timers.forEach(clearTimeout); timers.clear(); } };
+  const click = async () => { let p; h.notificationclick({ notification: { close() {} }, waitUntil: x => { p = x; } }); await p; };
+  return { life, req, msg, click, shown, seen, kill: () => { timers.forEach(clearTimeout); timers.clear(); } };
 }
 (async () => {
   const C = worldCaches(), N = net(); let W = startWorker(C, N, 'b1'); await W.life('install'); await W.life('activate');
@@ -118,6 +124,66 @@ function startWorker(C, N, build, opts = {}) {
   { const C = worldCaches(), W = await restWorker(C), at = Date.now() - 10000; W.msg({ type: 'rest-schedule', at }); await sleep(40);
     const left = await (await C.api.open('readyset-rest')).match('./__rest__');
     ok(W.shown.length === 0 && !left, 'a schedule 10 s past its deadline: no banner, nothing kept', W.shown.length + (left ? ' kept' : '')); }
+
+  // ---- A16-C1P10-03: promises above that no check could fail (mutation probes on the worker) ----
+  const rest = async (C) => (await (await C.api.open('readyset-rest')).match('./__rest__')) || null;
+  // Install: a cut-off page is not the app; the page goes in last, so a cache that has it is complete; the new worker takes over at once.
+  { const C = worldCaches(), N = net(); N.cut = true; let failed = false; try { await startWorker(C, N, 'bt').life('install'); } catch (e) { failed = true; } ok(failed, 'a page cut off before </html> is never installed'); }
+  { const C = worldCaches(), N = net(); N.assetDown = true; let failed = false; try { await startWorker(C, N, 'bu').life('install'); } catch (e) { failed = true; }
+    ok(failed && !(C.stores.get('readyset-bu') || new Map()).has(IDX), 'an icon failing mid-install leaves no page in that cache'); }
+  { const W = startWorker(worldCaches(), net(), 'bv'); await W.life('install'); ok(W.seen.skipped === 1, 'a new worker skips waiting', W.seen.skipped); }
+  // Fetch: other origins and non-GET requests are the browser's; the page request skips the HTTP cache; the stylesheet is refreshed once per worker.
+  { const C = worldCaches(), N = net(), W = startWorker(C, N, 'bw'); await W.life('install'); await W.life('activate'); N.n = 0; N.log = [];
+    const o = await W.req('https://elsewhere.test/x.js', 'cors'); ok(o.passed && N.n === 0, 'another origin is left to the browser', N.n);
+    const p = await W.req(IDX, 'cors', 'POST'); ok(p.passed, 'a POST is left to the browser');
+    const r = await W.req(IDX, 'navigate'); await r.settle(); ok(N.log.length === 1 && N.log[0].cache === 'no-cache', 'the page refresh skips the HTTP cache', JSON.stringify(N.log));
+    N.opaque = true; const c = await W.req(CSS, 'no-cors'); await c.settle(); ok(C.stores.get('readyset-fonts').has(CSS), 'an opaque (no-cors) stylesheet is kept');
+    N.opaque = false; const W2 = startWorker(C, N, 'bw'); N.n = 0; const c2 = await W2.req(CSS, 'no-cors'); await c2.settle(); const c3 = await W2.req(CSS, 'no-cors'); await c3.settle();
+    ok(c2.ms < 100 && N.n === 1, 'a new worker answers the stylesheet from the cache and refreshes it once', c2.ms + ' ms, ' + N.n + ' requests');
+    // The page's refresh before an update reload answers only once the new copy is stored.
+    C.putDelay = 60; N.build = 'E'; const f = await W.req(IDX, 'cors'); const kept = await (await C.api.open('readyset-bw')).match(IDX); C.putDelay = 0;
+    ok(/^E:/.test(f.body || '') && kept && /^E:/.test(await kept.text()), 'the refresh answers only after the new copy is kept'); await f.settle(); }
+  // Activate: the rest deadline outlives a build and the new worker arms it with no fetch; another app's caches on the same origin are left alone.
+  { const C = worldCaches(), W = await restWorker(C), at = Date.now() + 150; W.msg({ type: 'rest-schedule', at, body: 'Next: Row' }); await sleep(20); W.kill();
+    await C.api.open('other-app-v1');
+    const W2 = startWorker(C, net(), 'b5'); await W2.life('install'); await W2.life('activate'); await sleep(250);
+    ok(W2.shown.length === 1 && /Row/.test(W2.shown[0].body), 'an update mid-rest keeps the deadline and the new worker posts it', W2.shown.length);
+    ok(C.stores.has('other-app-v1'), 'an update deletes only ReadySet caches', [...C.stores.keys()].join()); }
+  // The fired mark on disk: a worker started later, told the rest is due, stays quiet, even after the page re-sent the schedule.
+  { const C = worldCaches(), W = await restWorker(C), at = Date.now() + 30; W.msg({ type: 'rest-schedule', at }); await sleep(80); W.msg({ type: 'rest-schedule', at }); await sleep(20); W.kill();
+    const W2 = startWorker(C, net(), 'b4'); await W2.msg({ type: 'rest-due', at }); await sleep(30);
+    ok(W.shown.length === 1 && W2.shown.length === 0, 'a banner already posted is not posted again by the next worker', W.shown.length + '/' + W2.shown.length); }
+  // A deadline replaced on disk (a newer rest) is not posted by the worker still holding the old one.
+  { const C = worldCaches(), W1 = await restWorker(C), W2 = startWorker(C, net(), 'b4'), at1 = Date.now() + 60, at2 = Date.now() + 120;
+    W1.msg({ type: 'rest-schedule', at: at1 }); await sleep(15); W2.msg({ type: 'rest-schedule', at: at2 }); await sleep(180);
+    ok(W1.shown.length === 0 && W2.shown.length === 1, 'a replaced deadline gets no banner', W1.shown.length + '/' + W2.shown.length); }
+  // On screen the page chimes; a worker that has been replaced leaves the banner to the new one; a page saying it is hidden still gets one.
+  { const W = await restWorker(null, { clients: [{ visibilityState: 'visible' }] }), at = Date.now() + 30; W.msg({ type: 'rest-schedule', at }); await sleep(80); ok(W.shown.length === 0, 'no banner while the page is on screen', W.shown.length);
+    await W.msg({ type: 'rest-due', at: Date.now() - 10 }); await sleep(20); ok(W.shown.length === 1, 'a due from a page that is hidden still posts', W.shown.length); }
+  { const W = await restWorker(null, { replaced: true }), at = Date.now() + 30; W.msg({ type: 'rest-schedule', at }); await sleep(80); ok(W.shown.length === 0, 'a replaced worker posts nothing', W.shown.length); }
+  // A cancel clears the disk: a worker restarted later does not re-arm it. A deadline already past at a restart is left to the page.
+  { const C = worldCaches(), W = await restWorker(C), at = Date.now() + 100; W.msg({ type: 'rest-schedule', at }); await sleep(10); await W.msg({ type: 'rest-cancel' }); W.kill();
+    const W2 = startWorker(C, net(), 'b4'); await W2.req(SCOPE + 'icon-192.png', 'no-cors'); await sleep(160); ok(W2.shown.length === 0 && !(await rest(C)), 'a cancelled rest is not re-armed by a restarted worker', W2.shown.length); }
+  { const C = worldCaches(), W = await restWorker(C); W.kill(); await (await C.api.open('readyset-rest')).put('./__rest__', new Response(JSON.stringify({ at: Date.now() - 1000, body: 'x' })));
+    const W2 = startWorker(C, net(), 'b4'); await W2.req(SCOPE + 'icon-192.png', 'no-cors'); await sleep(40); ok(W2.shown.length === 0, 'a worker restarted after the deadline does not post it from a fetch', W2.shown.length); }
+  // A replaced schedule lets the earlier one's wait end at once (the worker is not held for a rest that is gone).
+  { const W = await restWorker(); const p1 = W.msg({ type: 'rest-schedule', at: Date.now() + 10000 }); await sleep(10); W.msg({ type: 'rest-schedule', at: Date.now() + 40 });
+    ok(await Promise.race([p1.then(() => 'settled'), sleep(150).then(() => 'held')]) === 'settled', 'a replaced schedule settles its wait'); await sleep(60); }
+  // Tapping the banner focuses the open app instead of opening a second one.
+  { const C = worldCaches(); let focused = 0; const W = startWorker(C, net(), 'b4', { clients: [{ focus: async () => { focused++; } }] }); await W.click(); ok(focused === 1 && W.seen.opened === 0, 'a banner tap focuses the open app', focused + '/' + W.seen.opened);
+    const W2 = startWorker(C, net(), 'b4'); await W2.click(); ok(W2.seen.opened === 1, 'with no window open it opens one'); }
+  // A cancel that lands while the worker is still checking for a visible page wins (A16-C1P10-01).
+  { const C = worldCaches(), W = await restWorker(C, { matchDelay: 40 }), at = Date.now() + 20; W.msg({ type: 'rest-schedule', at }); await sleep(40); await W.msg({ type: 'rest-cancel' }); await sleep(80);
+    ok(W.shown.length === 0 && !(await rest(C)), 'a cancel during the visibility check: no banner, nothing kept', W.shown.length); }
+  // The same for a worker that picked the deadline up from disk after a restart (it never saw the schedule).
+  { const C = worldCaches(), W = await restWorker(C), at = Date.now() + 60; W.msg({ type: 'rest-schedule', at }); await sleep(10); W.kill();
+    const W2 = startWorker(C, net(), 'b4', { matchDelay: 40 }); await W2.req(SCOPE + 'icon-192.png', 'no-cors'); await sleep(70); await W2.msg({ type: 'rest-cancel' }); await sleep(60);
+    ok(W2.shown.length === 0, 'a restarted worker: a cancel during the visibility check still wins', W2.shown.length); }
+  // A banner's text is capped, whoever sent it.
+  { const W = await restWorker(); await W.msg({ type: 'rest-due', at: Date.now() - 10, body: 'x'.repeat(200) }); await sleep(20); ok(W.shown.length === 1 && W.shown[0].body.length === 80, 'a long banner text is cut to 80 characters', W.shown[0] && W.shown[0].body.length); }
+  // Alerts turned off and on again mid-rest: the same deadline, cancelled then scheduled again, still gets its banner.
+  { const W = await restWorker(), at = Date.now() + 60; W.msg({ type: 'rest-schedule', at }); await sleep(5); await W.msg({ type: 'rest-cancel' }); W.msg({ type: 'rest-schedule', at }); await sleep(110);
+    ok(W.shown.length === 1, 'a deadline cancelled and scheduled again still gets its banner', W.shown.length); }
 
   console.log(`${checks} checks, ${fails} failures`);
   process.exit(fails ? 1 : 0);

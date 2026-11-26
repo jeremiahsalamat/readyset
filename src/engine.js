@@ -36,10 +36,11 @@
   function floorTo(x, inc) { return Math.floor(x / inc + 1e-9) * inc; }
   // A calibrated max on the 2.5 lb grid that never passes the per-session caps or the block floor:
   // rounding to the nearest step used to add up to 1.25 lb past them (365 -> 375 is +2.7%, not 2.5%).
-  // A rise of one step is always allowed, so a light max can still move; a drop is never forced.
+  // A rise of one step is always allowed, so a light max can still move; a drop is never forced, nor a
+  // rise rounded into one (366 typed, 366.2 read: 366, not 365; C1P1-02).
   function capRound(next, cur, hi, lo) {
     const r = roundTo(next, 2.5);
-    if (next > cur) return Math.min(r, Math.max(floorTo(cur, 2.5) + 2.5, floorTo(hi, 2.5)));
+    if (next > cur) return Math.max(cur, Math.min(r, Math.max(floorTo(cur, 2.5) + 2.5, floorTo(hi, 2.5))));
     return Math.min(cur, Math.max(r, Math.ceil(lo / 2.5 - 1e-9) * 2.5)); // a drop never rounds past the floor (and so may not move at all)
   }
   // The barbell step: one pair of the smallest plate. Totals are the bar plus whole steps, so a
@@ -216,7 +217,7 @@
       primary:   [{ sets: 3, reps: 3, pct: 0.95 }, { sets: 3, reps: 2, pct: 1.0 }],
       secondary: [{ sets: 3, reps: 4, pct: 0.80 }, { sets: 2, reps: 3, pct: 0.80 }],
       accessory: [{ sets: 2, reps: 10 }, { sets: 1, reps: 10 }],
-      plus: 0, light: { vol: 0.5, int: 0.8 }, deloadA: { vol: 0.9, int: 0.5 }, deloadB: { vol: 0.5, int: 0.5 },
+      plus: 0, light: { vol: 0.5, int: 0.8 }, deloadA: { vol: 0.5, int: 0.9 }, deloadB: { vol: 0.5, int: 0.5 }, // unreached (an early deload in Peak is an easy week): set like Build's so a restored one fits its note
       variation: { squat_variation: 'comp_squat', bench_variation: 'comp_bench', hinge_variation: 'comp_deadlift' },
     },
   ];
@@ -754,10 +755,10 @@
       if (freshWeek && calib && !prim.missed && prim.rpeDelta >= 0.75) why.push('felt harder; not counted in week 1'); // the max has already answered it, and one week cannot show accumulated fatigue
       else if (prim.missed > 0 || prim.rpeDelta >= 1.5) { score -= 2; why.push(prim.missed ? `missed reps on ${prim.missed} set${prim.missed > 1 ? 's' : ''}` : 'felt much harder than planned'); }
       else if (prim.rpeDelta >= 0.75) { score -= 1; why.push('felt harder than planned'); }
-      else if (prim.rpeDelta <= -0.75) { if (!freshWeek) { score += 1; why.push('felt easier than planned'); } else why.push('felt easier, as expected after a deload'); }
+      else if (prim.rpeDelta <= -0.75) { if (!freshWeek) { score += 1; why.push('felt easier than planned'); } else why.push('felt easier, as expected in week 1'); }
       else if (TUNE.review.onTarget && prim.rated) { score += TUNE.review.onTarget; why.push('main sets on target'); } // hitting the numbers week after week is the signal to add (p.322); sets without an RPE say nothing
       else if (!prim.rated) why.push('no RPEs logged, so no read on effort');
-      if (prim.difficulty === 1) { if (!freshWeek) { score += 1; why.push('session rated easy'); } else why.push('session rated easy, as expected after a deload'); }
+      if (prim.difficulty === 1) { if (!freshWeek) { score += 1; why.push('session rated easy'); } else why.push('session rated easy, as expected in week 1'); }
       else if (prim.difficulty === 3) { score -= 1; why.push('session rated very hard'); }
       else if (prim.difficulty === 4) { score -= 2; why.push('session crushed you'); }
       if (prim.soreness === 1 && score >= 0 && !freshWeek) { score += 1; why.push('recovered by the next session'); }
@@ -942,6 +943,7 @@
         if (!s || s.skipped || s.isDeload || s.isRest || (s.mode === 'light' && !(isTestBlock && s.isTest))) continue;
         for (const e of s.exercises) {
           if (e.lift !== lift || EX[e.ex].mult !== 1 || e.role !== 'primary') continue;
+          if (e.cut > 0 || (e.sets || []).some(x => x.kind === 'work' && !x.done)) clean = false; // a set cut or left undone is a planned rep not done (guide: Training Max)
           for (const x of e.sets || []) {
             if (!x.done || x.kind === 'warm') continue;
             anyData = true;
@@ -995,6 +997,14 @@
     state.lifts[lift].tm = roundTo(oneRM * state.settings.tmPct, 2.5);
     if (state.lifts[lift].blockStartRM == null) state.lifts[lift].blockStartRM = oneRM;
     if (state.lifts[lift].floorRM == null) state.lifts[lift].floorRM = oneRM;
+    if (state.lifts[lift].ratedAtBlockStart == null && !(state.lifts[lift].rated > 0)) state.lifts[lift].ratedAtBlockStart = 0; // the first block's replay starts from no rated sessions, not from however many it has re-read
+  }
+  // The point a block replay (recalibrateBlock in the app) starts from: the maxes as they stand, and the
+  // calibration's running counts cleared, so that re-reading the sessions after it lands exactly where
+  // live calibration did. Two easy sessions in a row and one rise a week then count inside one window,
+  // never across a block start, a deload taken early, a layoff restart or a max set by hand.
+  function markReplayBase(state) {
+    for (const k of ['squat', 'bench', 'deadlift']) { const L = state.lifts[k]; L.blockStartRM = L.oneRM; L.estAtBlockStart = L.est == null ? null : L.est; L.ratedAtBlockStart = L.rated || 0; L.upKey = null; L.lbHits = 0; L.lbKey = null; L.easyRun = 0; L.easyKey = null; }
   }
 
   // ---------- Program position ----------
@@ -1061,7 +1071,8 @@
       if (endingMacro && !rest && (P.mesoCount || 0) - (P.stallMeso != null ? P.stallMeso : -99) >= 3) { P.stallMeso = P.mesoCount || 0; res.stall = stallCheck(state); if (res.stall && res.stall.restWeeks) P.stallRest = res.stall.restWeeks; }
       P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {}; P.readinessLowWeeks = 0;
       P.week = 1; P.blockIdx = nextBlockIdx(state); P.mesoCount = (P.mesoCount || 0) + 1;
-      for (const k of ['squat', 'bench', 'deadlift']) { state.lifts[k].blockStartRM = state.lifts[k].oneRM; state.lifts[k].floorRM = state.lifts[k].oneRM; state.lifts[k].estAtBlockStart = state.lifts[k].est == null ? null : state.lifts[k].est; state.lifts[k].ratedAtBlockStart = state.lifts[k].rated || 0; }
+      for (const k of ['squat', 'bench', 'deadlift']) state.lifts[k].floorRM = state.lifts[k].oneRM;
+      markReplayBase(state);
       const nb = BLOCKS[P.blockIdx], start = nb.test ? {} : ((state.learned[nb.id]) || {});
       P.setAdj = { squat: start.squat || 0, bench: start.bench || 0, deadlift: start.deadlift || 0, acc: 0 };
       const zero = { squat: 0, bench: 0, deadlift: 0, acc: 0 };
@@ -1156,7 +1167,7 @@
       P.runCeil = {}; for (const k of ['squat', 'bench', 'deadlift']) { P.runCeil[k] = b.test ? 0 : Math.min(3, (start[k] || 0) + 1); state.lifts[k].macroEst = null; state.lifts[k].stallRun = 0; }
       P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {};
     }
-    for (const k of ['squat', 'bench', 'deadlift']) { const L = state.lifts[k]; L.blockStartRM = L.oneRM; L.estAtBlockStart = L.est == null ? null : L.est; L.ratedAtBlockStart = L.rated || 0; }
+    markReplayBase(state);
     return lines;
   }
   // Named tuning presets for simulation sweeps (and nothing else).
@@ -1194,12 +1205,12 @@
     P.pendingDeload = false; P.lightRestOfWeek = false; P.pushOn = false;
     if (block.deload) {
       if (P.week > block.weeks) return false; // already in the block's own deload
-      if (P.week === block.weeks) { P.week = block.weeks + 1; P.dayIdx = 0; P.chronicSince = Date.now(); P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; for (const k of ['squat', 'bench', 'deadlift']) { state.lifts[k].blockStartRM = state.lifts[k].oneRM; state.lifts[k].estAtBlockStart = state.lifts[k].est == null ? null : state.lifts[k].est; state.lifts[k].ratedAtBlockStart = state.lifts[k].rated || 0; } return true; } // one week left: deload, overreach, deload would be the result, so the planned deload comes now
+      if (P.week === block.weeks) { P.week = block.weeks + 1; P.dayIdx = 0; P.chronicSince = Date.now(); P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; markReplayBase(state); return true; } // one week left: deload, overreach, deload would be the result, so the planned deload comes now
       // Insert a deload week now; the block resumes at the same week afterwards (an unplanned
       // deload should cost a week, not the rest of the block). The chronic-fatigue window restarts.
       P.special = { type: 'deload', weeksLeft: 1, resumeDayIdx: P.dayIdx > 0 ? P.dayIdx : 0 }; P.dayIdx = 0;
       P.chronicSince = Date.now(); P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; // the replay starts here, from the maxes as they are now
-      for (const k of ['squat', 'bench', 'deadlift']) { state.lifts[k].blockStartRM = state.lifts[k].oneRM; state.lifts[k].estAtBlockStart = state.lifts[k].est == null ? null : state.lifts[k].est; state.lifts[k].ratedAtBlockStart = state.lifts[k].rated || 0; }
+      markReplayBase(state);
     }
     else startActiveRest(state, 1); // the Peak block has no deload week; an easy week stands in (never the test week)
     return true;
@@ -1231,7 +1242,7 @@
     const prev = exItem.prevW, confirmed = done.some(x => x.okW === w) || exItem.prevSuspect === w; // you kept it at the check, or it came up twice
     if (prev > 0 && !confirmed && Math.abs(w - prev) > 20 && (w > prev * 2 || w < prev / 2)) return { weight: prev, msg: 'kept', suspect: w };
     const top = exItem.repRange[1], bottom = exItem.repRange[0];
-    const reps = done.map(x => (x.actualReps != null ? x.actualReps : x.reps));
+    const reps = done.filter(x => x.w === w).map(x => (x.actualReps != null ? x.actualReps : x.reps)); // only the sets at the weight progressed: a heavier set falling short says nothing about it
     const inc = exItem.load === 'db' ? state.settings.dbIncrement : 5;
     const planned = exItem.sets.filter(x => x.kind !== 'warm').length + (exItem.cut || 0); // a set left undone or cut is a set not made at the top
     if (done.filter(x => x.kind !== 'warm').length >= planned && reps.every(r => r >= top)) return { weight: w + inc, msg: `+${inc}` };
@@ -1263,5 +1274,5 @@
 
   root.Engine = { RM, pctForRTF, rtfForPct, e1rm, expectedRIR, plannedRPE, roundTo, floorTo, loadStep, barRound, loadRound, correctedLoad, openerWarm, plateLoad, EX, SWAPS, BLOCKS, MACRO, REST, TEST, CAPS, ACC_CAP, DAYS, MODES,
     readinessScore, sorenessFromGroups, buildSession, warmups, exerciseName, swapOptions, missedSet, liftCorrection, sessionEstimate, calibrate, fatigueAllowance, weeklyReview, weeklySets, mesoReview, applyTM, advanceDay, startDeloadNow, startActiveRest,
-    positionLabel, position, totalWeeks, accessoryProgress, cardioKcal, defaultState, estimateMinutes, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck };
+    positionLabel, position, totalWeeks, accessoryProgress, cardioKcal, defaultState, estimateMinutes, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase };
 })(typeof window !== 'undefined' ? window : globalThis);

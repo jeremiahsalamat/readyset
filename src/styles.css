@@ -207,7 +207,7 @@ select.btn.sm { min-height: 44px; }
 .set .field input { width: 100%; max-width: 92px; min-height: 44px; border: 1px solid var(--field-line); border-radius: 6px; padding: 6px 8px; background: var(--surface); font-weight: 600; font-size: 1.05rem; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 .set .field input::-webkit-outer-spin-button, .set .field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .set .field { min-width: 0; }
-.set .field .u { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); max-width: 100%; white-space: normal; line-height: 1.1; overflow-wrap: break-word; }
+.set .field .u { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); max-width: 100%; white-space: normal; line-height: 1.1; overflow-wrap: break-word; }
 .offer-bar { align-items: center; padding-right: 6px; }
 /* The planned reps sit in the field until the set is logged: readable, but lighter than a typed value. */
 .set .field input::placeholder { color: var(--muted); opacity: 1; font-weight: 500; }
@@ -216,7 +216,7 @@ select.btn.sm { min-height: 44px; }
 .set .ok { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
 .set .ok svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .set.done .ok { background: var(--good); border-color: var(--good); color: var(--on-good); }
-.set .kind { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-ink); font-weight: 700; }
+.set .kind { font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-ink); font-weight: 700; }
 .ex-note.adj { color: var(--accent-ink); }
 .ex-foot { padding: 8px 14px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); }
 .plates { font-size: .85rem; color: var(--muted); }
@@ -279,10 +279,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .loglist .item .d { color: var(--muted); font-variant-numeric: tabular-nums; }
 .session-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .session-item:last-child { border-bottom: 0; }
+/* History rows off screen skip layout and paint (iOS 18+; older iOS ignores it): "Show all" with three years drew in 60 ms instead of 158
+   at 4x CPU. 44px is a closed one-line row's content (65px with its padding and line); "auto" keeps a row's real height once it has
+   been drawn. A jump to a row (showSessionInHistory) lays them all out with .cv-all, or it lands off. */
+details.session-item { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+#main.cv-all details.session-item { content-visibility: visible; }
 
 /* Block timeline */
 .timeline { display: grid; gap: 3px; } /* its columns are set inline, one per week up to 12 */
-.timeline .w { height: 26px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: .65rem; font-weight: 700; color: var(--muted); }
+.timeline .w { height: 26px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: .6875rem; font-weight: 700; color: var(--muted); }
 .timeline .w.build { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .timeline .w.strength { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
 .timeline .w.peak { background: var(--bad-soft); color: var(--bad-ink); border-color: transparent; }
@@ -338,9 +343,9 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
   .warm-sum { grid-template-columns: 22px 1fr auto; padding-left: 8px; }
   .ex-head, .ex-note, .ex-foot { padding-left: 10px; padding-right: 10px; }
   .topbar .pos { font-size: .85rem; }
-  .seg button small { font-size: .62rem; letter-spacing: .02em; }
+  .seg button small { font-size: .6875rem; letter-spacing: .02em; }
   .hist-row { grid-template-columns: minmax(0, 1fr) 40px 86px; gap: 6px; }
-  .hist-row .pill { font-size: .66rem; letter-spacing: .02em; }
+  .hist-row .pill { font-size: .6875rem; letter-spacing: .02em; }
   .session-tools .small { display: none; }
   .set .del { width: 40px; height: 40px; position: relative; }
   .set .del::after { content: ""; position: absolute; inset: -4px; } /* drawn at 40px, tapped at 44px, like the tick */
@@ -383,7 +388,7 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .pv-sr { font-family: var(--display); font-weight: 700; font-size: 1.12rem; line-height: 1.15; text-align: right; white-space: nowrap; }
 .pv-role { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .pv-row.main .pv-role::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: .08em; }
-.pv-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; font-size: .64rem; letter-spacing: .05em; }
+.pv-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; font-size: .6875rem; letter-spacing: .05em; }
 .pv-w { font-weight: 700; font-size: .95rem; text-align: right; white-space: nowrap; }
 .pv-w small { font-size: .72rem; font-weight: 600; color: var(--muted); }
 .pv-sub { grid-column: 1 / -1; font-size: .82rem; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
@@ -422,8 +427,9 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .hero .fold-top, .hero .fold-h { margin-block: 0; }
 .hero .fold-head { min-height: 44px; margin-block: -2px; }
 .card.accent .fold-chev { color: inherit; }
+.card.accent :focus-visible { outline-color: var(--accent-fg); } /* an orange ring on the orange card could not be seen (C1P8-03) */
 .card.accent .fold-inner { gap: 12px; }
-.week-dots { flex-wrap: nowrap; flex: none; cursor: pointer; }
+.week-dots { flex-wrap: nowrap; flex: none; cursor: pointer; min-height: 44px; } /* it folds the card too: a 44 px target, as tall as the header beside it (C1P8-01) */
 @media (max-width: 359px) { .fold-sum { white-space: normal; } }
 /* Exercise choices: one line per slot. */
 .swap-list { display: flex; flex-direction: column; gap: 6px; }

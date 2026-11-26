@@ -15,7 +15,99 @@ def read(name):
     with open(os.path.join(SRC, name), encoding='utf-8', newline='') as f:
         return f.read().replace('\r\n', '\n')
 
+# What ships leaves out the sources' full-line comments, indentation and blank lines (about a fifth of
+# the page, a quarter of its gzip): src/ keeps them for reading. Nothing else changes, so a line that
+# starts inside a template literal or a string (whose spaces are text) is kept exactly as written.
+# The scan below knows JS strings, templates with ${} nesting, comments and regex literals; when it
+# cannot follow a file it stops the build rather than guess. tests/static_checks.js parses each
+# source and its built script and compares the two syntax trees.
+def strip_js(src, name):
+    lines, out, i, n = src.split('\n'), [], 0, 0
+    stack = []          # 'tpl' while in a template's text, a brace count while in its ${ }
+    last = ''           # the previous token: decides whether a / starts a regex
+    in_block = False    # inside a /* */ that runs past the end of a line
+    ENDS_EXPR = ('id', ')', ']')
+    KEYWORDS_BEFORE_EXPR = {'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await'}
+    def fail(why): raise SystemExit('build check failed: %s line %d: %s (the comment stripper cannot follow it)' % (name, n + 1, why))
+    skip_to = -1        # a full-line /* */ comment: drop lines up to this one
+    for n, line in enumerate(lines):
+        if n <= skip_to: continue
+        starts_in_code = not in_block and (not stack or stack[-1] != 'tpl')
+        if starts_in_code:
+            s = line.lstrip(' \t')
+            if s == '' or s.startswith('//'): continue
+            if s.startswith('/*'):
+                end = src.find('*/', sum(len(x) + 1 for x in lines[:n]) + len(line) - len(s))
+                if end < 0: fail('a /* comment never closes')
+                close = src.count('\n', 0, end)
+                if lines[close][lines[close].find('*/') + 2:].strip() == '' and lines[close].count('*/') == 1:
+                    skip_to = close
+                    continue
+            line = s
+        out.append(line)
+        j, L = 0, len(line)
+        while j < L:
+            c = line[j]
+            if in_block:
+                k = line.find('*/', j)
+                if k < 0: j = L; break
+                in_block, j = False, k + 2; continue
+            if stack and stack[-1] == 'tpl':
+                if c == '\\': j += 2; continue
+                if c == '`': stack.pop(); last = 'id'; j += 1; continue
+                if c == '$' and line[j + 1:j + 2] == '{': stack.append(0); last = '('; j += 2; continue
+                j += 1; continue
+            if c in ' \t': j += 1; continue
+            if c in '\'"':
+                k = j + 1
+                while k < L and line[k] != c:
+                    k += 2 if line[k] == '\\' else 1
+                if k >= L:
+                    if line.endswith('\\'): fail('a string continued onto the next line')
+                    fail('a string never closes on its line')
+                last, j = 'id', k + 1; continue
+            if c == '`': stack.append('tpl'); j += 1; continue
+            if c == '/':
+                nx = line[j + 1:j + 2]
+                if nx == '/': j = L; break
+                if nx == '*': in_block, j = True, j + 2; continue
+                if last in ENDS_EXPR: last, j = 'op', j + 1; continue
+                k, cls = j + 1, False
+                while k < L and (cls or line[k] != '/'):
+                    if line[k] == '\\': k += 1
+                    elif line[k] == '[': cls = True
+                    elif line[k] == ']': cls = False
+                    k += 1
+                if k >= L: fail('a regex never closes on its line')
+                k += 1
+                while k < L and (line[k].isalnum() or line[k] == '_'): k += 1
+                last, j = 'id', k; continue
+            if c.isalnum() or c in '_$' or ord(c) > 127:
+                k = j
+                while k < L and (line[k].isalnum() or line[k] in '_$' or ord(line[k]) > 127): k += 1
+                word = line[j:k]
+                last = 'op' if word in KEYWORDS_BEFORE_EXPR else 'id'
+                j = k; continue
+            if c == '{':
+                if stack: stack[-1] += 1
+            elif c == '}':
+                if stack:
+                    if stack[-1] == 0: stack.pop(); j += 1; continue  # back into the template's text
+                    stack[-1] -= 1
+            last = c if c in ')]' else 'op'
+            j += 1
+    if stack or in_block: fail('the file ends inside a template or comment')
+    return '\n'.join(out) + '\n'
+
+def strip_css(src):
+    # Comments go (strings are kept as they are), then indentation, trailing spaces and blank lines.
+    t = _re_css.sub(lambda m: m.group(1) or ' ', src)
+    return '\n'.join(l.strip() for l in t.split('\n') if l.strip()) + '\n'
+import re as _re_mod
+_re_css = _re_mod.compile(r'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')|/\*.*?\*/', _re_mod.S)
+
 css, body, engine, sanitize, appcore, app = read('styles.css'), read('body.html'), read('engine.js'), read('sanitize.js'), read('appcore.js'), read('app.js')
+css, engine, sanitize, appcore, app = strip_css(css), strip_js(engine, 'engine.js'), strip_js(sanitize, 'sanitize.js'), strip_js(appcore, 'appcore.js'), strip_js(app, 'app.js')
 FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">'
 
 head_common = (
@@ -95,7 +187,8 @@ self.addEventListener('install', e => { e.waitUntil((async () => {
   await keepPage(html); // last: a cache that has the page is complete
   await self.skipWaiting();
 })()); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== REST_CACHE && k !== FONT_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(restLoad).then(r => { if (r && !r.fired) restArm(r); })); });
+// Only ReadySet's own old caches go: username.github.io is one origin for every Pages project of the account.
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('readyset-') && k !== CACHE && k !== REST_CACHE && k !== FONT_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(restLoad).then(r => { if (r && !r.fired) restArm(r); })); });
 // Rest-timer alert. iOS freezes this worker with the page soon after ReadySet leaves the screen,
 // so a banner can only go out in the first seconds after you switch away; on screen, the page chimes
 // instead. The worker is the only one that posts a banner, once per deadline: a page awake in the
@@ -110,6 +203,7 @@ function restArm(r) {
   if (restTimer) { clearTimeout(restTimer); restTimer = null; }
   if (restDone) { restDone(); restDone = null; } // the replaced rest's waitUntil settles
   if (!r) return Promise.resolve();
+  restAt = r.at; // a deadline re-armed from disk is the one a cancel means too
   return new Promise(res => { restDone = res; restTimer = setTimeout(() => { restTimer = null; restDone = null; restFire(r).then(res, res); }, Math.max(0, r.at - Date.now())); });
 }
 async function restFire(r, handed) { // handed: the hidden page says this rest is due
@@ -119,6 +213,7 @@ async function restFire(r, handed) { // handed: the hidden page says this rest i
   if (Date.now() - r.at > 5000) return restSave(null);
   if (!handed) { const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); if (cs.some(c => c.visibilityState === 'visible')) return; } // on screen: the page chimes
   if (self.serviceWorker && self.registration.active && self.registration.active !== self.serviceWorker) return; // a replaced worker: the new one has the deadline
+  if (restOff === r.at) return; // cancelled while the lines above waited (Done, or the page back on screen)
   if (restShown === r.at) return; restShown = r.at; // no await between the check and the set
   await restSave({ at: r.at, fired: 1 });
   await self.registration.showNotification('Rest done', { body: String(r.body || 'Next set').slice(0, 80), tag: 'readyset-rest-' + r.at });
@@ -218,7 +313,21 @@ def png(size):
     data = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
     return data
 
-icons = {s: png(s) for s in (180, 192, 512)}
+# zlib builds differ (Python 3.14 on Windows ships zlib-ng): the same pixels can compress to other
+# bytes. An icon file already built with the same header and pixels is kept as it is, so a build on
+# another Python changes neither the icons nor the build id (which would reload every phone).
+def keep_icon(path, data):
+    try:
+        with open(path, 'rb') as f: old = f.read()
+        n = struct.unpack('>I', old[33:37])[0]
+        pixels = lambda b: zlib.decompress(b[41:41 + struct.unpack('>I', b[33:37])[0]])
+        if (old[:33] == data[:33] and old[37:41] == b'IDAT' and old[41 + n + 4:] == data[-12:]
+                and zlib.crc32(old[37:41 + n]) & 0xffffffff == struct.unpack('>I', old[41 + n:45 + n])[0] and pixels(old) == pixels(data)):
+            return old
+    except (OSError, struct.error, zlib.error):
+        pass
+    return data
+icons = {s: keep_icon(os.path.join(DIST, f'icon-{s}.png'), png(s)) for s in (180, 192, 512)}
 
 # The build id covers everything a phone could be running: page, worker, manifest and icons (a new
 # id is what makes the worker fetch its assets again). An unchanged build keeps its id, so phones

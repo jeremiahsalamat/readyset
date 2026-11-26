@@ -34,6 +34,10 @@ outside the Peak block (the one exception is the Strength block's week-3 opener,
 about 92% and RPE 8, the routine max check coaches use instead of a test week), because "any training beyond 90% if the meet is far away" is the book's definition
 of going too heavy too often (p.167). The Build block never exceeds 80%, which is where the book
 says hypertrophy volume stops being sustainable (p.60).
+When the nearest load the plates make is more than 10% over the plan (usually the empty bar on a
+light lifter's overhead press or close-grip), the sets take fewer reps, down to 3, so the effort stays
+at about RPE 8 (or the plan's RPE, if higher); if the bar is near the max even then, a note says to
+keep two reps in reserve or pin a dumbbell variation.
 
 ## The week
 
@@ -110,7 +114,7 @@ ceilings are per phase, lowest in Peak, so that no amount of good weeks can rebu
 wore you down.
 
 On top of the per-lift counts sits the **volume dial**, a lasting offset of −2 to +2 sets on every
-barbell exercise (−1 is about 2 squat, 3 bench and 1 deadlift sets a week) that the Program tab shows and lets you set by hand. It steps down (once per block at most)
+barbell exercise (−1 is about 2 squat, 3 bench and 1 deadlift sets a week; below zero it also takes a set off each accessory, never under one) that the Program tab shows and lets you set by hand. It steps down (once per block at most)
 when the chronic-fatigue signals below fire, and climbs back one step after a clean Build block. Above
 zero it is by hand only (a +1 dial adds about 6-7 minutes of required work a session), and it never reaches
 the Peak. At −2 the Training Max percentage comes down instead (2.5 points at a time, to 85%). Because the high-volume Build
@@ -124,7 +128,9 @@ cannot recover from the written volume" into a program change rather than a repe
 
 ### Before a session: the check-in (6 taps)
 
-Sleep, energy, motivation, and soreness by region, combined into a 0-100 readiness score.
+Sleep, energy, motivation, and soreness by region, combined into a 0-100 readiness score. Soreness
+is asked by region once after each session (it is saved with that session); a second check-in
+before the next session, or the first one ever, asks one overall soreness question instead (4 taps).
 
 | Score | What happens | Why |
 |---|---|---|
@@ -203,7 +209,8 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   corrected. Picking an RPE on a set you have not ticked yet ticks it.
 - A weight you type into an undone set yourself is left alone.
 - Limits per exercise: never above 102.5% of the planned weight (100% in Peak and in light
-  sessions, which exist to cut fatigue), and not below 85% of it. Needing to go under 85% stops the
+  sessions, which exist to cut fatigue), and not below about 85% of it (the nearest weight the
+  plates make, so up to half a plate step under). Needing to go under 85% stops the
   exercise (below). After that (if you Restore the sets, say), each set lifted at the floor that is
   still a full RPE over target, or missed, lowers the floor another 7.5%: it brakes one bad reading
   without pinning the weight there.
@@ -212,11 +219,14 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   an RPE 7 set) after the weight has already been corrected, or the floor being reached, ends the
   exercise. The remaining sets are cut automatically, with a Restore button if you know
   better. Grinding on past that point costs more recovery than it buys, and it is exactly the kind
-  of session that used to bury you.
+  of session that used to bury you. Only a set you log or rate can cut: a correction typed into a
+  field, an untick, a deleted set, its Undo and Restore re-aim the sets and never cut them, so a
+  stop such a change calls for waits for the next set you log or rate. A change that takes the
+  stop's reason away (a typo fixed, a rating changed, the set unticked) puts the cut sets back.
 - Deload, easy and test weeks are exempt; their loads are light on purpose.
 - Changing a max in Settings during a session rebases every undone set on the new Training Max
-  (and a plate or bar change re-rounds them to what the plates make). A rebase never cuts sets on
-  its own: the fatigue stop waits for the next set you log.
+  (and a plate or bar change re-rounds them to what the plates make). A rebase never cuts sets
+  either.
 
 ### After a session: the maxes calibrate themselves
 
@@ -228,7 +238,8 @@ half weight. Rating every set 1 RPE too high ends up with loads about 3% lighter
 
 - If today's estimate is more than 3% under the current 1RM, the 1RM drops to it at once, at most
   5% per session. Fatigue management is the priority, so bad news is acted on immediately. The one
-  guard: sets far from failure (reported and planned under RPE 7) are vague evidence, so they can
+  guard: sets far from failure are vague evidence. Unless sets near failure (reported RPE 7.5 or
+  more, or planned RPE 7 or more) carry the weight of about two competition sets, the session can
   only lower a max when the shortfall is 5% or more, or when reps were missed (a set stopped short at
   RPE 8.5 or below is not a miss: it neither blocks a rise nor opens the 15% floor below). In the program's very
   first week a drop is the number you entered being corrected, not fatigue: it does not count toward
@@ -239,7 +250,8 @@ half weight. Rating every set 1 RPE too high ends up with loads about 3% lighter
   near failure.
 - Sets under RPE 6.5 cannot say how much was left, but they still prove a floor: read as if each
   were RPE 6.5, two sessions in a row that clear the max by 4% raise it (2.5% at most, once a
-  week). A max entered a little low can climb back this way, but slowly: a lift's lighter sessions
+  week; a new block, a deload taken early, a layoff restart or a max set by hand starts the count
+  again). A max entered a little low can climb back this way, but slowly: a lift's lighter sessions
   (its variation day) usually fall short of the 4% and restart the count. After three sessions in a
   row with every set under RPE 6.5, when the latest one's floor reading is at least the current max, a
   plain note says the lift looks too easy; if the weights really do feel light, raise the max in
@@ -327,17 +339,18 @@ For each competition lift the app scores the week:
 - Missed reps or RPE 1.5+ above plan: −2. RPE 0.75+ above plan: −1. Below plan: +1. Bonus reps
   are taken back out before comparing, since they raise the RPE by design; a set stopped short is
   compared as if the missing reps had been done (its RPE plus the reps short, at most 10), so 5 of 8
-  at RPE 7 against a plan of RPE 8 reads as RPE 10, never as easier than planned. In week 1 of a block an
-  RPE above plan scores nothing: calibration has already answered it, and one week cannot show
-  accumulated fatigue. Missed reps and a bad session rating still count.
+  at RPE 7 against a plan of RPE 8 reads as RPE 10, never as easier than planned. In week 1 of a block
+  (with calibration on) an RPE above plan scores nothing: calibration has already answered it, and one week cannot show
+  accumulated fatigue. Missed reps and a bad session rating still count. An RPE below plan and a session rated easy
+  score nothing in any week 1 (calibration on or off): the review says "as expected in week 1".
 - Main sets on target: +1. Session rated easy: +1. Very hard: −1. Crushed: −2.
-- Fully recovered by the next session: +1. Still sore: −1. Very sore: −2.
+- Fully recovered by the next session: +1 (only when the score so far is not below zero). Still sore: −1. Very sore: −2.
 - Missed reps on a second lift: −1.
 
 On target alone holds. Score +2 or better adds a set next week on the competition lift (until the run's ceiling, the
 phase cap, or the 75-minute budget for the required work; with calibration off, a very easy week at the ceiling
 earns a bigger load jump instead). Sets logged without an RPE give no read on effort, so they never
-count as "on target" and never earn a set. When on target plus recovered is all the good news, a set is added at most every second week,
+count as "on target": only an easy session rating plus full recovery can then earn a set. When on target plus recovered is all the good news, a set is added at most every second week,
 so a lifter who simply hits the numbers climbs slowly rather than in a straight line (p.164).
 Score −2 or worse removes a set from the lift and each close variation and raises a flag; with calibration off it also takes 2.5% off next
 week's loads (−5% at −4).
@@ -384,7 +397,8 @@ Every barbell load is a percentage of a Training Max, 90% of your 1RM by default
 always doable on a mediocre day. With calibration on (the default) the 1RM moves after every
 session as described above, and the end of a block changes nothing further. With calibration off,
 the old block-end rules apply: a higher estimate from logged sets raises the 1RM up to 5% per block,
-a clean block (every planned rep done, so a set stopped short is not clean either) earns +5 lb
+a clean block (every planned rep of the main lift done, so a set stopped short, left undone or cut
+is not clean either) earns +5 lb
 (squat, deadlift) or +2.5 lb (bench), a lift flagged twice drops 2.5%.
 Either way the Peak block's test single sets the 1RM directly.
 
@@ -393,7 +407,9 @@ Either way the Peak block's test single sets the 1RM directly.
 Self-loaded work (belt squat, dumbbells, machines) uses double progression: when every planned set
 is done and reaches the top of the rep range, the weight goes up next time (one dumbbell step, or
 5 lb); a set left undone or cut holds the weight. A set that falls short of the bottom of the range
-brings it down by the same step. Accessory sets sit at 2-4 per exercise and
+brings it down by the same step. The weight judged is the one most sets used, and only the sets
+at it count: a heavier (or lighter) set you tried does not move it either way. Accessory sets sit at 2-4 per exercise as written
+(the volume dial below zero, a light day or the Peak block can take one to a single set) and
 only climb when no lift is flagged. The book caps isolation work at about 30% of a hypertrophy
 program and wants little or none in strength phases (pp.338-339); here it runs about 26-31% with the
 optional slots dropped. Biceps, lateral raises and abs are marked optional so they are the first

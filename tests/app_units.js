@@ -70,6 +70,8 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
   expect(C.oddEntry(st, acc, { kind: 'work', w: 120, reps: 10 }, 230, null) === null && C.oddEntry(st, acc, { kind: 'work', w: 120, reps: 10 }, 250, null).field === 'w', 'accessories get a wider band (half to double)');
   const open = { kind: 'single', w: null, reps: 1, open: true }, rm = st.lifts.squat.oneRM;
   expect(C.oddEntry(st, main, open, Math.round(rm * 0.8), null) === null && C.oddEntry(st, main, open, Math.round(rm * 0.7), null).use === null, 'an open single is checked against the max, with no weight offered');
+  const openUnder = C.oddEntry(st, main, open, 38, null); // C2P2-02: not "Use 45 lb", the empty bar as the test
+  expect(openUnder && /empty bar/.test(openUnder.msg) && openUnder.use === null, 'an open single under the bar offers no weight either (Fix it)', openUnder);
   const openMsg = C.oddEntry(st, main, open, Math.round(rm * 1.2), null).msg;
   expect(openMsg.includes('against your 1RM of ' + rm) && !openMsg.includes('planned'), 'the open single is said to be checked against your 1RM, not a plan', openMsg);
   const reps = C.oddEntry(st, main, work, null, 18);
@@ -183,6 +185,48 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
   expect(comp !== sess && comp.pk === 1 && sess.pk === undefined && sess.exercises[0].sets.some(x => x.actualW != null), 'compacting copies: the session in memory keeps its values');
   const oldSet = clone(sess); oldSet.exercises[0].sets.find(x => x.done && x.w != null).actualW = null;
   expect(C.compactSession(oldSet) === oldSet, 'a session with a done set and no weight on record is stored as it is');
+}
+
+// ---------- C1P4-03: the sanitizer keeps what the app writes (each check failed under one mutant of sanitize.js or appcore.js) ----------
+{
+  const set = (o) => Object.assign({ kind: 'work', w: 265, reps: 5, pct: 0.75, done: true, actualW: 265, actualReps: 5, rpe: 8 }, o);
+  const sess = (id, ts, sets, extra) => Object.assign({ id, ts, date: '2026-01-0' + ts, mesoCount: 0, blockIdx: 0, dayIdx: 0, week: 1, savedAt: ts, exercises: [{ ex: 'comp_squat', slotKey: 'squat_primary', role: 'primary', lift: 'squat', sets }] }, extra || {});
+  const raw = {
+    lifts: { squat: { oneRM: 365, ratedAtBlockStart: 0 }, bench: { oneRM: 255 }, deadlift: { oneRM: 425 } }, setupDone: true, lastBackupKind: 'restore',
+    settings: { autoCalibrate: false, warmupSets: false, plates: [2.5, 45, 10, 25, 5, 35] }, acc: { lat_pulldown: { weight: 120, updated: '2026-01-02', suspect: 1200 } },
+    program: { blockIdx: 0, week: 9, macroPos: 3, blockClean: false },
+    sessions: [sess('s3', 3, [set({ actualReps: 0, rpe: 10 })], { calib: { squat: [365, 360], bench: [255, null] } }), sess('s1', 1, [set({ done: false, actualW: null, actualReps: null, rpe: null })]), sess('s2', 2, [set({ autoW: true }), set({ done: false, actualW: null, actualReps: null, rpe: null })]), sess('s1', 9, [set({ actualReps: 1 })])],
+    current: Object.assign(sess('c1', 10, [set({ done: false })]), { phase: 'cardio', cardioRun: { start: 5, pausedTotal: 0, paused: true } }),
+  };
+  const a = E.sanitizeState(clone(raw), { trusted: true }), b = E.sanitizeState(JSON.parse(C.pack(a)), { trusted: true });
+  for (const [tag, st] of [['sanitized', a], ['packed and loaded', b]]) {
+    const byId = (id) => st.sessions.find(x => x.id === id), x3 = byId('s3').exercises[0].sets[0], x1 = byId('s1').exercises[0].sets[0];
+    expect(x3.actualReps === 0 && x3.done, tag + ': a missed set (0 reps) stays 0', x3);
+    const y2 = byId('s2').exercises[0].sets[1];
+    expect(x1.actualW === null && x1.actualReps === null && !x1.done && y2.actualW === null && y2.actualReps === null && !y2.done, tag + ': a set not done gets no plan values, in a compacted session too', [x1, y2]);
+    expect(st.sessions.map(x => x.id).join() === 's1,s2,s3' && byId('s1').ts === 1, tag + ': sessions load in time order, one per id (the first)', st.sessions.map(x => x.id + ':' + x.ts));
+    expect(byId('s2').exercises[0].sets[0].autoW === false, tag + ': a logged set never carries autoW');
+    expect(JSON.stringify(byId('s3').calib) === '{"squat":[365,360]}', tag + ': a calibration pair needs both sides', byId('s3').calib);
+    expect(st.settings.autoCalibrate === false && st.settings.warmupSets === false && st.program.blockClean === false, tag + ': default-true flags stay off', [st.settings.autoCalibrate, st.settings.warmupSets, st.program.blockClean]);
+    expect(st.settings.plates.join() === '45,35,25,10,5,2.5', tag + ': plates heaviest first', st.settings.plates);
+    expect(st.lifts.squat.tm === 327.5 && st.lifts.squat.tm === E.roundTo(365 * st.settings.tmPct, 2.5), tag + ': the TM is rebuilt as applyTM rounds it (2.5)', st.lifts.squat.tm);
+    expect(st.lifts.squat.ratedAtBlockStart === 0 && st.lifts.bench.ratedAtBlockStart === null, tag + ': ratedAtBlockStart 0 stays 0, missing stays null (C1P2-03)', [st.lifts.squat.ratedAtBlockStart, st.lifts.bench.ratedAtBlockStart]);
+    expect(st.program.week === E.totalWeeks(E.BLOCKS[0]) && E.MACRO[st.program.macroPos].block === E.BLOCKS[st.program.blockIdx].id, tag + ': the week stays in its block, the macro position on its block', [st.program.week, st.program.macroPos]);
+    expect(st.acc.lat_pulldown.suspect === 1200 && st.lastBackupKind === 'restore', tag + ': an accessory weight held as suspect, and a restore as the last backup', [st.acc.lat_pulldown, st.lastBackupKind]);
+    expect(st.current && st.current.cardioRun.paused === false, tag + ': a bike pause with no time cannot be timed, so it is not paused', st.current && st.current.cardioRun);
+  }
+  expect(!E.sanitizeState(Object.assign(clone(raw), { lifts: { squat: { oneRM: 365 }, bench: { oneRM: 0 }, deadlift: { oneRM: 425 } } })).setupDone, 'a program with a max of 0 is not set up');
+  // Logged after the fact: a restart at exactly noon, and a session with the same time as the one moved.
+  const P = { chronicSince: 0, calibBaseTs: at(2026, 11, 3, 12) }, now = at(2026, 11, 7, 18);
+  expect(C.backTs(P, '2026-11-03', now) === at(2026, 11, 3, 12) + 1, 'a max reset at exactly noon: noon + 1 ms', C.backTs(P, '2026-11-03', now) - at(2026, 11, 3, 12));
+  const t = at(2026, 11, 3, 18), list = [{ id: 'a', date: '2026-11-03', ts: t }];
+  expect(C.editTs(list, { chronicSince: 0, calibBaseTs: 0 }, 'x', t, '2026-11-03', now) < t, 'a session moved from the very time of another goes before it (it was not after it)', C.editTs(list, { chronicSince: 0, calibBaseTs: 0 }, 'x', t, '2026-11-03', now) - t);
+  expect(C.cleanW('102.3') === 102.25 && C.cleanW('102.13') === 102.25 && C.cleanW('102.12') === 102, 'weights keep quarter pounds (micro plates)', [C.cleanW('102.3'), C.cleanW('102.13'), C.cleanW('102.12')]);
+  // A rebase leaves the effort a done set was aimed at as it was.
+  { const st = mk(); st.program.dayIdx = 0; const s = E.buildSession(st, 'full'), e = s.exercises.find(x => x.slotKey === 'squat_primary'); e.plannedW = e.sets.find(x => x.kind === 'work').w;
+    const w0 = e.sets.find(x => x.kind === 'work'); w0.done = true; w0.actualW = w0.w; w0.actualReps = w0.reps; const aimed = w0.rpeTarget;
+    E.applyTM(st, 'squat', 405); C.rebaseExercise(st, e, false);
+    expect(w0.rpeTarget === aimed && e.sets.some(x => x.kind === 'work' && !x.done && x.rpeTarget !== aimed), 'a rebase re-aims the sets not lifted, not the one already done', [aimed, w0.rpeTarget]); }
 }
 
 // ---------- The layoff rule's tiers ----------
@@ -318,6 +362,12 @@ process.on('exit', (code) => { if (!finished && code === 0) { console.log('FAIL 
     expect(threw, 'a failed read throws (the caller writes nothing)');
     threw = false; const t0 = Date.now(); try { await C.accountOpen(stubDb({ updatedAt: 1 }, [], { hang: true }), null, 50); } catch (e) { threw = /timeout/.test(e.message); }
     expect(threw && Date.now() - t0 < 1000, 'a read that hangs times out');
+    // C1P4-D02: timed, which each queued account write goes through as well
+    expect(await C.timed(Promise.resolve(7), 50) === 7, 'timed: a call that settles in time gives its value');
+    threw = false; try { await C.timed(Promise.reject(new Error('offline')), 50); } catch (e) { threw = e.message === 'offline'; }
+    expect(threw, 'timed: and its own failure');
+    threw = false; const t1 = Date.now(); try { await C.timed(new Promise(() => {}), 50); } catch (e) { threw = /timeout/.test(e.message); }
+    expect(threw && Date.now() - t1 < 1000, 'timed: a call that never settles is given up');
   }
   finished = true;
   console.log(`${checks} checks, ${fails} failures`);

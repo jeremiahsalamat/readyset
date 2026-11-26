@@ -105,7 +105,7 @@
       const from = x.kind === 'work' && x.carriedFrom != null && e.sets ? e.sets[x.carriedFrom] : null;
       const carried = from && from.actualW > 0 && from.actualW !== w && (e.load !== 'bar' || from.actualW >= bar) ? from.actualW : null;
       let msg = null, use = null;
-      if (e.load === 'bar' && w < bar) { msg = `${w} lb is lighter than the empty bar (${bar} lb).`; use = x.w != null && x.w >= bar ? x.w : bar; }
+      if (e.load === 'bar' && w < bar) { msg = `${w} lb is lighter than the empty bar (${bar} lb).`; use = x.open ? null : x.w != null && x.w >= bar ? x.w : bar; } // the top single has no plan, and the empty bar is not a test: Fix it (C2P2-02)
       else if (w === 0) { msg = '0 lb.'; use = x.w; }
       else {
         let ref = x.w != null ? x.w : (e.target || e.plannedW || null), lo = 0.6, hi = 1.4;
@@ -198,8 +198,11 @@
     return { state, pushAll: localNewer, pushSessions, deleteIds };
   }
   // Both reads, then the merge. Throws on a failed or slow read, so the caller writes nothing.
+  // A call to the account store, given up after ms: it settles as p does, or rejects with 'timeout'. Also each queued
+  // write (app.js Store.send), so one that never settles cannot hold every later write of the page (C1P4-D02).
+  function timed(p, ms) { let t; return Promise.race([p, new Promise((res, rej) => { t = setTimeout(() => rej(new Error('timeout')), ms); })]).finally(() => clearTimeout(t)); }
   async function accountOpen(db, local, ms) {
-    const timeout = (p) => { let t; return Promise.race([p, new Promise((res, rej) => { t = setTimeout(() => rej(new Error('timeout')), ms); })]).finally(() => clearTimeout(t)); };
+    const timeout = (p) => timed(p, ms);
     const snap = await timeout(db.doc('app/state').get());
     if (!snap.exists) return { state: local, pushAll: !!local, pushSessions: [], deleteIds: [] };
     const remote = snap.data();
@@ -207,5 +210,5 @@
     return mergeAccount(local, remote, q.docs.map(d => d.data()));
   }
 
-  root.AppCore = { compactSession, packer, pack, packState, touchSession, isoOf, noonTs, backTs, editTs, cleanW, cleanReps, oddEntry, rebaseExercise, layoffTier, layoffHandled, layoffOffer, noteDeleted, noteLive, mergeAccount, accountOpen, DELETED_CAP };
+  root.AppCore = { compactSession, packer, pack, packState, touchSession, isoOf, noonTs, backTs, editTs, cleanW, cleanReps, oddEntry, rebaseExercise, layoffTier, layoffHandled, layoffOffer, noteDeleted, noteLive, mergeAccount, accountOpen, timed, DELETED_CAP };
 })(typeof window !== 'undefined' ? window : globalThis);

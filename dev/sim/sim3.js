@@ -6,7 +6,8 @@
 // gain rates or absolute fatigue levels. Report every gain under more than one stimulus model.
 //
 // CLI (same output line as the old sim3): node sim3.js <engine.js> [profile] [lens] [weeks] [seed]
-//   lens: legacy (old sim3), A (app wiring), B (A + realistic noise, structural gain), F (B + load-based stimulus)
+//   lens: legacy (old sim3), A (app wiring), B (A + realistic noise, structural gain), F (B + load-based stimulus),
+//         M (B + sets that fail outright: 0-rep sets and missed singles; the CLI line adds their count)
 const path = require('path');
 const ENGINE = path.join(__dirname, '..', '..', 'src', 'engine.js');
 const PHS = {
@@ -63,7 +64,7 @@ function run(opts) {
   const inBlock = (s) => { const P = st.program; return s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && !s.isRest && (!opts.appLike || (!s.isDeload && !(P.chronicSince && (s.ts || 0) < P.chronicSince))); };
   const sessionsOfWeek = () => st.sessions.filter(s => inBlock(s) && s.week === st.program.week);
   const sessionsOfMeso = () => st.sessions.filter(inBlock);
-  const newM = () => ({ fatSum: 0, fatPeak: 0, fatN: 0, overDays: 0, deepDays: 0, hardSessions: 0, crushed: 0, deloads: 0, injuries: 0, reds: 0, lights: 0, sessions: 0, grinds: 0, readinessSum: 0, setsByBlock: {}, stops: 0, cutSets: 0, trackSum: {squat:0,bench:0,deadlift:0}, trackFreshSum: {squat:0,bench:0,deadlift:0}, trackN: 0, maxMin: 0, over75: 0, weeks: 0, relSum: 0, relN: 0, tonnage: 0, dialPath: [], tmPath: [], flagsCount: 0, setAdds: 0, setCuts: 0, calUp: 0, calDown: 0, rpeOverSum:0, rpeOverN:0 });
+  const newM = () => ({ fatSum: 0, fatPeak: 0, fatN: 0, overDays: 0, deepDays: 0, hardSessions: 0, crushed: 0, deloads: 0, injuries: 0, reds: 0, lights: 0, sessions: 0, grinds: 0, readinessSum: 0, setsByBlock: {}, stops: 0, cutSets: 0, trackSum: {squat:0,bench:0,deadlift:0}, trackFreshSum: {squat:0,bench:0,deadlift:0}, trackN: 0, maxMin: 0, over75: 0, weeks: 0, relSum: 0, relN: 0, tonnage: 0, dialPath: [], tmPath: [], flagsCount: 0, setAdds: 0, setCuts: 0, calUp: 0, calDown: 0, rpeOverSum:0, rpeOverN:0, fails: 0 });
   let M = newM(); const macros = []; const allM = newM();
   let day = 0, week = 0, takeDeload = false, macroWeekStart = 0;
   const weekly = []; let gapDone = false, gapWeek = null;
@@ -71,7 +72,11 @@ function run(opts) {
   const dayPass = (n) => { for (let i = 0; i < n; i++) { decayDay(); day++; const f = fatigueLevel(); M.fatSum += f; M.fatN++; M.fatPeak = Math.max(M.fatPeak, f); if (f > 0.08) M.overDays++; if (f > 0.14) { M.deepDays++; for (const l of LIFTS) body[l].fit -= 0.0015; if (rnd() < 0.02) { M.injuries++; for (const l of LIFTS) body[l].fit -= 0.03; } } } };
   let trueRpe = 0;
   const rpeFor = (l, mult, w, reps) => {
-    let rtf = E.rtfForPct(w / (cap(l) * mult));
+    const p = w / (cap(l) * mult);
+    let rtf = E.rtfForPct(p);
+    // opts.fails: true reps to failure go on below one rep for a load over today's capacity (the
+    // table's first step, 1 RM to 2 RM, carried on), so a single can pass failure; the table stops at 1.
+    if (opts.fails && p > 1) rtf = 1 - (p - 1) / (1 - E.pctForRTF(2));
     if (opts.tableK) rtf = 1 + (rtf - 1) * (opts.tableK[l] != null ? opts.tableK[l] : 1);
     trueRpe = 10 - (rtf - reps);
     const rpe = 10 - (rtf - reps) + gauss() * PH.noise + sessBias * (opts.sessBiasSD || 0) + (opts.ratingBias || 0);
@@ -170,7 +175,11 @@ function run(opts) {
         // Missed reps come from the lifter's real effort, not the rating: noise that pushes a rating
         // past 10 is a set rated 10, not a failed one (A14-C3-10). The legacy lens keeps the old rule.
         const short = opts.appLike ? Math.round(Math.max(0, trueRpe - 10)) : Math.round(rpe - 10);
-        if (short > 0 || rpe > 10) { reps = Math.max(1, x.reps - Math.max(0, short)); rpe = 10; }
+        // opts.fails: a load that leaves no rep at all (true reps to failure at or under 0: for a single, a
+        // true effort a rep or more past failure) fails outright, 0 reps. A set that runs out of reps part
+        // way stays a short set, as in every lens. The failed attempt itself costs no fatigue here.
+        if (opts.fails && trueRpe - 10 >= x.reps) { reps = 0; rpe = 10; M.fails++; }
+        else if (short > 0 || rpe > 10) { reps = Math.max(1, x.reps - Math.max(0, short)); rpe = 10; }
         else if (x.ind && x.plus && rpe <= 7.5) { const extra = Math.min(x.plus, Math.round(8 - rpe)); reps = x.reps + extra; rpe = Math.min(10, rpe + extra); trueRpe += extra; }
         x.actualReps = reps; x.rpe = rpe; x.actualW = w;
         if (rpe >= 9.5) M.grinds++;
@@ -187,7 +196,8 @@ function run(opts) {
           }
         } else if ((x.kind === 'work' || x.kind === 'single') && !pos.isDeload && !pos.rest && !pos.isTest) {
           // as recalcExercise runs it: opener counts, misses flagged (the engine's own rule when it has one), Peak ceiling, the fatigue stop cuts the rest
-          evidence.push({ w, reps, rpe, first: x === work[0], missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.kind === 'single' ? x.rpeTarget : null, planned: x.reps });
+          // a set that did not go up is read as one rep at RPE 10, a miss (recalcExercise); only lens M makes one
+          evidence.push({ w, reps: reps || 1, rpe, first: x === work[0], missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.kind === 'single' ? x.rpeTarget : null, planned: x.reps });
           const C = E.TUNE.correction;
           const up = pos.block.test ? C.ceilPeak : (mode === 'light' && C.ceilLight != null) ? C.ceilLight : C.ceil;
           const c = E.liftCorrection(evidence, e.plannedW, work[0].reps, e.rpeTarget, { down: C.floor, up, inc: st.settings.increment });
@@ -197,7 +207,7 @@ function run(opts) {
           }
         }
       }
-      if (stopped) e.sets = e.sets.filter(x => x.done || x.kind !== 'work');
+      if (stopped) { const keep = e.sets.filter(x => x.done || x.kind !== 'work'); e.autoCut = e.sets.length - keep.length; e.cut = (e.cut || 0) + e.autoCut; e.autoStopped = true; e.sets = keep; } // recorded as recalcExercise does (a block with a cut set is not clean, mesoReview)
       if (overN) overByEx.push(overSum / overN);
     }
     if (opts.ratingMean) worst = overByEx.length ? Math.max(...overByEx) : 0; // a rating follows the session's overall feel, not its single noisiest set
@@ -243,7 +253,7 @@ function run(opts) {
     if (st.settings.tmPct !== tmBefore) M.tmPath.push(`w${week} clean ${tmBefore}>${st.settings.tmPct}`);
     if (res.stall) { allStall.push({ week, macro: macrosDone + 1, lines: res.stall.lines }); }
     if (res.restDone && P.macroPos === 0 && P.blockIdx === 0 && P.week === 1 && !P.special) endedMacro = true;
-    if (takeDeload) { takeDeload = false; E.startDeloadNow(st); st.program.chronicSince = Date.UTC(2026, 0, 5) + day * 864e5; }
+    if (takeDeload) { takeDeload = false; const was = st.program.chronicSince; E.startDeloadNow(st); if (!opts.appLike || st.program.chronicSince !== was) st.program.chronicSince = Date.UTC(2026, 0, 5) + day * 864e5; } // in the app an easy week standing in for a deload (Peak) starts no new window
     dayPass(GAPS[i % 4]);
     if (endedMacro) { snapMacro(); macrosDone++; if (!opts.weeks && macrosDone >= opts.macros) break; }
   }
@@ -265,12 +275,15 @@ const lens = {
   // Realistic reporting noise (per-set RPE SD ~0.5, session bias SD ~0.3, day capacity CV 2.5%): working values, not measured ones.
   B: (profile) => ({ profile, peak: true, appLike: true, fit0: fit0[profile], C: Object.assign({}, C_DEF), ph: { noise: profile === 'noisy' ? 1.35 : 0.9 }, sessBiasSD: 0.3, dayCV: 0.025, trueTrain: true, ratingMean: true }),
   F: (profile) => Object.assign(lens.B(profile), { stimModel: 'load' }),
+  // For rules built on misses (the opener's fatigue stop, the 85% floor, test-week misses), which B and F
+  // never reach: F with misses is Object.assign(lens.F(p), { fails: true }).
+  M: (profile) => Object.assign(lens.B(profile), { fails: true }),
 };
 module.exports = { run, freshEngine, PHS, LIFTS, lens };
 if (require.main === module) {
   const [, , engine, profile = 'normal', ln = 'A', weeks = '36', seed = '7'] = process.argv;
   const o = Object.assign(lens[ln](profile), { engine: path.resolve(engine), weeks: Number(weeks), seed: Number(seed) });
   const r = run(o), g = LIFTS.map(l => ((r.endCap[l] / r.fresh0[l] - 1) * 100).toFixed(1) + '%');
-  const M = r.macros.reduce((a, m) => { for (const k of ['fatSum', 'fatN', 'overDays', 'deepDays', 'hardSessions', 'crushed', 'grinds', 'deloads', 'stops']) a[k] = (a[k] || 0) + m.M[k]; a.fatPeak = Math.max(a.fatPeak || 0, m.M.fatPeak); return a; }, {});
-  console.log(`${profile} ${ln} dial ${r.st.program.volumeDial || 0} tm ${r.st.settings.tmPct} (${g.join(' ')}) | fat mean ${(100 * M.fatSum / M.fatN).toFixed(1)}% peak ${(100 * M.fatPeak).toFixed(1)}% over-line days ${M.overDays} deep ${M.deepDays} | hard ${M.hardSessions} crushed ${M.crushed} grinds ${M.grinds} | deloads ${M.deloads} stops ${M.stops}`);
+  const M = r.macros.reduce((a, m) => { for (const k of ['fatSum', 'fatN', 'overDays', 'deepDays', 'hardSessions', 'crushed', 'grinds', 'deloads', 'stops', 'fails']) a[k] = (a[k] || 0) + m.M[k]; a.fatPeak = Math.max(a.fatPeak || 0, m.M.fatPeak); return a; }, {});
+  console.log(`${profile} ${ln} dial ${r.st.program.volumeDial || 0} tm ${r.st.settings.tmPct} (${g.join(' ')}) | fat mean ${(100 * M.fatSum / M.fatN).toFixed(1)}% peak ${(100 * M.fatPeak).toFixed(1)}% over-line days ${M.overDays} deep ${M.deepDays} | hard ${M.hardSessions} crushed ${M.crushed} grinds ${M.grinds} | deloads ${M.deloads} stops ${M.stops}${o.fails ? ` fails ${M.fails}` : ''}`);
 }
