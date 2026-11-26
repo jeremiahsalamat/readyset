@@ -273,6 +273,7 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 th { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tablewrap { overflow-x: auto; }
+.wk-plan td + td { white-space: nowrap; } /* "2×12–15", "150 / 315" and "44% TM" each stay on one line; the exercise name wraps instead */
 .loglist { display: flex; flex-direction: column; gap: 8px; }
 .loglist .item { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; font-size: .88rem; line-height: 1.3; }
 .loglist .lg { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
