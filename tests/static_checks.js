@@ -18,6 +18,11 @@ const rule = (sel) => { const m = new RegExp('(^|\\n)' + sel.replace(/[.#()]/g, 
 // iOS can lay out or hit-test the fixed layer against a different box than the app's own (the rest
 // bar ended up under the tab bar and RPE taps landed one row low). Everything drawn on top lives in #app.
 expect(!/position:\s*fixed/.test(css), 'styles.css has no position: fixed');
+// C1P9-01..03: large text at 320 px. The check-in scales share the row (no column wider than its share), the optional
+// note keeps full muted contrast, and the rest bar has a narrower setting under 300 px.
+expect(/\.seg \{[^}]*grid-auto-columns: minmax\(0, 1fr\)/.test(css), 'segmented rows: columns minmax(0, 1fr), so a long word cannot push the row off screen (C1P9-01)');
+expect(!/label\.f \.opt \{[^}]*opacity/.test(css), 'the (optional) note is not faded below the muted contrast (C1P9-02)');
+expect(/@media \(max-width: 299px\) \{ \.timer \{/.test(css), 'the rest bar has a narrow-screen size under 300 px (C1P9-03)');
 expect(!/position:\s*fixed/.test(app), 'app.js sets no position: fixed');
 expect(/position:\s*relative/.test(rule('#app')), '#app is the positioning frame (position: relative)');
 expect(/height:\s*100%/.test(rule('#app')) && /overflow:\s*hidden/.test(rule('#app')), '#app keeps its size and clipping');
@@ -76,7 +81,7 @@ expect(app.includes("(s.skippedSlots || []).includes(e.slotKey) ? 'skipped' : 'n
 // The layoff card names the block a restart goes back to (in an easy or deload week "this block" was unclear).
 expect(app.includes("`restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter`") && !app.includes("'restart this block at week 1"), 'the layoff card names the block it restarts');
 // Log a past session starts in the mode Today previews (renderToday's planMode): light in a two-red week, trimmed while pushing on.
-expect(app.includes("ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full' };") && app.includes("const planMode = lightWk ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full';"), 'Log a past session defaults to the mode Today previews');
+expect(app.includes("ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full' };") && app.includes("return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full';") && app.includes('const planMode = planModeNow(pos);'), 'Log a past session defaults to the mode Today previews');
 
 // ---------- The display name ----------
 const NAME_FILES = ['src/app.js', 'src/appcore.js', 'src/engine.js', 'src/sanitize.js', 'src/body.html', 'build.py', 'README.md', 'PROGRAM_GUIDE.md'];

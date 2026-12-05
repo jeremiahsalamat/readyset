@@ -79,6 +79,14 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
   expect(C.oddEntry(st, main, work, null, 13) === null, '13 for 5 is a real (if odd) set');
   expect(C.oddEntry(st, acc, { kind: 'work', w: 120, reps: 10 }, null, 21) === null && C.oddEntry(st, acc, { kind: 'work', w: 120, reps: 10 }, null, 22).field === 'r', 'a rep range checks against its top');
   expect(C.oddEntry(st, main, Object.assign({}, work, { okR: 18 }), null, 18) === null, 'reps you confirmed are not asked again');
+  // C1P4 (audit 17): a dropped digit downwards on a set of ten or more (1 for 10) would read as a miss; 0 stays a plain miss.
+  { const ten = { kind: 'work', w: 135, reps: 10 }, sec = { load: 'bar', lift: 'bench', ex: 'comp_bench', plannedW: 135 };
+    const one = C.oddEntry(st, sec, ten, null, 1), two = C.oddEntry(st, acc, { kind: 'work', w: 120, reps: 10 }, null, 2);
+    expect(one && one.field === 'r' && one.use === 10 && /^1 rep against a planned 10\./.test(one.msg), '1 rep for 10 is asked about, offering 10', one);
+    expect(two && two.use === 10 && /2 reps against a planned 10–13/.test(two.msg), 'and 2 on a 10-13 range, offering its bottom', two);
+    expect(C.oddEntry(st, sec, ten, null, 0) === null && C.oddEntry(st, sec, ten, null, 3) === null && C.oddEntry(st, main, work, null, 1) === null, '0 (a miss), 3 for 10 and 1 for 5 are not asked');
+    expect(C.oddEntry(st, sec, Object.assign({}, ten, { okR: 1 }), null, 1) === null, 'and a kept 1 is not asked again'); }
+  expect(E.sanitizeState({ lastReport: { title: '', lines: ['x'] } }).lastReport.title === 'Update', 'an empty report title loads as it reloads (C1P4 cycle 1)');
   // A14-C2-09: a set carrying the weight typed on an earlier set offers that weight, not the plan.
   { const e2 = Object.assign({}, main, { plannedW: 170, sets: [{ kind: 'work', w: 170, reps: 5, done: true, actualW: 175 }, { kind: 'work', w: 170, reps: 5, actualW: 175, manualW: true, carriedFrom: 0 }] });
     const slip = C.oddEntry(st, e2, e2.sets[1], 36, null);

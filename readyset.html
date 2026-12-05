@@ -108,9 +108,9 @@ select.btn.sm { min-height: 44px; }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .btnrow .btn { flex: 1; }
 [data-action="setup-finish"] { white-space: nowrap; }
-.seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 4px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow-wrap: anywhere; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .seg button[aria-pressed="true"] small { color: var(--accent-fg); }
 .seg.plain button { font-size: .86rem; line-height: 1.15; text-align: center; padding: 8px 4px; }
@@ -213,7 +213,7 @@ td input[type=number] { font-size: 1rem; min-height: 44px; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); font-weight: 600; min-width: 0; }
 label.f input, label.f select, label.f textarea { border: 1px solid var(--field-line); border-radius: 8px; padding: 10px 12px; background: var(--surface); font-size: 1rem; font-weight: 500; color: var(--fg); min-height: 44px; width: 100%; }
 label.f input:not([type=checkbox]):not([type=file]), label.f select { height: 46px; }
-label.f .opt { font-weight: 500; text-transform: none; color: var(--muted); opacity: .8; }
+label.f .opt { font-weight: 500; text-transform: none; color: var(--muted); }
 input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; line-height: 1.4; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.4em; }
 input[type="date"]::-webkit-calendar-picker-indicator { opacity: .6; }
@@ -226,6 +226,7 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 th { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tablewrap { overflow-x: auto; }
+@media (max-width: 360px) { .maxes-t th, .maxes-t td { padding-left: 3px; padding-right: 3px; } }
 .wk-plan td + td { white-space: nowrap; }
 .loglist { display: flex; flex-direction: column; gap: 8px; }
 .loglist .item { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; font-size: .88rem; line-height: 1.3; }
@@ -297,6 +298,7 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 label.f select { padding-left: 8px; padding-right: 4px; }
 .timer { font-size: 1.15rem; }
 }
+@media (max-width: 299px) { .timer { font-size: 1rem; gap: 6px; padding-left: 12px; } .timer button { padding: 8px 8px; } }
 @media (min-width: 560px) { .set { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) 80px 52px; } .set .field input { max-width: 120px; } }
 @media (orientation: landscape) and (max-height: 500px) {
 :root { --tabbar-h: 44px; }
@@ -581,7 +583,7 @@ correction: { firstSetWeight: 0.5, firstSetHardWeight: 1.0, floor: 0.85, ceil: 1
 sessionCapMin: 75, // the top of the owner's 60-75 minute budget for the required work (optional slots are extra, never counted); estimates assume a full rest after every set
 calibrate: { downAt: 0.97, downMax: 0.95, downConfHigh: 1.5, downSure: 0.95, upAt: 1.02, upMax: 1.025, upFastAt: 1.04, allowance: 0.03, blockFloor: 0.90, blockFloorMissed: 0.85, minRpe: 6.5 },
 review: { add: 2, cut: -2, bigCut: -4, onTarget: 1 },
-deload: { flaggedLifts: 2, redsWeek: 2, crushedWeek: 2, redsBlock: 4, calibDropsLift: 2, calibDropPct: 0.06, lightsBlock: 4, readinessDrop: 15, readinessLow: 45, readinessAbs: 50, readinessVeryLow: 40, readinessWeeks: 2, chronicFromWeek: 2, dialStepsPerBlock: 1, readinessMovesDial: true },
+deload: { flaggedLifts: 2, redsWeek: 2, crushedWeek: 2, redsBlock: 4, calibDropsLift: 2, calibDropPct: 0.06, lightsBlock: 4, readinessDrop: 15, readinessLow: 45, readinessAbs: 50, readinessVeryLow: 48, readinessWeeks: 2, chronicFromWeek: 2, dialStepsPerBlock: 1, readinessMovesDial: true },
 dial: { min: -2, max: 2, autoMax: 0 }, // above 0 by hand only (+1 is 68-71 min of required work, inside the budget since the optional slots left it)
 };
 const CAPS = { squat: 12, bench: 16, deadlift: 9 };
@@ -844,8 +846,10 @@ if (!x.first && nearFloor && (x.missed || x.rpe >= tgt + C.floorHard)) floor *= 
 const hitFloor = w < floor - 1e-9;
 w = Math.max(floor, Math.min(ceil, w));
 const last = rows[rows.length - 1];
-const stop = rows.some(x => x.missed) || (rows.length >= 2 && !last.first && last.w < plannedW * 0.995 && last.rpe >= (last.target != null ? last.target : targetRPE) + C.stopOver && last.rpe >= C.stopMin) || hitFloor;
-return { w, est, ideal, conf, hitFloor, stop, delta: w / plannedW - 1 };
+const missed = rows.some(x => x.missed);
+const over = rows.length >= 2 && !last.first && last.w < plannedW * 0.995 && last.rpe >= (last.target != null ? last.target : targetRPE) + C.stopOver && last.rpe >= C.stopMin;
+const stop = missed || over || hitFloor;
+return { w, est, ideal, conf, hitFloor, stop, why: missed ? 'miss' : over ? 'over' : hitFloor ? 'floor' : null, delta: w / plannedW - 1 };
 }
 function sessionEstimate(sess, lift, ref, opts) {
 const minRpe = opts && opts.minRpe != null ? opts.minRpe : TUNE.calibrate.minRpe;
@@ -1052,11 +1056,11 @@ if (lightsBlock >= D.lightsBlock) chronic.push(`${lightsBlock} light sessions th
 if (droppedLift) chronic.push(`${names2[droppedLift]} max lowered twice this block`);
 else if (sunkLift) chronic.push(`${names2[sunkLift]} max down ${Math.round(D.calibDropPct * 100)}% this block`);
 }
-let readinessOnly = false;
+let readinessOnly = false; // the average is quoted rounded down: 49.7 is under the line of 50, so it must not read "50" (audit 17, C1P10-01)
 const lowRel = readinessAvg != null && scored.length >= 3 && P.readinessBase != null && readinessAvg < D.readinessLow && readinessAvg < P.readinessBase - D.readinessDrop;
 const lowAbs = readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessAbs;
 if (lowRel || lowAbs) P.readinessLowWeeks = (P.readinessLowWeeks || 0) + 1; else P.readinessLowWeeks = 0;
-if (P.week >= D.chronicFromWeek && ((P.readinessLowWeeks >= D.readinessWeeks) || (readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessVeryLow))) { readinessOnly = chronic.length === 0; chronic.push(P.readinessBase != null && lowRel ? `readiness ${Math.round(readinessAvg)} against your usual ${Math.round(P.readinessBase)}` : `readiness has sat at ${Math.round(readinessAvg)} for ${Math.max(1, P.readinessLowWeeks)} week${P.readinessLowWeeks > 1 ? 's' : ''}`); }
+if (P.week >= D.chronicFromWeek && ((P.readinessLowWeeks >= D.readinessWeeks) || (readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessVeryLow))) { readinessOnly = chronic.length === 0; chronic.push(P.readinessBase != null && lowRel ? `readiness ${Math.floor(readinessAvg)} against your usual ${Math.round(P.readinessBase)}` : `readiness has sat at ${Math.floor(readinessAvg)} for ${Math.max(1, P.readinessLowWeeks)} week${P.readinessLowWeeks > 1 ? 's' : ''}`); }
 const all = reasons.concat(chronic);
 const suggestDeload = !lastWeek && all.length > 0;
 let volumeDial = P.volumeDial || 0, tmPct = state.settings.tmPct;
@@ -1653,7 +1657,7 @@ if (!cuts) { p.setAdj[k] = 0; p.flags[k] = 0; restored.push(k); }
 d.log = (Array.isArray(get(raw, 'log')) ? get(raw, 'log') : []).slice(0, 300).filter(isObj).map(l => ({ date: dateStr(get(l, 'date'), '2000-01-01'), msg: str(get(l, 'msg'), 300) })).filter(l => l.msg);
 const LR = get(raw, 'lastReport');
 const liftName = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
-d.lastReport = isObj(LR) && Array.isArray(get(LR, 'lines')) ? { title: str(get(LR, 'title'), 100, 'Update'), lines: get(LR, 'lines').slice(0, 30).map(l => str(l, 300)).filter(Boolean), sessionId: idStr(get(LR, 'sessionId'), null) } : null;
+d.lastReport = isObj(LR) && Array.isArray(get(LR, 'lines')) ? { title: str(get(LR, 'title'), 100, 'Update') || 'Update', lines: get(LR, 'lines').slice(0, 30).map(l => str(l, 300)).filter(Boolean), sessionId: idStr(get(LR, 'sessionId'), null) } : null;
 if (restored.length) { // says so once: the next save stores fatigueBase, and this never runs again
 const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 for (const k of restored) d.log.unshift({ date: today, msg: `${liftName[k]}: last week's set cut is undone; a first-week max correction is not fatigue.` });
@@ -1775,6 +1779,8 @@ if (msg) return carried != null && use != null ? { field: 'w', v: w, msg, use: c
 if (r != null && x.reps > 0 && x.okR !== r) {
 const top = e.repRange ? e.repRange[1] : x.reps;
 if (r > top + 8) return { field: 'r', v: r, msg: `${r} reps against a planned ${e.repRange ? e.repRange[0] + '–' + e.repRange[1] : x.reps}.`, use: top };
+const low = e.repRange ? e.repRange[0] : x.reps;
+if (low >= 10 && r >= 1 && r <= 2) return { field: 'r', v: r, msg: `${r} rep${r > 1 ? 's' : ''} against a planned ${e.repRange ? e.repRange[0] + '–' + e.repRange[1] : x.reps}.`, use: low };
 }
 return null;
 }
@@ -2423,6 +2429,7 @@ if (!b.deload) return ask ? 'Peak has no deload week: take an easy week (half se
 const next = P.week >= b.weeks;
 return ask ? `Deload this week? ${next ? 'The next block follows.' : 'The block resumes afterwards.'}` : `Best to deload now; ${next ? 'the next block follows' : 'the block resumes afterwards'}.`;
 }
+function planModeNow(pos) { const P = state.program; return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full'; }
 function renderToday() {
 if (state.current) {
 if (state.current.phase === 'lift' || state.current.phase === 'edit') return renderSession();
@@ -2433,7 +2440,7 @@ if (ui.checkin && (Date.now() - (ui.checkin.at || 0) > 3 * 3600000 || ui.checkin
 if (ui.checkin) return renderCheckin();
 const pos = E.positionLabel(state), P = state.program;
 const lightWk = pos.isRest || pos.isDeload || pos.isTest;
-const planMode = lightWk ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full';
+const planMode = planModeNow(pos);
 const plan = E.buildSession(state, planMode);
 const last = lastSession();
 let html = '';
@@ -2449,6 +2456,8 @@ html += `<div class="card"><h3>${gap} days since your last session</h3><p>Old lo
 if (state.backupOffer && !Store.db && state.settings.backupOffer) html += `<div class="callout row between offer-bar"><span>Back up this session? <span class="muted small">(${backupSizeText()})</span></span><span class="row nowrap" style="gap:6px"><button class="btn sm primary" data-action="share-backup">Save backup</button><button class="btn sm quiet icon" data-action="offer-dismiss" aria-label="Not now">✕</button></span></div>`;
 const heroClosed = isFolded('today-plan');
 html = FOLD_ALL + html;
+const fresh = !!(state.lastReport && last && state.lastReport.sessionId === last.id && last.date === todayISO());
+if (fresh) html += renderReport();
 html += `<section class="card accent hero fold${heroClosed ? ' closed' : ''}" data-fold="today-plan">
       <div class="row between hero-top"><span class="tiny">${pos.isRest ? 'Easy week' : pos.isDeload ? 'Deload week' : pos.isTest ? 'Test week' : `${esc(pos.block.name)} block · ${esc(pos.label)}`}</span><span class="tiny">${fmtDateLong(todayISO())}</span></div>
       ${foldHead('today-plan', esc(plan.dayName), heroClosed, '', 'h1')}
@@ -2458,13 +2467,7 @@ html += `<section class="card accent hero fold${heroClosed ? ' closed' : ''}" da
     </section>
     <div class="row between small hero-after"><button class="btn sm quiet" data-action="skip-session">Skip this session</button>${ui.backfill ? '' : '<button class="btn sm quiet" data-action="backfill-open">Log a past session</button>'}</div>`;
 if (ui.backfill) html += renderBackfill(plan);
-if (state.lastReport) {
-const repKey = state.lastReport.title + '|' + state.lastReport.lines.length, lines = mergeHolds(state.lastReport.lines), many = lines.length > 3 && ui.reportAll !== repKey;
-const foldKey = state.lastReport.title + '|' + state.lastReport.lines.join('\n');
-if (folds._report !== foldKey) { folds._report = foldKey; delete folds['today-report']; saveFolds(); } // a new report always opens
-const cls = (l) => l.includes('-1 set') || l.includes('easing') || /(\d+(?:\.\d+)?) -> (\d+(?:\.\d+)?)/.test(l) && Number(RegExp.$2) < Number(RegExp.$1) ? 'warn' : l.includes('+1 set') || l.includes('->') ? 'good' : '';
-html += foldCard('today-report', esc(state.lastReport.title), `${(many ? lines.slice(0, 3) : lines).map(l => `<div class="callout ${cls(l)}">${arrows(l)}</div>`).join('')}<div class="row between">${many ? `<button class="btn sm quiet" data-action="report-all">Show all ${lines.length}</button>` : '<span></span>'}<button class="btn sm quiet" data-action="dismiss-report">Dismiss</button></div>`, { sum: lines.length ? arrows(lines[0]) : '' });
-}
+if (!fresh) html += renderReport();
 if (last) {
 const d = daysBetween(last.date, todayISO());
 const when = d === 0 ? 'today' : d === 1 ? 'yesterday' : d > 1 ? `${d} days ago` : 'dated after today'; // a date ahead of this phone's (a time zone crossed): no negative days (C1P7-07)
@@ -2473,6 +2476,14 @@ html += foldCard('today-last', 'Last session', `<div class="row between"><div><b
 }
 html += renderWeekBrief();
 return html;
+}
+function renderReport() {
+if (!state.lastReport) return '';
+const repKey = state.lastReport.title + '|' + state.lastReport.lines.length, lines = mergeHolds(state.lastReport.lines), many = lines.length > 3 && ui.reportAll !== repKey;
+const foldKey = state.lastReport.title + '|' + state.lastReport.lines.join('\n');
+if (folds._report !== foldKey) { folds._report = foldKey; delete folds['today-report']; saveFolds(); } // a new report always opens
+const cls = (l) => l.includes('-1 set') || l.includes('easing') || /^Fatigue is stacking up|: flagged \(|^Volume dial -\d|Training Max drops|already at the fewest sets|did not move for two macros/.test(l) || /(\d+(?:\.\d+)?) -> (\d+(?:\.\d+)?)/.test(l) && Number(RegExp.$2) < Number(RegExp.$1) ? 'warn' : l.includes('+1 set') || l.includes('->') || /^A clean block|^Volume dial (back )?up/.test(l) ? 'good' : '';
+return foldCard('today-report', esc(state.lastReport.title), `${(many ? lines.slice(0, 3) : lines).map(l => `<div class="callout ${cls(l)}">${arrows(l)}</div>`).join('')}<div class="row between">${many ? `<button class="btn sm quiet" data-action="report-all">Show all ${lines.length}</button>` : '<span></span>'}<button class="btn sm quiet" data-action="dismiss-report">Dismiss</button></div>`, { sum: lines.length ? arrows(lines[0]) : '' });
 }
 function backfillFixed() { const pos = E.positionLabel(state); return pos.isRest ? 'easy week' : pos.isDeload ? 'deload week' : pos.isTest ? 'test week' : null; }
 function renderBackfill(plan) {
@@ -2501,13 +2512,28 @@ startSession(mode, { date });
 }
 function renderWeekBrief() {
 const P = state.program, pos = E.positionLabel(state);
-const done = state.sessions.filter(s => s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && s.week === P.week && !!s.isRest === !!pos.isRest && !!s.isDeload === !!pos.isDeload && !(P.chronicSince && (s.ts || 0) < P.chronicSince));
+let done = state.sessions.filter(s => s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && s.week === P.week && !!s.isRest === !!pos.isRest && !!s.isDeload === !!pos.isDeload && !(P.chronicSince && (s.ts || 0) < P.chronicSince)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+let cut = -1; done.forEach((s, i) => { if (s.dayIdx >= P.dayIdx) cut = i; }); done = done.slice(cut + 1);
 const dots = E.DAYS.map((d, i) => { const s = done.find(x => x.dayIdx === i); const st = s ? (s.skipped ? 'skipped' : 'done') : i === P.dayIdx ? 'next' : 'to come'; return `<span class="pill ${s ? (s.skipped ? 'skipped' : 'green') : i === P.dayIdx ? 'accent' : ''}" title="${esc(d.name)}: ${st}" aria-label="${esc(d.name)}: ${st}">${DAYSHORT[d.id] || d.id}</span>`; }).join(' ');
 const sets = LIFTS.map(l => `<div class="kpi"><span class="tiny">${LIFTNAME[l]} sets</span><span class="v num">${E.weeklySets(state, l)}<small>/ ${E.capFor(state, l)}</small></span></div>`).join('');
 const kcal = weekCardio();
-return foldCard('today-week', 'This week', `<div class="grid3">${sets}</div>
+const scored = sessionsOfWeek().filter(s => !s.skipped && s.readiness && s.readiness.score != null), D = E.TUNE.deload, RT = E.TUNE.readiness;
+const avg = scored.length ? Math.floor(scored.reduce((a, s) => a + s.readiness.score, 0) / scored.length) : null;
+const hint = avg != null && avg < D.readinessAbs ? readinessHint(avg, scored.length, pos) : '';
+const ready = avg == null ? '' : `<div class="row between small"><span class="muted">Readiness</span><span class="row nowrap" style="gap:6px"><span class="num muted">${scored.length} check-in${scored.length > 1 ? 's' : ''}, average</span><span class="pill ${avg >= RT.green ? 'green' : avg >= RT.yellow ? 'yellow' : 'red'}">${avg}</span></span></div>${hint ? `<p class="small muted">${esc(hint)}</p>` : ''}`;
+return foldCard('today-week', 'This week', `<div class="grid3">${sets}</div>${ready}
       <div class="row between small"><span class="muted">Easy cardio</span><span class="num"><b>${kcal.min} min</b> · ~${kcal.kcal} kcal, limit about 1,500</span></div>
       <div class="bar"><i style="width:${Math.min(100, kcal.kcal / 15)}%;background:${kcal.kcal > 1500 ? 'var(--warn)' : 'var(--accent)'}"></i></div>`, { tools: `<div class="row week-dots" data-action="card-fold" style="gap:4px">${dots}</div>` });
+}
+function readinessHint(avg, n, pos) {
+const D = E.TUNE.deload, P = state.program, block = E.BLOCKS[P.blockIdx], lw = (P.readinessLowWeeks || 0) + 1;
+if (pos.isRest || pos.isDeload || pos.isTest) return '';
+let core;
+if (P.week >= block.weeks) core = `under ${D.readinessAbs} in the block's last week: no extra deload, the ${block.test ? 'test' : 'deload'} week comes next.`;
+else if (P.week >= D.chronicFromWeek && avg < D.readinessVeryLow) core = `under ${D.readinessVeryLow}: this week's review asks for a deload.`;
+else if (P.week >= D.chronicFromWeek && lw >= D.readinessWeeks) core = `under ${D.readinessAbs} for ${D.readinessWeeks} weeks running: this week's review asks for a deload.`;
+else core = `under ${D.readinessAbs}: ${Math.min(lw, D.readinessWeeks)} of the ${D.readinessWeeks} weeks running that ask for a deload${P.week >= D.chronicFromWeek ? ` (under ${D.readinessVeryLow}, this week alone does)` : ''}.`;
+const t = (n >= 3 ? '' : 'If it holds over 3+ check-ins, ') + core; return t.charAt(0).toUpperCase() + t.slice(1);
 }
 function extraThisWeek() {
 const t = new Date(), day = (t.getDay() + 6) % 7; const mon = new Date(t); mon.setDate(t.getDate() - day); const monISO = todayISO(mon);
@@ -2686,7 +2712,7 @@ html += `<section class="ex" data-ei="${ei}">
           ${e.load === 'bar' && nextW ? `<span class="plates">Next work set <b>${nextW}</b> = ${esc(plateText(nextW))}</span>` : e.load === 'bar' && first && first.w ? `<span class="plates">All work sets done</span>` : e.needsWeight ? `<span class="small muted">${esc(e.startHint || 'Enter a working weight')}</span>` : '<span></span>'}
           <span class="foot-tools">${ui.lastDeleted && ui.lastDeleted.sid === s.id && ui.lastDeleted.ei === ei ? `<button class="btn sm primary" data-action="undo-del" data-ei="${ei}" aria-label="Undo delete: ${esc(e.name)}">Undo delete</button>` : ''}${e.optional && !(ui.editSets && ui.editSets[ei]) ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Skip ${esc(e.name)}">Skip</button>` : ''}<button class="btn sm ${ui.editSets && ui.editSets[ei] ? 'primary' : ''}" data-action="edit-sets" data-ei="${ei}" aria-label="${ui.editSets && ui.editSets[ei] ? 'Done removing sets' : 'Remove sets'}: ${esc(e.name)}">${ui.editSets && ui.editSets[ei] ? 'Done' : 'Remove sets'}</button>${swaps.length && !(ui.editSets && ui.editSets[ei]) ? `<select class="btn sm" data-action="swap" data-ei="${ei}" aria-label="Swap ${esc(e.name)}"><option value="">Swap…</option>${swaps.map(x => `<option value="${x}">${esc(E.exerciseName(state, x))}</option>`).join('')}</select>` : ''}</span>
         </div>`}
-        ${!skipped && e.load === 'bar' && first && first.w && !s.isTest && e.role !== 'accessory' && !e.sets.some(x => x.kind === 'warm') ? `<details class="warm"><summary class="tiny" aria-label="Warm-up ramp: ${esc(e.name)}">Warm-up ramp</summary>${E.warmups(first.w, state.settings.barWeight, state.settings.increment, e.role, state.settings.plates).map(w => `<span class="num">${w.w} × ${w.reps}</span>`).join('')}</details>` : ''}
+        ${!skipped && e.load === 'bar' && first && first.w && !s.isTest && e.role !== 'accessory' && !e.sets.some(x => x.kind === 'warm') ? `<details class="warm"><summary class="tiny" aria-label="Warm-up ramp: ${esc(e.name)}">Warm-up ramp</summary>${rampSteps(e, first)}</details>` : ''}
       </section>`;
 });
 if (editing) return html + `<div class="card"><label class="f">Notes<textarea id="sess-notes" data-action="notes" rows="2" maxlength="1000" placeholder="Anything worth remembering">${esc(s.notes)}</textarea></label>
@@ -2726,6 +2752,7 @@ return `<div class="set${x.done ? ' done' : ''}${x.kind === 'warm' ? ' is-warm' 
       </div>`;
 }).join('')}</div>`;
 }
+function rampSteps(e, first) { return E.warmups(first.actualW > 0 ? first.actualW : first.w, state.settings.barWeight, state.settings.increment, e.role, state.settings.plates).map(w => `<span class="num">${w.w} × ${w.reps}</span>`).join(''); }
 const { cleanW, cleanReps } = window.AppCore;
 function oddEntry(e, x, w, r) { return window.AppCore.oddEntry(state, e, x, w, r); }
 function openCheck(ei, si, odd, then) {
@@ -2774,6 +2801,8 @@ const sec = document.querySelector(`.ex[data-ei="${ei}"]`); if (!sec) return;
 const note = sec.querySelector('.ex-note.adj'); if (note) note.textContent = e.adjNote || ''; else if (e.adjNote && s.phase !== 'edit') { /* an edit is a record: the live session's "next sets" note does not apply */ const d = document.createElement('div'); d.className = 'ex-note adj'; d.textContent = e.adjNote; const head = sec.querySelector('.ex-head'); head && head.insertAdjacentElement('afterend', d); }
 const nextSet = e.sets.find(x => !x.done && x.kind !== 'warm' && (x.actualW != null || x.w != null));
 const nextW = nextSet ? (nextSet.actualW != null ? nextSet.actualW : nextSet.w) : null;
+const ramp = sec.querySelector('details.warm'), first = e.sets.find(x => x.kind === 'work' || x.kind === 'test') || e.sets[0];
+if (ramp && first && first.w) { const h = rampSteps(e, first), sum = ramp.querySelector('summary'); if (sum && ramp.dataset.steps !== h) { ramp.dataset.steps = h; while (sum.nextSibling) sum.nextSibling.remove(); const tmp = document.createElement('div'); tmp.innerHTML = h; while (tmp.firstChild) ramp.appendChild(tmp.firstChild); } }
 const foot = sec.querySelector('.plates'); if (foot && e.load === 'bar') foot.innerHTML = nextW ? `Next work set <b>${nextW}</b> = ${esc(plateText(nextW))}` : 'All work sets done';
 }
 function sessionComplete(s) {
@@ -2870,22 +2899,31 @@ const cur = x.actualW != null ? x.actualW : x.w;
 if (target !== cur) { x.actualW = target === x.w ? null : target; changed++; }
 });
 e.target = target; e.est = r ? Math.round(r.est) : null; e.hitFloor = !!(r && (r.hitFloor || missedAny));
-const estTxt = evidence.some(x => x.rpe >= 6.5); // sets further from failure than that cannot say what a max is
-e.adjNote = !r ? null
-: Math.abs(target / e.plannedW - 1) < 0.005 ? (estTxt ? `On target (estimate ~${e.est}).` : 'On target.')
-: `${estTxt ? `Estimate ~${e.est}: next` : 'Next'} sets ${target > e.plannedW ? 'up' : 'down'} to ${target} (${target > e.plannedW ? '+' : ''}${((target / e.plannedW - 1) * 100).toFixed(1)}%).${r.hitFloor ? " Today's floor." : missedAny ? ' Reps were missed.' : ''}`;
-if (e.autoStopped && e.cut && e.adjNote) e.adjNote += ' Remaining sets cut by the fatigue stop.';
+let removed = 0;
 if (r && r.stop && !e.autoStopped && !typing && !noCut) {
-const keep = e.sets.filter(x => x.done || x.kind !== 'work'), removed = e.sets.length - keep.length;
-if (removed > 0) {
-e.autoStopped = true; e.autoCut = removed; e.cut = (e.cut || 0) + removed; e.sets = keep;
-e.adjNote = `${e.adjNote} Fatigue stop: ${removed} set${removed > 1 ? 's' : ''} cut. Restore below if you know better.`;
-if (!quiet) toast(`${e.name}: remaining sets cut`);
-return removed;
+const keep = e.sets.filter(x => x.done || x.kind !== 'work'); removed = e.sets.length - keep.length;
+if (removed > 0) { e.autoStopped = true; e.autoCut = removed; e.cut = (e.cut || 0) + removed; e.sets = keep; }
 }
-}
+e.adjNote = adjNoteFor(e, r, target, evidence, missedAny);
+if (removed > 0) { if (!quiet) toast(`${e.name}: fatigue stop, remaining sets cut`); return removed; }
 if (changed && !quiet && target !== before) toast(`${e.name}: remaining sets ${target > before ? 'up' : 'down'} to ${target} lb`);
 return changed;
+}
+function adjNoteFor(e, r, target, evidence, missedAny) {
+if (!r) return null;
+const estTxt = evidence.some(x => x.rpe >= 6.5); // sets further from failure than that cannot say what a max is
+const est = estTxt ? `Estimate ~${e.est}` : '', d = target / e.plannedW - 1, pct = `${d > 0 ? '+' : ''}${(d * 100).toFixed(1)}%`;
+const open = e.sets.filter(x => x.kind === 'work' && !x.done), plural = (n, one, many) => n === 1 ? one : many;
+if (!open.length && e.cut > 0) {
+if (!(e.autoCut > 0)) return `${est ? est + '. ' : ''}${e.cut} set${e.cut > 1 ? 's' : ''} cut by you.`;
+const last = evidence[evidence.length - 1], aim = last && (last.target != null ? last.target : e.rpeTarget);
+const why = r.why === 'miss' ? 'reps were missed' : r.why === 'over' && last ? `the last set was RPE ${last.rpe} against an aim of ${aim}` : `today's reading is under the floor (${Math.round(E.TUNE.correction.floor * 100)}% of the plan)`;
+return `${est ? est + '. ' : ''}Fatigue stop: ${why}, so ${plural(e.autoCut, 'the last set is', `the last ${e.autoCut} sets are`)} cut. Restore below if you know better.`;
+}
+if (Math.abs(d) < 0.005) return estTxt ? `On target (estimate ~${e.est}).` : 'On target.';
+if (!open.length) return est ? `${est}.${missedAny ? ' Reps were missed.' : ''}` : missedAny ? 'Reps were missed.' : null;
+if (open.every(x => x.manualW)) return `${est ? est + ': the' : 'The'} plan's aim for the next sets is ${target} (${pct}); ${plural(open.length, 'yours keeps the weight', 'yours keep the weight')} you typed.`;
+return `${est ? `${est}: next` : 'Next'} sets ${d > 0 ? 'up' : 'down'} to ${target} (${pct}).${r.hitFloor ? " Today's floor." : missedAny ? ' Reps were missed.' : ''}`;
 }
 function rebaseSession(why) {
 const s = state.current; if (!s || s.phase !== 'lift') return;
@@ -2940,7 +2978,7 @@ const keep = e.sets.filter(x => x.done || x.kind !== 'work');
 const removed = e.sets.length - keep.length;
 if (!removed) return;
 e.cut = (e.cut || 0) + removed; e.sets = keep; e.autoCut = 0; // cut by you: they stay cut
-e.adjNote = `${removed} set${removed > 1 ? 's' : ''} cut.`;
+e.adjNote = `${removed} set${removed > 1 ? 's' : ''} cut by you.`;
 afterSetChange();
 save(); render();
 }
@@ -3145,12 +3183,14 @@ state.current = null; state.undo = undoBackfill; stopTimer();
 state.sessions.push(s); Store.pushSession(s);
 if (s.backfill) { state.sessions.sort((a, b) => (a.ts || 0) - (b.ts || 0)); addLog(`${s.dayName} logged after the fact for ${fmtDate(s.date)}.`); }
 afterSession(s.id);
-if (cal.length) {
-const fresh = state.lastReport && state.lastReport.sessionId === s.id;
-if (fresh) state.lastReport.lines = cal.concat(state.lastReport.lines).slice(0, 30);
-else if (state.lastReport && !/^(Maxes |Session |Back after)/.test(state.lastReport.title)) state.lastReport.lines = cal.concat(state.lastReport.lines).slice(0, 30); // an unread review stays, with today's lines first
-else { const moved = cal.some(l => / -> /.test(l)); state.lastReport = { title: moved ? `Maxes calibrated from ${fmtDate(s.date)}` : `Maxes held after ${fmtDate(s.date)}`, lines: cal.slice(0, 30), sessionId: s.id }; }
+const R = state.lastReport, fresh = R && R.sessionId === s.id;
+if (fresh) { if (cal.length) R.lines = cal.concat(R.lines).slice(0, 30); }
+else if (R && !/^(Maxes |Session |Back after)/.test(R.title)) { // an undismissed review stays, with today's max lines first
+const older = new Set(); for (const x of state.sessions) if (x !== s && x.calibLines) x.calibLines.forEach(l => older.add(l));
+R.lines = cal.concat(R.lines.filter(l => !older.has(l))).slice(0, 30);
+if (!R.lines.length) state.lastReport = null;
 }
+else if (cal.length) { const moved = cal.some(l => / -> /.test(l)); state.lastReport = { title: moved ? `Maxes calibrated from ${fmtDate(s.date)}` : `Maxes held after ${fmtDate(s.date)}`, lines: cal.slice(0, 30), sessionId: s.id }; }
 releaseAwake();
 if (state.settings.backupOffer && !Store.db) state.backupOffer = true; // the one-tap offer on Today
 ui.quietUntil = performance.now() + 700; // a second tap on Save must not land on whatever Today shows there
@@ -3218,7 +3258,8 @@ return days;
 }
 function renderProgram() {
 const P = state.program, pos = E.positionLabel(state);
-const macro = E.MACRO.filter(m => !(m.block === 'peak' && state.settings.includePeak === false));
+const inPeak = (E.MACRO[P.macroPos || 0] || {}).block === 'peak'; // unticked mid-Peak, the block still runs to its test week
+const macro = E.MACRO.filter(m => !(m.block === 'peak' && state.settings.includePeak === false && !inPeak));
 let cells = '';
 macro.forEach((m, mi) => {
 const b = E.BLOCKS.find(x => x.id === m.block);
@@ -3230,7 +3271,8 @@ cells += `<div class="w ${isD ? 'deload' : b.id} ${now ? 'now' : ''}" title="${b
 });
 cells += `<div class="w deload ${pos.isRest && P.special && P.special.macroEnd ? 'now' : ''}" title="Easy week">E</div>`;
 const macroWeeks = macro.reduce((n, m) => n + E.totalWeeks(E.BLOCKS.find(x => x.id === m.block)), 0) + 1;
-const week = [0, 1, 2, 3].map(d => { const saved = P.dayIdx; P.dayIdx = d; const s = E.buildSession(state, 'full'); P.dayIdx = saved; return s; });
+const mode = planModeNow(pos); // the days still to come run as Today will offer them (light after two reds, trimmed while pushing on)
+const week = [0, 1, 2, 3].map(d => { const saved = P.dayIdx; P.dayIdx = d; try { return E.buildSession(state, d >= saved ? mode : 'full'); } finally { P.dayIdx = saved; } }); // a throw must not leave the position moved
 const sets = LIFTS.map(l => { const n = E.weeklySets(state, l), cap = E.capFor(state, l); return `<div class="stack"><div class="row between small"><span>${LIFTNAME[l]} pattern</span><span class="num"><b>${n}</b> / ${cap} sets</span></div><div class="bar"><i style="width:${Math.min(100, n / cap * 100)}%"></i></div></div>`; }).join('');
 const adj = LIFTS.map(l => `<tr><td>${LIFTNAME[l]}</td><td class="num">${state.lifts[l].oneRM}</td><td class="num">${state.lifts[l].tm}</td><td class="num">${P.setAdj[l] > 0 ? '+' : ''}${P.setAdj[l]}</td><td class="num">${P.loadAdj[l] ? (P.loadAdj[l] > 0 ? '+' : '') + Math.round(P.loadAdj[l] * 1000) / 10 + '%' : '—'}</td><td>${P.flags[l] ? '⚑'.repeat(P.flags[l]) : ''}</td></tr>`).join('');
 const slotKeys = Object.keys(E.SWAPS).filter(k => E.SWAPS[k].length > 1);
@@ -3249,13 +3291,13 @@ const log = tidyLog(state.log);
 let logShown = log, logMore = 0;
 if (!ui.logAll) { let n = 0; logShown = []; for (const g of log) { if (n >= 5 && logShown.length) break; logShown.push(g); n += g.lines.length; } logMore = log.slice(logShown.length).reduce((m, g) => m + g.lines.length, 0); }
 return FOLD_ALL + foldCard('prog-macro', `${macroWeeks}-week macro`, `<div class="timeline" style="grid-template-columns:repeat(${Math.min(12, macroWeeks)},1fr)">${cells}</div>
-        <div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--good)"></span> Build ×2</span><span><span class="dot" style="background:var(--accent)"></span> Strength ×2</span>${state.settings.includePeak !== false ? '<span><span class="dot" style="background:var(--bad)"></span> Peak + test</span>' : ''}<span>D deload · E easy week</span></div>
+        <div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--good)"></span> Build ×2</span><span><span class="dot" style="background:var(--accent)"></span> Strength ×2</span>${macro.some(m => m.block === 'peak') ? '<span><span class="dot" style="background:var(--bad)"></span> Peak + test</span>' : ''}<span>D deload · E easy week</span></div>
         ${blk ? `<p><b>${esc(blk.name)} ${esc(P.variantSet || 'A')}:</b> ${blockText[blk.id]}</p>` : `<p><b>${pos.isDeload ? 'Deload week' : 'Easy week'}:</b> ${pos.isDeload ? `fewer sets at reduced loads; ${pos.inserted ? 'the block then resumes' : 'the next block follows'}.` : 'half the sets at half the loads, on variations.'}</p>`}
         <label class="f dial-row"><span>Volume dial <span class="muted" style="font-weight:500">adds or removes a set on every barbell exercise. It drops with chronic fatigue; a clean Build block earns it back.</span></span><select id="dial" data-action="dial"><option value="-2" ${dial === -2 ? 'selected' : ''}>−2 (two fewer per exercise)</option><option value="-1" ${dial === -1 ? 'selected' : ''}>−1</option><option value="0" ${dial === 0 ? 'selected' : ''}>0 (as written)</option><option value="1" ${dial === 1 ? 'selected' : ''}>+1</option><option value="2" ${dial === 2 ? 'selected' : ''}>+2 (two more per exercise)</option></select></label>`, { sum: `Now: ${pos.isRest ? 'Easy week · ' : ''}${esc(pos.label)}${dial ? ` · dial ${dial > 0 ? '+' : ''}${dial}` : ''}` })
 + foldCard('prog-week', "This week's plan", week.map((s, di) => `<details ${di === P.dayIdx ? 'open' : ''}><summary class="row between" style="padding:6px 26px 6px 0;min-height:44px"><b>${esc(s.dayName)}</b><span class="small muted">${((t) => `${t.req} min${t.opt ? ` (+${t.opt} optional)` : ''}`)(planMinutes(s))}</span></summary>
           <div class="tablewrap"><table class="wk-plan">${s.exercises.map(e => { const work = e.sets.filter(x => x.kind === 'work' || x.kind === 'backoff'), f = work[0] || e.sets[0], op = e.sets.find(x => x.kind === 'single'), tst = e.sets.some(x => x.kind === 'test'); return `<tr><td>${esc(e.name)}${e.optional ? ' <span class="muted small">(opt.)</span>' : ''}</td><td class="num">${tst ? 'single + ' : op ? `1×1 + ` : ''}${work.length}×${e.repRange ? `${e.repRange[0]}–${e.repRange[1]}` : f.reps}${f.plus ? '+' : ''}</td><td class="num">${op ? `${op.w} / ` : ''}${f.w != null ? f.w : (e.load === 'bw' ? 'bw' : '—')}</td><td class="muted small">${e.pctTM != null ? pctLabel(e) : ''}</td></tr>`; }).join('')}</table></div></details>`).join(''), { sum: `${week.length} sessions, about ${Math.max(...week.map(s => planMinutes(s).req))} min at most, plus optional extras` })
 + foldCard('prog-sets', 'Weekly working sets', `${sets}<p class="small muted">Competition lift plus close variations. The cap is the weekly total sets can't pass; sets are added only while you recover.</p>`, { closed: true, sum: LIFTS.map(l => `${LIFTNAME[l]} ${E.weeklySets(state, l)}/${E.capFor(state, l)}`).join(' · ') })
-+ foldCard('prog-maxes', 'Maxes and adjustments', `<div class="tablewrap"><table><tr><th>Lift</th><th class="num">1RM</th><th class="num">TM</th><th class="num">Sets</th><th class="num">Load</th><th>Flags</th></tr>${adj}</table></div>
++ foldCard('prog-maxes', 'Maxes and adjustments', `<div class="tablewrap"><table class="maxes-t"><tr><th>Lift</th><th class="num">1RM</th><th class="num">TM</th><th class="num">Sets</th><th class="num">Load</th><th>Flags</th></tr>${adj}</table></div>
         <p class="small muted">Sets and Load: this week's changes. A flag marks a hard week (missed reps, a crushing session, lasting soreness); two flags each on two lifts suggest a deload.</p>
         ${state.current ? '<p class="small muted">Deload and easy-week changes wait until this session is finished.</p>' : `<div class="btnrow">${pos.isRest || pos.isDeload || pos.isTest ? '' : '<button class="btn" data-action="deload-now-confirm">Deload now</button>'}${pos.isRest || pos.isDeload ? '' : '<button class="btn" data-action="rest-now-confirm">Easy week</button>'}</div>`}
         ${ui.confirm === 'deload' ? `<div class="callout warn">${deloadEffect(true)}<div class="btnrow" style="margin-top:8px"><button class="btn sm primary" data-action="deload-now">Yes</button><button class="btn sm" data-action="confirm-cancel">No</button></div></div>` : ''}
@@ -3279,12 +3321,12 @@ function trendCard() {
 const thisWeek = weekStart(Date.now()), WEEK = 7 * 864e5;
 const latest = {};
 const trend = LIFTS.map(l => { const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0; const label = lastWk === thisWeek ? 'this week' : lastWk === thisWeek - WEEK ? 'last week' : last ? `week of ${fmtDate(tsISO(lastWk))}` : ''; const adjacent = prev && weekStart(prev.x) === lastWk - WEEK; if (last) latest[l] = Math.round(last.y); return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}${last ? ` · ${label} ~${Math.round(last.y)}${adjacent ? ` (${last.y >= prev.y ? '+' : ''}${Math.round(last.y - prev.y)})` : ''}` : ''}</span></div><canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`; }).join('');
-return foldCard('hist-trend', 'Estimated 1RM, week by week', `${trend}<div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM</span></div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
+return foldCard('hist-trend', 'Estimated 1RM, week by week', `${trend}<div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM over time</span></div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it; a week with only those gets no average.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
 }
 function renderHistory() {
 const done = state.sessions.filter(s => !s.skipped).slice().reverse();
 return FOLD_ALL + trendCard()
-+ foldCard('hist-ready', 'Readiness', `<canvas id="c-ready" height="140" style="height:140px" role="img" aria-label="Readiness by session, 0 to 100: green from ${E.TUNE.readiness.green}, yellow from ${E.TUNE.readiness.yellow}."></canvas>`, { sum: (() => { const r = done.find(s => s.readiness); return r ? `Latest ${r.readiness.score}` : 'No check-ins yet'; })() })
++ foldCard('hist-ready', 'Readiness', `<canvas id="c-ready" height="140" style="height:140px" role="img" aria-label="Readiness by session, 0 to 100: green from ${E.TUNE.readiness.green}, yellow from ${E.TUNE.readiness.yellow}."></canvas><div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span></div>`, { sum: (() => { const r = done.find(s => s.readiness); return r ? `Latest ${r.readiness.score}` : 'No check-ins yet'; })() })
 + foldCard('hist-sessions', 'Sessions', `${done.length ? (ui.histAll ? done : done.slice(0, 60)).map((s, i) => `<details class="session-item" style="display:block" data-id="${s.id}" ${ui.histOpen && ui.histOpen[s.id] ? 'open' : ''}><summary class="hist-row"><span class="hist-main"><b>${esc(s.dayName)}</b><span class="muted small">${fmtDate(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></span><span class="hist-ready">${s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '<span class="muted small" aria-label="No check-in">–</span>'}</span><span class="hist-diff">${s.post && s.post.difficulty ? `<span class="pill">${DIFF[s.post.difficulty]}</span>` : ''}</span></summary><div class="hist-body">${ui.histOpen && ui.histOpen[s.id] ? histBody(s) : ''}</div></details>`).join('') : '<p class="empty">No sessions yet. Your first check-in is on Today.</p>'}
         ${done.length > 60 && !ui.histAll ? `<button class="btn sm" data-action="hist-all">Show all ${done.length}</button>` : ''}`, { sum: done.length ? `${done.length} logged, latest ${fmtDate(done[0].date)}` : 'None yet' });
 }
@@ -3417,14 +3459,14 @@ if (!estCache || estCache.st !== state || estCache.key !== key) estCache = { st:
 if (estCache.by[lift]) return estCache.by[lift];
 const out = [];
 const ref = state.lifts[lift].oneRM;
-for (const s of state.sessions) { if (s.skipped || s.isDeload || s.isRest) continue; const r = E.sessionEstimate(s, lift, ref, { minRpe: 4, clamp: [0.5, 1.5] }); if (r) out.push({ x: s.ts, y: r.est, conf: r.conf, id: s.id }); }
+for (const s of state.sessions) { if (s.skipped || s.isDeload || s.isRest) continue; const r = E.sessionEstimate(s, lift, ref, { minRpe: 4, clamp: [0.5, 1.5] }); if (r) out.push({ x: s.ts, y: r.est, conf: r.conf, id: s.id, firm: !!E.sessionEstimate(s, lift, ref, { clamp: [0.5, 1.5] }) }); }
 return (estCache.by[lift] = out);
 }
 function weekStart(ts) { const d = new Date(ts); const day = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d.getTime(); }
 function weeklyEst(lift) {
 const by = {};
-for (const p of sessionEsts(lift)) { const k = weekStart(p.x); by[k] = by[k] || { n: 0, d: 0, c: 0 }; by[k].n += p.y * p.conf; by[k].d += p.conf; by[k].c++; }
-return Object.keys(by).map(Number).sort((a, b) => a - b).map(k => ({ x: k + 3.5 * 864e5, y: by[k].n / by[k].d, wk: k, count: by[k].c }));
+for (const p of sessionEsts(lift)) { const k = weekStart(p.x); by[k] = by[k] || { n: 0, d: 0, c: 0, firm: false }; by[k].n += p.y * p.conf; by[k].d += p.conf; by[k].c++; by[k].firm = by[k].firm || p.firm; }
+return Object.keys(by).map(Number).filter(k => by[k].firm).sort((a, b) => a - b).map(k => ({ x: k + 3.5 * 864e5, y: by[k].n / by[k].d, wk: k, count: by[k].c }));
 }
 const chartHits = {}; // lift -> [{ id, px, py }] in CSS pixels of its canvas
 function redrawTrend(keepH) {
@@ -3439,18 +3481,30 @@ if (minH > 0) { const pc = fresh.querySelector('.pt-card'); if (pc) pc.style.min
 drawCharts(true); // first: the anchor must measure the final layout
 if (anchor) { let el = document.querySelector(anchor.sel), was = anchor.top; if (!el) { el = document.querySelector(anchor.fallback); was = anchor.fallbackTop; } if (el) { const dy = el.getBoundingClientRect().top - was; if (Math.abs(dy) >= 1) scroller().scrollTop += dy; } anchor = null; }
 }
+function maxSteps(lift, lastX) {
+const pts = [];
+for (const s of state.sessions) {
+const c = !s.skipped && s.calib && s.calib[lift]; if (!c) continue;
+for (const y of c) if (!pts.length || pts[pts.length - 1].y !== y) pts.push({ x: s.ts, y });
+}
+if (!pts.length) return null;
+pts.push({ x: Math.max(lastX || 0, pts[pts.length - 1].x), y: state.lifts[lift].oneRM });
+return pts;
+}
 function drawCharts(trendOnly) {
 cssCache = null;
-const ready = [];
-for (const s of state.sessions) if (!s.skipped && s.readiness) ready.push({ x: s.ts, y: s.readiness.score, c: s.readiness.color });
+const ready = [], rw = {};
+for (const s of state.sessions) if (!s.skipped && s.readiness) { ready.push({ x: s.ts, y: s.readiness.score, c: s.readiness.color }); const k = weekStart(s.ts); rw[k] = rw[k] || [0, 0]; rw[k][0] += s.readiness.score; rw[k][1]++; }
+const readyWk = Object.keys(rw).map(Number).sort((a, b) => a - b).map(k => ({ x: k + 3.5 * 864e5, y: rw[k][0] / rw[k][1] })); // the week's average, as the review reads it
 for (const l of LIFTS) {
 const sess = sessionEsts(l), weekly = weeklyEst(l);
 const sel = ui.chartSel && ui.chartSel.lift === l ? sess.find(p => p.id === ui.chartSel.id) || null : null;
 const selWk = sel ? weekly.find(w => w.wk === weekStart(sel.x)) || null : null;
-const m = lineChart($('#c-' + l), [{ pts: sess, color: cssVar('--muted'), dots: true, noline: true, faint: true, sized: true }, { pts: weekly, color: cssVar('--accent'), dots: true }], { hline: state.lifts[l].oneRM, hlineColor: cssVar('--fg'), sel, selWk, selColor: cssVar('--accent') });
+const steps = sess.length ? maxSteps(l, sess[sess.length - 1].x) : null;
+const m = lineChart($('#c-' + l), [{ pts: sess, color: cssVar('--muted'), dots: true, noline: true, faint: true, sized: true }, { pts: weekly, color: cssVar('--accent'), dots: true }].concat(steps ? [{ pts: steps, color: cssVar('--fg'), step: true, nodots: true, nolabel: true }] : []), { hline: steps ? null : state.lifts[l].oneRM, hlineColor: cssVar('--fg'), sel, selWk, selColor: cssVar('--accent') });
 chartHits[l] = m ? sess.map(p => ({ id: p.id, px: m.X(p.x), py: m.Y(p.y) })) : [];
 }
-if (!trendOnly) lineChart($('#c-ready'), [{ pts: ready, color: cssVar('--accent'), dots: true }], { min: 0, max: 100, bands: [[0, E.TUNE.readiness.yellow, cssVar('--bad-soft')], [E.TUNE.readiness.yellow, E.TUNE.readiness.green, cssVar('--warn-soft')], [E.TUNE.readiness.green, 100, cssVar('--good-soft')]] });
+if (!trendOnly) lineChart($('#c-ready'), [{ pts: ready, color: cssVar('--muted'), dots: true, noline: true, faint: true }, { pts: readyWk, color: cssVar('--accent'), dots: readyWk.length <= 26 }], { min: 0, max: 100, bands: [[0, E.TUNE.readiness.yellow, cssVar('--bad-soft')], [E.TUNE.readiness.yellow, E.TUNE.readiness.green, cssVar('--warn-soft')], [E.TUNE.readiness.green, 100, cssVar('--good-soft')]] });
 }
 function lineChart(cv, series, opt) {
 if (!cv) return;
@@ -3476,13 +3530,14 @@ if (opt.hline != null) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 
 for (const s of series) {
 if (!s.pts.length) continue;
 ctx.globalAlpha = s.faint ? 0.45 : 1;
-if (!s.noline) { ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath(); s.pts.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke(); }
+if (s.step) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = s.color; ctx.lineWidth = 1; ctx.beginPath(); s.pts.forEach((p, i) => { if (i) ctx.lineTo(X(p.x), Y(s.pts[i - 1].y)); else ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x), Y(p.y)); }); ctx.stroke(); ctx.restore(); }
+else if (!s.noline) { ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath(); s.pts.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke(); }
 ctx.fillStyle = s.color;
-s.pts.forEach((p, i) => { if (s.dots || i === s.pts.length - 1) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), s.sized ? 2.5 + Math.min(2.5, (p.conf || 0) * 0.6) : s.faint ? 2.5 : 3.5, 0, Math.PI * 2); ctx.fill(); } });
+if (!s.nodots) s.pts.forEach((p, i) => { if (s.dots || i === s.pts.length - 1) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), s.sized ? 2.5 + Math.min(2.5, (p.conf || 0) * 0.6) : s.faint ? 2.5 : 3.5, 0, Math.PI * 2); ctx.fill(); } });
 ctx.globalAlpha = 1;
 }
 if (!opt.sel) for (const s of series) {
-if (s.faint || !s.pts.length) continue;
+if (s.faint || s.nolabel || !s.pts.length) continue;
 const last = s.pts[s.pts.length - 1], txt = String(Math.round(last.y)), tw = ctx.measureText(txt).width, tx = Math.min(W - padR - tw, X(last.x) + 6);
 const under = all.filter(p => X(p.x) >= tx - 6 && X(p.x) <= tx + tw + 6).map(p => Y(p.y));
 const top = Math.min(Y(last.y), ...under), bottom = Math.max(Y(last.y), ...under);

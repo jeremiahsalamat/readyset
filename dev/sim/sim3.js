@@ -144,7 +144,7 @@ function run(opts) {
     const rs = E.readinessScore(r); M.readinessSum += rs.score;
     if (rs.color === 'red') M.reds++;
     const forced = !!P.lightRestOfWeek;
-    let mode = P.lightRestOfWeek ? 'light' : rs.color === 'green' ? 'full' : rs.color === 'yellow' ? 'trim' : 'light';
+    let mode = P.lightRestOfWeek ? 'light' : rs.color === 'green' ? (opts.appLike && P.pushOn ? 'trim' : 'full') : rs.color === 'yellow' ? 'trim' : 'light'; // pushing on past a declined deload runs a green day trimmed (submitCheckin)
     if (pos.isDeload || pos.rest || (opts.appLike && pos.isTest)) mode = 'full'; // the app runs a test week as planned whatever the check-in says (submitCheckin)
     if (mode === 'light') M.lights++; if (mode === 'trim') M.trims = (M.trims || 0) + 1;
     const s = E.buildSession(st, mode);
@@ -231,7 +231,7 @@ function run(opts) {
       weekDose[l] = 0;
     }
     if (wasLastDay) {
-      P.lightRestOfWeek = false;
+      P.lightRestOfWeek = false; if (opts.appLike) P.pushOn = false; // afterSession: pushing on lasts the one week
       const willEndMeso = !pos.rest && P.week >= E.totalWeeks(pos.block);
       if (!pos.rest && !pos.isDeload && !pos.isTest) {
         const before = Object.assign({}, P.setAdj);
@@ -239,7 +239,7 @@ function run(opts) {
         for (const l of LIFTS) { if (rv.setAdj[l] > before[l]) M.setAdds++; else if (rv.setAdj[l] < before[l]) M.setCuts++; }
         if (rv.tmPct != null && rv.tmPct !== st.settings.tmPct) { M.tmPath.push(`w${week} ${st.settings.tmPct}>${rv.tmPct}`); st.settings.tmPct = rv.tmPct; for (const l of LIFTS) E.applyTM(st, l, st.lifts[l].oneRM); }
         if (rv.reasons && rv.reasons.length) { M.reasons = M.reasons || {}; for (const r0 of rv.reasons) { const k = r0.replace(/[0-9]+/g, 'N').replace(/squat|bench|deadlift/g, 'lift').slice(0, 34); M.reasons[k] = (M.reasons[k] || 0) + 1; } }
-        if (rv.suggestDeload) { M.deloads++; takeDeload = !(opts.deloadDecline && rnd() < opts.deloadDecline); }
+        if (rv.suggestDeload) { M.deloads++; takeDeload = !(opts.deloadDecline && rnd() < opts.deloadDecline); if (!takeDeload && opts.appLike) P.pushOn = true; } // declined: 'Push on' (deload-later) runs the next week trimmed
       }
       if (willEndMeso) { const mr = E.mesoReview(st, sessionsOfMeso(), !!pos.block.test); for (const l of LIFTS) if (mr.oneRM[l]) { E.applyTM(st, l, mr.oneRM[l]); if (opts.appLike && pos.block.test) st.lifts[l].est = mr.oneRM[l]; } }
       const fresh = {}, app = {};

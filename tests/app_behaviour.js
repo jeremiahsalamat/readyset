@@ -46,7 +46,12 @@
 // and view rules (A16-C2P4-map): setup's defaults, the Today cards, the check-in's light-week and two-red rules, a past session
 // dated today, an older Undo, the rest bar's next exercise, Undo delete and carried weights, Restore, a delete and its Undo never
 // cutting (C2P4-01), and two Settings fields mid-session; an untick never cutting, and bringing back sets cut on its own set
-// (A16-R2-02), and Program's folded macro card naming an easy week (A16-R2-01). A run that stops inside a test fails (C1P5-04).
+// (A16-R2-02), and Program's folded macro card naming an easy week (A16-R2-01); the note under an exercise naming what is so: typed
+// weights kept, the stop's reason, a cut of your own (A17-C1P5-01/02); the gaps audit 17's mutation probes found (A17-C1P10-*): the
+// two-red rule's week, fatigue reset, last day and a third red discarded, a yellow check-in, the soreness stored, push-on ending, the
+// light ceiling, no re-aim in a past or test week, the note's next sets, a past session before a max reset, a skipped deload day, an
+// emptied review, the Training Max down at the dial floor and back, a stop kept while missed reps are retyped, and the readiness
+// average rounded down (C1P10-01). A click on a disabled control is dropped, as in a browser. A run that stops inside a test fails (C1P5-04).
 // Run: node tests/app_behaviour.js [project root]   (from the project folder; no build needed)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -362,6 +367,8 @@ class Page {
   guard(fn) { try { fn(); } catch (e) { this.errors.push(e); } }
   noteAdded(n) { if (n.nodeType === 1 && n.classList.contains('toast')) this.toasts.push(n.textContent); if (n.nodeType === 1 && n.tagName === 'A' && (n.download || n.hasAttribute('download'))) this.downloads.push(n.download || n.getAttribute('download')); }
   fire(target, type, props) {
+    // A browser sends no click to a disabled control or anything inside one, from a tap or from el.click() (C1P10).
+    if (type === 'click' && target && target.closest && target.closest('button[disabled], input[disabled], select[disabled], textarea[disabled]')) return { type, target, defaultPrevented: false, dropped: true };
     const ev = Object.assign({ type, target, isTrusted: false, bubbles: true, defaultPrevented: false, timeStamp: this.world.perf, clientX: 0, clientY: 0 }, props);
     if (type === 'change' && target && target.tagName === 'INPUT') target._atFocus = target.value;
     let stop = false; ev.preventDefault = () => { ev.defaultPrevented = true; }; ev.stopPropagation = () => { stop = true; }; ev.stopImmediatePropagation = ev.stopPropagation;
@@ -1524,7 +1531,7 @@ test('decision 15: a session button leaves a focused set field first, as on a de
   // The cases above really reach what they name: the other exercise has a tick at that index, and the rep count re-aims.
   { const { p, wi } = await fresh('N', false); expect(!!p.$(doneBtn(1, wi[0])), 'the next exercise has a tick at the same set index as set 1', wi[0]); }
   { const r = await run('N', true, '3', (wi) => doneBtn(0, wi[1]), 100, { field: (wi) => `#r-0-${wi[0]}` });
-    expect(r.ex.sets[r.wi[0]].actualReps === 3 && /next sets down/.test(r.ex.adjNote || '') && r.ex.sets[r.wi[1]].done, 'a rep count typed on the phone is committed before the next tick: set 1 holds 3 reps and the next sets are re-aimed', { sets: setsOf(r.ex), note: r.ex.adjNote }); }
+    expect(r.ex.sets[r.wi[0]].actualReps === 3 && /next sets down|Fatigue stop: /.test(r.ex.adjNote || '') && r.ex.sets[r.wi[1]].done, 'a rep count typed on the phone is committed before the next tick: set 1 holds 3 reps and the next sets are re-aimed', { sets: setsOf(r.ex), note: r.ex.adjNote }); }
   // "Undo set" after a sane 265 (on-phone item 46, A15-AR-01): the screen and the stored set agree, on the phone as on a desktop.
   for (const model of ['N', 'W']) { const r = await run(model, true, '265', (wi) => doneBtn(0, wi[0]), 100, { wait: 1000 }); const x = r.ex.sets[r.wi[0]];
     expect(!x.done && r.p.$(`#w-0-${r.wi[0]}`).value === String(x.actualW != null ? x.actualW : x.w), `"Undo set" 100 ms after a sane 265, model ${model}: set 1 is unticked and its field shows what is stored`, { shown: r.p.$(`#w-0-${r.wi[0]}`).value, actualW: x.actualW, plan: x.w }); }
@@ -1935,7 +1942,7 @@ test('A16-C1P6-07: a typed value committed by the tap that leaves the field keep
       const t0 = L.topOf(p.$(row));
       await p.trustedTap(sel, [300, 500], 600);
       const t1 = L.topOf(p.$(row));
-      expect(/next sets down/.test(cur(w).exercises[0].adjNote || '') && t1 === t0, `[${model} ${which}] the note appeared and the control did not move`, { t0, t1, note: cur(w).exercises[0].adjNote });
+      expect(/next sets down|Fatigue stop: reps were missed/.test(cur(w).exercises[0].adjNote || '') && t1 === t0, `[${model} ${which}] the note appeared and the control did not move`, { t0, t1, note: cur(w).exercises[0].adjNote });
     } finally { L.undo(); }
   }
 });
@@ -2204,7 +2211,7 @@ test('A16-C1P7-map: setup and Today: the max at the bar, one plate size, the del
   { const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, {}, { lastReport: { title: 'Week 1 review', lines: ['Squat 1RM 365 -> 375 (your sets estimate about 380).', 'Bench 1RM 255 -> 250 (sets read lower).', 'Deadlift: holding.'] } }, (st) => { st.sessions.push({ id: 's_m1', ts: T0 - 864e5, date: iso(T0 - 864e5), dayId: 'A', dayName: 'Squat day', blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx: 0, week: 2, mode: 'full', exercises: [] }); st.program.mesoCount = 0; });
     const p = await w.tab('A').open();
     const cls = [...p.$$('[data-fold="today-report"] .callout')].map(c => c.getAttribute('class'));
-    expect(/good/.test(cls[0]) && /warn/.test(cls[1]) && !/good|warn/.test(cls[2]), 'a rise reads good, a drop warn, a hold neither', cls);
+    expect(cls.length === 3 && /good/.test(cls[0]) && /warn/.test(cls[1]) && !/good|warn/.test(cls[2]), 'a rise reads good, a drop warn, a hold neither', cls);
     const dots = [...p.$$('.week-dots .pill')].map(x => [txtOf(x), x.getAttribute('class'), x.getAttribute('aria-label')]);
     expect(dots[0][0] === 'SQ' && /green/.test(dots[0][1]) && /done$/.test(dots[0][2]) && /accent/.test(dots[1][1]) && /next$/.test(dots[1][2]), 'week dots: day 1 done (SQ), day 2 next', dots);
     await p.click('[data-action="backfill-open"]');
@@ -2232,7 +2239,8 @@ test('A16-C1P7-map: Program: the macro with and without Peak, the easy-week cell
   for (const peak of [true, false]) { const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, special: { type: 'rest', weeksLeft: 1, resumeDayIdx: 0 } }, { includePeak: peak }); const p = await w.tab('A').open(); await p.click('#tabbar [data-view="program"]');
     const t = txtOf(p.$('#main'));
     expect(t.includes(peak ? '22-week macro' : '19-week macro') && /Peak \+ test/.test(t) === peak, `Peak ${peak ? 'on' : 'off'}: length and legend`);
-    expect(!p.$('.timeline .w.now') || p.$('.timeline .w.now').getAttribute('title') !== 'Easy week', 'an easy week taken mid-block marks the week it pauses, not the macro-end E');
+    const nows = p.$$('.timeline .w.now').map(x => x.getAttribute('title'));
+    expect(nows.length === 1 && nows[0] === 'Build A week 2', 'an easy week taken mid-block marks the week it pauses (one cell), not the macro-end E', nows);
     expect(/Second bench/.test(t) && /Squat variation/.test(t), 'slot names: own names and the readable fallback'); }
   { const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, { lastReport: { title: 'Week 1 review', lines: ['Squat: holding.'] } }); const p = await w.tab('A').open();
     await skipDay(p); await p.click('[data-action="undo"]');
@@ -2389,7 +2397,7 @@ test('A16-C1P8-map: folds survive unreadable values, are kept on this device, an
   for (const v of ['{"a":', '[1,2]', 'null', '"x"', '{"__proto__":{"polluted":true}}']) {
     const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); w.local.set('readyset.folds', v);
     const p = await w.tab('A').open(); await p.click('#tabbar [data-view="program"]');
-    expect(p.$$('#main [data-fold]').length > 3 && ({}).polluted === undefined, 'folds stored as ' + v + ': the cards draw');
+    expect(p.$$('#main [data-fold]').length > 3 && vm.runInContext('({}).polluted', p.win) === undefined, 'folds stored as ' + v + ': the cards draw, and no object of the page gains a field', vm.runInContext('({}).polluted', p.win));
   }
   const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const A = w.tab('A'), p = await A.open();
   await p.click('#tabbar [data-view="program"]');
@@ -3103,6 +3111,324 @@ test('A16-C2P4-map: Settings: turning the backup offer off drops the one waiting
     const S = v.stored();
     expect(S.settings.restPrimary === 200 && S.current.exercises[0].rest === 200 + add, `block ${blockIdx}: the open session's main lift now rests ${200 + add} s`, S.current.exercises.map(e => e.rest));
   }
+});
+// A17-C1P5-01: weights typed in before lifting are left alone by the correction, but the note said the next sets went
+// down when they did not. It now gives the weight the correction aims at and says yours stay as typed.
+// A17-C1P5-02: the note named "next sets" after the stop had cut them all, gave the floor as the reason for a miss, and
+// called a cut you made yourself the fatigue stop's.
+test('A17-C1P5-01/02: the note under an exercise says what is so: typed weights kept, the stop reason, a cut of your own', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+  const e = () => cur(w).exercises[0], wi = workIdx(e()), plan = e().sets[wi[0]].w;
+  await logSet(p, 0, wi[0], { w: plan + 5, rpe: 10 });
+  expect(e().sets.filter(x => x.kind === 'work' && !x.done).every(x => x.actualW === plan + 5) && !/next sets (down|up) to/.test(e().adjNote || '') && /keep the weight you typed/.test(e().adjNote || ''), 'typed sets stay as typed, and the note says so instead of a drop that is not made', e().adjNote);
+  // Sets that follow the correction, still 2+ over after it: the stop names that reason.
+  const w3 = new World(); seed(w3, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const r3 = await w3.tab('C').open(); await start(r3, 'green'); await w3.advance(1000);
+  const e3 = () => cur(w3).exercises[0];
+  await logSet(r3, 0, wi[0], { rpe: 10 }); await w3.advance(200000); await logSet(r3, 0, wi[1], { rpe: 10 });
+  expect(e3().autoStopped && e3().autoCut === 1 && /^Estimate ~\d+\. Fatigue stop: the last set was RPE 10 against an aim of [\d.]+, so the last set is cut\. Restore below/.test(e3().adjNote || '') && !/next sets/.test(e3().adjNote) && r3.toasted(/fatigue stop, remaining sets cut/), 'a second set still far over: the last set is cut, and the note gives the reason', { note: e3().adjNote, cut: e3().autoCut, toasts: r3.toasts });
+  // A miss on set 1: the reason is the miss, and nothing speaks of next sets.
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const q = await w2.tab('B').open(); await start(q, 'green'); await w2.advance(1000);
+  const e2 = () => cur(w2).exercises[0];
+  await logSet(q, 0, wi[0], { r: e2().sets[wi[0]].reps - 2 });
+  expect(/Fatigue stop: reps were missed, so the last 2 sets are cut\./.test(e2().adjNote || '') && !/next sets|floor/i.test(e2().adjNote || ''), 'a miss: the note names the miss', e2().adjNote);
+  expect((q.$('#main .ex[data-ei="0"] .ex-note.adj') || {}).textContent === e2().adjNote, 'the screen shows that note');
+  // Restore, cut by hand, then a rating changed: the cut is yours, not the stop's.
+  await q.click('#main [data-action="restore-sets"][data-ei="0"]');
+  await q.click('#main [data-action="cut-sets"][data-ei="0"]');
+  expect(e2().adjNote === '2 sets cut by you.', '"Cut the remaining sets": cut by you', e2().adjNote);
+  await q.click(`#main [data-action="rpe"][data-ei="0"][data-si="${wi[0]}"]`); await q.click('#overlay [data-action="rpe-pick"][data-v="9"]');
+  expect(/2 sets cut by you\.$/.test(e2().adjNote || '') && !/fatigue stop/i.test(e2().adjNote || ''), 'a rating changed after that: still yours', e2().adjNote);
+});
+test('A17-C1P5-03: with warm-ups off, the warm-up ramp leads to the weight on the first work set, typed or corrected', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, { warmupSets: false });
+  const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+  const e = () => cur(w).exercises[0], wi = workIdx(e()), plan = e().sets[wi[0]].w;
+  const ramp = () => Array.from(p.$$('#main .ex[data-ei="0"] details.warm .num')).map(n => n.textContent);
+  const top = (r) => Number(String(r[r.length - 1]).split(' ')[0]);
+  const r0 = ramp();
+  await p.change(`#w-0-${wi[0]}`, String(plan + 40));
+  const r1 = ramp(), want = E.warmups(plan + 40, 45, 5, e().role, w.stored().settings.plates).map(x => `${x.w} × ${x.reps}`);
+  expect(r0.length > 1 && JSON.stringify(r1) === JSON.stringify(want) && top(r1) > top(r0), 'the ramp is rebuilt for the typed weight', { r0, r1, want });
+});
+test("A17-C1P6-01: an undismissed week review keeps its own lines and only the newest session's max lines, not every session's since", async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 3, macroPos: 0 });
+  const p = await w.tab('A').open();
+  const easyDay = async () => { await start(p, 'green'); for (const [ei, e] of cur(w).exercises.entries()) if (e.lift) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: 5 }); await finish(p, 2); await w.advance(864e5); };
+  await easyDay();
+  const rev = w.stored().lastReport, own = rev.lines.filter(l => !/all under RPE 6\.5/.test(l));
+  expect(rev.title === 'Week 1 review' && own.length >= 3, 'the fixture: a week 1 review', rev);
+  const d3 = w.stored().sessions.slice(-1)[0].calibLines || [];
+  expect(d3.length && JSON.stringify(rev.lines.slice(0, d3.length)) === JSON.stringify(d3), 'the review leads with the max lines of the session that ended the week', { d3, lines: rev.lines });
+  await easyDay(); // Squat day: squat and bench sets all under RPE 6.5
+  const day0 = w.stored().sessions.slice(-1)[0].calibLines || [];
+  expect(day0.some(l => /^Squat: all under/.test(l)), 'the fixture: the squat day leaves a squat line', day0);
+  await easyDay(); // Bench day: no squat
+  const r = w.stored().lastReport, today = w.stored().sessions.slice(-1)[0].calibLines || [];
+  expect(r.title === 'Week 1 review' && own.every(l => r.lines.includes(l)), "the review's own lines stay", r.lines);
+  expect(!r.lines.some(l => /^Squat: all under/.test(l)) && r.lines.filter(l => /^Bench: .*under RPE 6.5/.test(l)).length === 1 && JSON.stringify(r.lines.slice(0, today.length)) === JSON.stringify(today), "only the newest session's max lines, first; the squat day's are gone", r.lines);
+  await start(p, 'green'); await finish(p, 2); // nothing lifted: no max lines today
+  const r2 = w.stored().lastReport;
+  expect(r2 && r2.title === 'Week 1 review' && JSON.stringify(r2.lines) === JSON.stringify(own), "a session with no max lines leaves the review's own lines only", r2);
+});
+test('A17-C1P6-02: the report on Today marks in amber what eased off for fatigue and in green what was earned', async () => {
+  const lines = ['Fatigue is stacking up (two red check-ins this week). Take the deload week now.', 'Squat: flagged (missed reps on 1 set); next week is the deload.', 'Volume dial -1 from the next block, until a clean Build block earns it back.', 'Volume is at its floor, so the Training Max drops to 87.5% of 1RM.', 'Bench: already at the fewest sets (session crushed you).', 'Deadlift did not move for two macros (400 to 401): its Build runs start one set higher.', 'A clean block: the Training Max comes back up to 90% of 1RM.', 'Volume dial back up to -1: a clean block earns a set back per barbell exercise.', 'Squat: holding (main sets on target).'];
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, null, { lastReport: { title: 'Week 1 review', lines } });
+  const p = await w.tab('A').open();
+  if (p.$('[data-action="report-all"]')) await p.click('[data-action="report-all"]');
+  const cls = Array.from(p.$$('[data-fold="today-report"] .callout')).map(c => (c.className.includes('warn') ? 'warn' : c.className.includes('good') ? 'good' : ''));
+  expect(JSON.stringify(cls) === JSON.stringify(['warn', 'warn', 'warn', 'warn', 'warn', 'warn', 'good', 'good', '']), 'each line has its colour', cls);
+});
+test('A17-C1P7-01: the second week of a two-week easy break does not show the first week\'s days as done', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0, mesoCount: 3, special: { type: 'rest', weeksLeft: 2, resumeDayIdx: 0, macroEnd: true } });
+  const p = await w.tab('A').open();
+  const dots = () => Array.from(p.$$('.week-dots .pill')).map(x => x.getAttribute('aria-label').replace(/^.*: /, ''));
+  for (let i = 0; i < 4; i++) { await skipDay(p); await w.advance(864e5); }
+  expect(/1 wk left/.test(p.$('#pos').textContent), 'the second easy week', p.$('#pos').textContent);
+  expect(JSON.stringify(dots()) === JSON.stringify(['next', 'to come', 'to come', 'to come']), 'a fresh week: day 1 next, nothing done', dots());
+  await skipDay(p); await w.advance(864e5);
+  expect(JSON.stringify(dots()) === JSON.stringify(['skipped', 'next', 'to come', 'to come']), 'only this week\'s skip', dots());
+});
+test('A17-C1P7-D01: the report of a session finished today sits above the next plan; from the next day it sits below', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 3, macroPos: 0 });
+  let p = await w.tab('A').open();
+  await start(p, 'green'); for (const [ei, e] of cur(w).exercises.entries()) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: 8, w: e.sets[si].w == null ? 50 : undefined }); await finish(p, 2);
+  const order = () => Array.from(p.$$('#main > section')).map(e => e.getAttribute('data-fold')).filter(x => x === 'today-report' || x === 'today-plan');
+  expect(w.stored().lastReport && JSON.stringify(order()) === JSON.stringify(['today-report', 'today-plan']), 'just earned: the report first', order());
+  await w.advance(864e5); p.tab.reload(); await w.settle(); p = p.tab.page;
+  expect(JSON.stringify(order()) === JSON.stringify(['today-plan', 'today-report']), 'the next day: the plan first', order());
+});
+test('A17-C1P7-D02: This week shows the check-ins\' average readiness as the review reads it, and says when it counts toward a deload', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open();
+  const row = () => { const c = p.$('[data-fold="today-week"]'); return c ? c.textContent.replace(/\s+/g, ' ') : ''; };
+  expect(!/Readiness/.test(row()), 'no check-in yet: no row', row());
+  await start(p, 'green'); await finish(p, 2); await w.advance(864e5);
+  expect(/Readiness\s*1 check-in, average\s*100(?!\d)/.test(row()) && !/for a deload/.test(row()), 'one green check-in', row());
+  await start(p, 'red'); await finish(p, 2); await w.advance(864e5);
+  await start(p, 'red'); await finish(p, 2); await w.advance(864e5);
+  expect(/3 check-ins, average\s*33(?!\d)/.test(row()) && /Under 48: this week's review asks for a deload\./.test(row()), 'three check-ins under 48 in week 2: the review will ask for a deload', row());
+  const pill = p.$('[data-fold="today-week"] .pill.red'); expect(pill && pill.textContent === '33', 'red pill', pill && pill.textContent);
+});
+test('A17-C1P8-01: Program\'s week plan shows the days still to come as Today will offer them (light, trimmed)', async () => {
+  for (const [name, prog, sets] of [['plain', {}, null], ['pushOn', { pushOn: true }, null], ['lightRest', { lightRestOfWeek: true, dayIdx: 2 }, 2]]) {
+    const w = new World(); seed(w, Object.assign({ blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, prog));
+    const p = await w.tab('A').open();
+    const st = w.stored(), P = st.program, mode = P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full';
+    await p.click('#tabbar [data-view="program"]');
+    const days = Array.from(p.$$('[data-fold="prog-week"] details'));
+    for (let d = 0; d < 4; d++) {
+      const s2 = clone(st); s2.program.dayIdx = d; const plan = E.buildSession(s2, d >= P.dayIdx ? mode : 'full'), e = plan.exercises[0], f = e.sets.find(x => x.kind === 'work');
+      const row = days[d] && days[d].querySelector('tr'), cells = row ? Array.from(row.querySelectorAll('td')).map(c => c.textContent) : [];
+      expect(cells[1] === `${e.sets.filter(x => x.kind === 'work' || x.kind === 'backoff').length}×${f.reps}${f.plus ? '+' : ''}` && cells[2] === String(f.w), `${name} day ${d}: the plan matches buildSession(${d >= P.dayIdx ? mode : 'full'})`, cells);
+    }
+    if (sets) { const c = Array.from(days[P.dayIdx].querySelector('tr').querySelectorAll('td')).map(x => x.textContent); expect(c[1].startsWith(sets + '×'), `${name}: the light day shows ${sets} sets`, c); }
+  }
+});
+test('A17-C1P8-02: with Peak unticked during the Peak block, the timeline still shows it and marks the week', async () => {
+  const w = new World(); seed(w, { blockIdx: 2, week: 2, dayIdx: 1, macroPos: 4 }, { includePeak: false });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="program"]');
+  const now = Array.from(p.$$('.timeline .w.now')).map(x => x.getAttribute('title'));
+  expect(now.length === 1 && /^Peak/.test(now[0]), 'the Peak week is marked now', now);
+  expect(/Peak \+ test/.test(p.$('[data-fold="prog-macro"]').textContent), 'and the legend names it');
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, { includePeak: false });
+  const p2 = await w2.tab('A').open(); await p2.click('#tabbar [data-view="program"]');
+  expect(!Array.from(p2.$$('.timeline .w')).some(x => /^Peak/.test(x.getAttribute('title'))) && !/Peak \+ test/.test(p2.$('[data-fold="prog-macro"]').textContent), 'Peak off and not in it: no Peak cells or legend');
+});
+function trendWeeks(st, calib) { // a hard squat session last week, only an easy squat triple (RPE 5) this week
+  const wk0 = (() => { const d = new Date(T0); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); })();
+  const mk = (id, ts, w, rpe, cb) => Object.assign({ id, ts, date: iso(ts), dayId: 'A', dayName: 'Squat day', blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx: 0, week: 1, mode: 'full', post: { difficulty: 2 }, exercises: [{ ex: 'comp_squat', lift: 'squat', name: 'Competition Squat', role: 'primary', load: 'bar', slotKey: 'squat_primary', sets: [1, 2, 3].map(() => ({ kind: 'work', w, reps: 3, rpe, done: true })) }] }, cb ? { calib: cb } : {});
+  st.sessions.push(mk('s_t1', wk0 - 2 * 864e5, 320, 8, calib ? { squat: [350, 355], bench: [255, 255], deadlift: [425, 425] } : null), mk('s_t2', wk0 + 3600e3, 185, 5, calib ? { squat: [365, 365], bench: [255, 255], deadlift: [425, 425] } : null));
+}
+test('A17-C1P8-03: a week with only easy sets (under RPE 6.5) gets no weekly average: the trend does not plunge in a test week', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => trendWeeks(st)); const p = await w.tab('A').open();
+  await p.click('#tabbar [data-view="history"]');
+  const head = txtOf(p.$('[data-fold="hist-trend"] .stack'));
+  expect(/last week ~\d+/.test(head) && !/this week/.test(head), 'the squat line ends at last week\'s hard session, not at this week\'s easy triple', head);
+  const m = /last week ~(\d+)/.exec(head); expect(m && Number(m[1]) > 340, 'the average is the hard week\'s', head);
+});
+test('A17-C1P8-D01: the 1RM chart line follows the max over time (steps), from what each session recorded; a flat line without a record', async () => {
+  const runs = [];
+  for (const calib of [true, false]) {
+    const segs = []; let seg = null; const keep = { setLineDash: CTX2D.setLineDash, lineTo: CTX2D.lineTo, stroke: CTX2D.stroke };
+    CTX2D.setLineDash = (a) => { seg = a && a[0] === 4 ? { n: 0 } : null; if (seg) segs.push(seg); }; CTX2D.lineTo = () => { if (seg) seg.n++; }; CTX2D.stroke = () => { seg = null; };
+    try {
+      const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => trendWeeks(st, calib)); const p = await w.tab('A').open();
+      await p.click('#tabbar [data-view="history"]');
+    } finally { Object.assign(CTX2D, keep); }
+    runs.push(segs.map(s => s.n));
+  }
+  expect(runs[0].length && runs[0][0] === 7, 'with records: the squat line steps (350 -> 355 -> 365) and runs on to the last session at today\'s 365: 7 segments', runs[0]);
+  expect(runs[1].length && runs[1].every(n => n === 1), 'without records: one flat line at the 1RM', runs[1]);
+});
+test('A17-C1P8-D02: the readiness chart draws each check-in as a dot and the weekly average as the line', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+  for (const [c, gap] of [['green', 1], ['red', 6], ['green', 1]]) { await start(p, c); await finish(p, 2); await w.advance(gap * 864e5); } // two check-ins one week, one the next
+  const strokes = []; let n = 0; const keep = { beginPath: CTX2D.beginPath, lineTo: CTX2D.lineTo, stroke: CTX2D.stroke };
+  CTX2D.beginPath = () => { n = 0; }; CTX2D.lineTo = () => { n++; }; CTX2D.stroke = () => { strokes.push(n); };
+  try { await p.click('#tabbar [data-view="history"]'); } finally { Object.assign(CTX2D, keep); }
+  expect(strokes[strokes.length - 1] === 1, 'the readiness line joins the two weekly averages, not the three check-ins (the last line drawn)', strokes);
+  const leg = txtOf(p.$('[data-fold="hist-ready"]'));
+  expect(/weekly average/.test(leg) && /sessions/.test(leg), 'the readiness card has the legend', leg);
+});
+// ---------- Audit 17, package 10: gaps the mutation probes found in the check-in, session and review paths ----------
+async function checkinAns(p, sore, sleep, energy, mot) { // answers by value: soreness 1-4, the other three 1-5
+  await p.click('[data-action="checkin"]');
+  for (const g of ['legs', 'push', 'hinge']) { const b = p.$(`[data-action="ci"][data-k="g:${g}"][data-v="${sore}"]`); if (b) await p.click(b); }
+  for (const [k, v] of [['sleep', sleep], ['energy', energy], ['motivation', mot]]) await p.click(`[data-action="ci"][data-k="${k}"][data-v="${v}"]`);
+  await p.click('[data-action="ci-submit"]');
+}
+const pastSess = (id, ts, week, dayIdx, extra) => Object.assign({ id, ts, date: iso(ts), dayId: E.DAYS[dayIdx].id, dayName: E.DAYS[dayIdx].name, blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx, week, mode: 'light', readiness: { score: 20, color: 'red' }, soreness: { legs: 1, push: 1, hinge: 1 }, post: { difficulty: 2 }, exercises: [] }, extra || {});
+test('A17-C1P10-01: the two-red rule counts this week\'s red check-ins after the last fatigue reset, on days 1 to 3; a second red on day 4 leaves the deload to the review', async () => {
+  const redStart = async (prog, sessions) => { const w = new World(); seed(w, Object.assign({ blockIdx: 0, week: 2, macroPos: 0 }, prog), null, { sessions }); const p = await w.tab('A').open(); await start(p, 'red'); return { w, p }; };
+  let r = await redStart({ dayIdx: 0 }, [pastSess('s_w1', T0 - 3 * 864e5, 1, 3)]);
+  expect(!r.w.stored().program.lightRestOfWeek && r.w.stored().current.mode === 'light', 'a red last week and one today: not two this week', r.w.stored().program);
+  r = await redStart({ dayIdx: 1 }, [pastSess('s_d0', T0 - 864e5, 2, 0)]);
+  expect(r.w.stored().program.lightRestOfWeek === true, 'the control: two reds this week make the rest light (the red day itself is chosen light, not forced)', r.w.stored().program);
+  r = await redStart({ dayIdx: 1, chronicSince: T0 - 3600e3 }, [pastSess('s_d0', T0 - 864e5, 2, 0)]);
+  expect(!r.w.stored().program.lightRestOfWeek, 'a red before the fatigue reset (an early deload) does not count', r.w.stored().program);
+  r = await redStart({ dayIdx: 3 }, [pastSess('s_d0', T0 - 3 * 864e5, 2, 0)]);
+  expect(!r.w.stored().program.lightRestOfWeek && !r.w.stored().log.some(l => /Second red check-in/.test(l.msg)), 'a second red on the last day: no light rest of week, nothing logged', r.w.stored().program);
+  await finish(r.p, 2);
+  expect(r.w.stored().program.pendingDeload === true, 'the week\'s review then suggests the deload for two reds', r.w.stored().program.pendingDeload);
+  r = await redStart({ dayIdx: 2, lightRestOfWeek: true }, [pastSess('s_d0', T0 - 2 * 864e5, 2, 0), pastSess('s_d1', T0 - 864e5, 2, 1)]);
+  await r.p.click('[data-action="abandon"]'); await r.p.click('[data-action="abandon-confirm"]');
+  expect(r.w.stored().program.lightRestOfWeek === true && !r.w.stored().log.some(l => /Second red check-in/.test(l.msg)), 'a third red day discarded: the light week the second one set stays', r.w.stored().program);
+});
+test('A17-C1P10-02: a yellow check-in runs trimmed; the soreness asked at the next check-in is stored on the session before; push-on ends with its week', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open();
+  await checkinAns(p, 1, 1, 1, 3); // readiness 35: yellow
+  await p.click('[data-action="start-session"]');
+  expect(cur(w).readiness.color === 'yellow' && cur(w).mode === 'trim', 'yellow: trimmed', [cur(w).readiness, cur(w).mode]);
+  await finish(p, 2); await w.advance(864e5);
+  await checkinAns(p, 3, 5, 5, 5);
+  const prev = w.stored().sessions.slice(-1)[0];
+  expect(canon(prev.soreness) === canon({ legs: 3, push: 3, hinge: 3 }), 'the soreness since the last session is stored on it', prev.soreness);
+  const v = new World(); seed(v, { blockIdx: 0, week: 2, dayIdx: 3, macroPos: 0, pushOn: true });
+  const q = await v.tab('A').open(); await start(q, 'green');
+  expect(cur(v).mode === 'trim', 'pushing on: trimmed', cur(v).mode);
+  await finish(q, 2);
+  expect(v.stored().program.pushOn === false && v.stored().program.week === 3, 'the week ends: push-on ends with it', v.stored().program);
+});
+test('A17-C1P10-03: easy sets push a full session up but not a light one; a session logged after the fact is not re-aimed', async () => {
+  const eff = (x) => (x.actualW != null ? x.actualW : x.w);
+  const out = {};
+  for (const color of ['green', 'red']) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+    const p = await w.tab('A').open(); await start(p, color);
+    const e = () => cur(w).exercises[0], wi = workIdx(e()), plan = e().sets[wi[0]].w;
+    await logSet(p, 0, wi[0], { rpe: 5, r: e().sets[wi[0]].reps + 4 }); // four reps more than planned, at RPE 5
+    out[color] = { mode: cur(w).mode, plan, rest: wi.slice(1).map(i => eff(e().sets[i])) };
+  }
+  expect(out.green.mode === 'full' && out.green.rest.every(x => x > out.green.plan), 'full: easy sets move the next ones up', out.green);
+  expect(out.red.mode === 'light' && out.red.rest.length && out.red.rest.every(x => x <= out.red.plan), 'light: never above the plan', out.red);
+  const t = new World(); seed(t, { blockIdx: 2, week: 3, dayIdx: 0, macroPos: 4 });
+  const tp = await t.tab('A').open(); await start(tp, 'green');
+  const bi = cur(t).exercises.findIndex(x => x.lift === 'bench' && x.pctTM != null), be = () => cur(t).exercises[bi], bw = workIdx(be() || { sets: [] });
+  expect(cur(t).isTest && bi >= 0 && bw.length, 'the fixture: a test week with bench work sets', cur(t).exercises.map(x => x.lift));
+  if (bi >= 0 && bw.length) { await logSet(tp, bi, bw[0], { rpe: 10 }); expect(bw.slice(1).every(i => be().sets[i].actualW == null) && !be().adjNote, 'a test week runs as written: no re-aim', be()); }
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await openBackfill(p);
+  const e = () => cur(w).exercises[0], wi = workIdx(e());
+  expect(cur(w).backfill === true, 'the fixture: a past session open', cur(w).backfill);
+  await logSet(p, 0, wi[0], { rpe: 10 });
+  expect(wi.slice(1).every(i => e().sets[i].actualW == null) && !e().adjNote && !e().autoCut, 'a record: the later sets keep the plan, no note, no cut', e());
+});
+test('A17-C1P10-04: the note under an exercise names the next sets when only some are typed, and none once the last set is done', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+  const e = () => cur(w).exercises[0], wi = workIdx(e()), plan = e().sets[wi[0]].w, lastI = wi[wi.length - 1];
+  await p.change(`#w-0-${lastI}`, String(plan + 5));
+  await logSet(p, 0, wi[0], { rpe: 9.5 });
+  expect(e().sets[lastI].manualW && /[Nn]ext sets down to \d+/.test(e().adjNote || '') && !/keep the weight/.test(e().adjNote || ''), 'one set typed, the others re-aimed: the note names the drop', e().adjNote);
+  const v = new World(); seed(v, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const q = await v.tab('B').open(); await start(q, 'green'); await v.advance(1000);
+  const f = () => cur(v).exercises[0], aim = f().rpeTarget;
+  for (const si of workIdx(f())) { await logSet(q, 0, si, { rpe: aim + 1 }); await v.advance(200000); }
+  expect(f().sets.every(x => x.done || x.kind !== 'work') && !f().autoCut && !/next sets/i.test(f().adjNote || ''), 'every set done, none cut: no "next sets"', { note: f().adjNote, cut: f().autoCut, aim });
+});
+test('A17-C1P10-05: a past session dated before a max reset leaves the maxes; a skipped deload day shows as skipped; a review left with no lines goes', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, calibBaseTs: T0 - 3600e3 });
+  const p = await w.tab('A').open(); const before = canon(w.stored().lifts);
+  await p.click('[data-action="backfill-open"]'); await p.change('#bf-date', iso(T0 - 864e5)); await p.click('[data-action="backfill-start"]');
+  for (const [ei, e] of cur(w).exercises.entries()) if (e.lift) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: 10 });
+  await finish(p, 2);
+  const S = w.stored();
+  expect(canon(S.lifts) === before && S.log.some(l => /predates your last max reset, so the maxes stay/.test(l.msg)), 'the maxes stay, and the log says why', S.log.slice(0, 4));
+  const v = new World(); seed(v, { blockIdx: 0, week: 5, dayIdx: 0, macroPos: 0 });
+  expect(E.positionLabel(v.stored()).isDeload, 'the fixture: a deload week');
+  const q = await v.tab('A').open(); await skipDay(q);
+  const dots = Array.from(q.$$('.week-dots .pill')).map(x => x.getAttribute('aria-label').replace(/^.*: /, ''));
+  expect(JSON.stringify(dots) === JSON.stringify(['skipped', 'next', 'to come', 'to come']), 'the skipped deload day', dots);
+  const line = 'Squat: holding (main sets on target).';
+  const u = new World(); seed(u, { blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, null, { lastReport: { title: 'Week 1 review', lines: [line] }, sessions: [pastSess('s_a', T0 - 864e5, 2, 0, { readiness: null, calibLines: [line] })] });
+  const r = await u.tab('A').open(); await start(r, 'green'); await finish(r, 2);
+  expect(u.stored().lastReport === null && !r.$('[data-fold="today-report"]'), 'its only line was the last session\'s: the empty review goes', u.stored().lastReport);
+});
+test('A17-C1P10-06: the Training Max a review lowers at the volume floor is applied, and a clean block brings it back with its line', async () => {
+  const reds = [0, 1, 2, 3].map(d => pastSess('s_r' + d, T0 - (10 - d) * 864e5, 1, d));
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 3, macroPos: 0, volumeDial: -2 }, { tmPct: 0.9, tmPctChosen: 0.9 }, { sessions: reds });
+  const p = await w.tab('A').open(); await start(p, 'green'); await finish(p, 2);
+  let S = w.stored();
+  expect(S.settings.tmPct === 0.875 && S.lifts.squat.tm === Math.round(S.lifts.squat.oneRM * 0.875 / 2.5) * 2.5 && S.lastReport.lines.some(l => /Training Max drops to 87.5%/.test(l)), 'four reds this block at the dial floor: the TM drops to 87.5%, stored and applied', { tm: S.settings.tmPct, sq: S.lifts.squat, lines: S.lastReport.lines });
+  const v = new World(); seed(v, { blockIdx: 0, week: 5, dayIdx: 3, macroPos: 0 }, { tmPct: 0.875, tmPctChosen: 0.9 });
+  const q = await v.tab('A').open(); await start(q, 'green'); await finish(q, 2);
+  S = v.stored();
+  expect(S.settings.tmPct === 0.9 && S.lastReport.lines.some(l => /^A clean block: the Training Max comes back up to 90% of 1RM\./.test(l)), 'a clean block: back to 90%, and the report says so', { tm: S.settings.tmPct, lines: S.lastReport.lines });
+});
+test('A17-C1P10-07: a fatigue stop for missed reps stays while the reps are retyped to another miss, under both blur models', async () => {
+  for (const model of [false, true]) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+    const p = await w.tab('A').open(); p.blurChange = model; await start(p, 'green'); await w.advance(1000);
+    const e = () => cur(w).exercises[0], wi = workIdx(e()), planned = e().sets[wi[0]].reps;
+    await logSet(p, 0, wi[0], { r: planned - 2 });
+    const n = e().sets.length, cut = e().autoCut;
+    expect(cut >= 1, 'the fixture: the miss cut the remaining sets', cut);
+    // "6" becomes "5": the field is empty for a moment (the plan's reps, no miss), then holds another miss.
+    await p.type(`#r-0-${wi[0]}`, ''); await w.advance(1000); await p.type(`#r-0-${wi[0]}`, String(planned - 3)); await w.advance(1000); await p.blur(); // each value past the save pause // (model N leaves the typed value waiting in the field: still a miss)
+    expect(e().autoCut === cut && e().sets.length === n && [planned - 2, planned - 3].includes(e().sets[wi[0]].actualReps), `model ${model ? 'W' : 'N'}: still a miss, so the cut sets stay cut`, { cut: e().autoCut, was: cut, n, now: e().sets.length, reps: e().sets[wi[0]].actualReps });
+  }
+});
+test('A17-C1P10-08: This week\'s readiness average is not rounded up past the line the review reads: 49, 50, 50 is under 50', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open();
+  for (const a of [[1, 4, 2], [1, 5, 1], [1, 5, 1]]) { await checkinAns(p, 1, ...a); await p.click('[data-action="start-session"]'); await finish(p, 2); await w.advance(864e5); }
+  const S = w.stored(), scores = S.sessions.map(s => s.readiness.score);
+  const row = txtOf(p.$('[data-fold="today-week"]'));
+  expect(JSON.stringify(scores) === '[49,50,50]', 'the fixture: check-ins of 49, 50 and 50', scores);
+  expect(/3 check-ins, average\s*49(?!\d)/.test(row) && /Under 50: 1 of the 2 weeks running that ask for a deload \(under 48, this week alone does\)\./.test(row) && Array.from(p.$$('[data-fold="today-week"] .pill')).some(x => x.textContent === '49' && x.classList.contains('yellow')), 'the average reads 49 in yellow, and says it counts toward a deload, as the review will read it', row);
+  const v = new World(); seed(v, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const q = await v.tab('A').open();
+  for (let i = 0; i < 3; i++) { await checkinAns(q, 1, 1, 5, 1); await q.click('[data-action="start-session"]'); await finish(q, 2); await v.advance(864e5); }
+  const row2 = txtOf(q.$('[data-fold="today-week"]'));
+  expect(/3 check-ins, average\s*50(?!\d)/.test(row2) && !/for a deload/.test(row2) && Array.from(q.$$('[data-fold="today-week"] .pill')).some(x => x.textContent === '50' && x.classList.contains('green')), 'three of 50: on the line, not under it, and green', row2);
+});
+test('C2P1-01 (R1-01): This week says what the review will do with readiness under the line, and the review does it', async () => {
+  const row = (p) => txtOf(p.$('[data-fold="today-week"]'));
+  const open = async (prog) => { const w = new World(); seed(w, Object.assign({ blockIdx: 0, dayIdx: 0, macroPos: 0 }, prog)); return [w, await w.tab('A').open()]; };
+  // Fewer than 3 check-ins: it says what happens if the average holds.
+  { const [w, p] = await open({ week: 2 }); await start(p, 'red'); await finish(p, 2); await w.advance(864e5);
+    expect(/If it holds over 3\+ check-ins, under 48: this week's review asks for a deload\./.test(row(p)), 'one red check-in in week 2', row(p)); }
+  { const [w, p] = await open({ week: 1 }); await start(p, 'red'); await finish(p, 2); await w.advance(864e5);
+    expect(/If it holds over 3\+ check-ins, under 50: 1 of the 2 weeks running that ask for a deload\./.test(row(p)) && !/this week alone/.test(row(p)), 'week 1 only counts toward the two weeks', row(p)); }
+  { const [w, p] = await open({ week: 4 }); await start(p, 'red'); await finish(p, 2); await w.advance(864e5);
+    expect(/under 50 in the block's last week: no extra deload, the deload week comes next\./.test(row(p)), 'the block\'s last week', row(p)); }
+  for (const [bi, test] of [[0, false], [2, true]]) { // a logged low day in a test week (Peak, week 3) shows its average, with no hint: no review runs there
+    const w = new World(); seed(w, { blockIdx: bi, week: 3, dayIdx: 1, macroPos: test ? 4 : 0 }, null, { sessions: [pastSess('s_d1', T0 - 864e5, 3, 0, test ? { blockIdx: 2, blockName: 'Peak & Test', isTest: true } : {})] }); const p = await w.tab('A').open();
+    expect(/Readiness\s*1 check-in, average\s*20/.test(row(p)) && (test ? !/for a deload|no extra deload/.test(row(p)) : /for a deload/.test(row(p))), test ? 'a test week: the average, no hint' : 'week 3 of Build: the hint', row(p)); }
+  // A second week under 50 (49, 50, 50 after a low week 2): the line says the review asks, and the review asks.
+  { const [w, p] = await open({ week: 3, readinessLowWeeks: 1 });
+    for (const a of [[1, 4, 2], [1, 5, 1], [1, 5, 1]]) { await checkinAns(p, 1, ...a); await p.click('[data-action="start-session"]'); await finish(p, 2); await w.advance(864e5); }
+    expect(/Under 50 for 2 weeks running: this week's review asks for a deload\./.test(row(p)), 'the second week under 50', row(p));
+    await checkinAns(p, 1, 1, 5, 1); await p.click('[data-action="start-session"]'); await finish(p, 2);
+    const S = w.stored(); expect(S.program.pendingDeload === true && S.lastReport && S.lastReport.lines.some(l => /readiness has sat at 49 for 2 weeks/.test(l)), 'the review asks for the deload the line promised', S.lastReport && S.lastReport.lines); }
+  // The first week at 49 (week 2): the line says one more such week asks, and this review does not ask.
+  { const [w, p] = await open({ week: 2 });
+    for (const a of [[1, 4, 2], [1, 5, 1], [1, 5, 1], [1, 5, 1]]) { await checkinAns(p, 1, ...a); await p.click('[data-action="start-session"]'); await finish(p, 2); await w.advance(864e5); }
+    const S = w.stored(); expect(S.program.pendingDeload === false && S.program.readinessLowWeeks === 1, 'one week under 50: counted, no deload asked yet', { pd: S.program.pendingDeload, lw: S.program.readinessLowWeeks, lines: S.lastReport && S.lastReport.lines }); }
 });
 // ---------- Run ----------
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });

@@ -119,6 +119,10 @@
     if (r != null && x.reps > 0 && x.okR !== r) {
       const top = e.repRange ? e.repRange[1] : x.reps;
       if (r > top + 8) return { field: 'r', v: r, msg: `${r} reps against a planned ${e.repRange ? e.repRange[0] + '–' + e.repRange[1] : x.reps}.`, use: top };
+      // A dropped digit the other way (1 for 10, 2 for 12): read as a missed set, it would fire the fatigue stop and
+      // lower the max. A set of ten or more is asked about at 1 or 2 reps; 0 stays the plain way to log a miss (C1P4 cycle 1).
+      const low = e.repRange ? e.repRange[0] : x.reps;
+      if (low >= 10 && r >= 1 && r <= 2) return { field: 'r', v: r, msg: `${r} rep${r > 1 ? 's' : ''} against a planned ${e.repRange ? e.repRange[0] + '–' + e.repRange[1] : x.reps}.`, use: low };
     }
     return null;
   }

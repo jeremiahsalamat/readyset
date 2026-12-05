@@ -17,6 +17,24 @@ such as Files or iCloud Drive.
 of on the phone and needs claude.ai to be up. The two copies do not share data; a backup pastes
 into either.
 
+## Artifact
+
+- Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
+  `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
+- claude.ai copy: https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`. It is republished by
+  hand and still runs an older build (noted in audits 16 and 17, not changed by them).
+
+## Status
+
+- 2026-12-04: all six test suites pass; page 381,344 B, gzip 109,444 B (budget 450 KB / 135 KB).
+- Audit 17 (2026-12-04, report `AUDIT_REPORT_2026-12-04.md`) ran 2 cycles and ended when its review found
+  nothing left to fix. It fixed 33 findings and applied 10 changes, among them one training rule: one week of readiness
+  averaging under 48 (was 40) now suggests a deload.
+- Still open: Low C1P7-02 (after a mid-week Deload now, the resumed week's dots draw the days already done as still to
+  come; cosmetic). The undecided items from audit 16 are listed in its report, `AUDIT_REPORT_2026-11-25.md`.
+- Waiting for the owner: on-phone checks (Restore/Cut notes; Today's report and This week readiness row; the new
+  History charts and the Maxes table), plus the on-phone checklists of audits 14-16.
+
 ## Deploying an update
 
 The site is served by GitHub Pages from the `docs/` folder on `main`. To ship a change:
@@ -33,7 +51,8 @@ git push
 `build.py` checks the page (script hashes in the CSP, no attributed script tags, LF only, size
 budget) before it writes anything, so a failed build leaves the last good files in place.
 The built page leaves out the sources' full-line comments, indentation and blank lines (JS and
-CSS; `src/` keeps them): about 17% of the page and a fifth of its gzip. Lines inside a template
+CSS; `src/` keeps them): about 18% of the page and a fifth of its gzip, and without it the page
+would be over its 450 KB budget. Lines inside a template
 literal or string are kept as written; a source the stripper cannot follow (an unclosed template,
 a string continued with a backslash) stops the build with the file and line.
 
@@ -76,7 +95,9 @@ dev/sim/          the training simulators; dev/reviews/ the review reports the r
 ```
 
 Needs Python 3 for the build and Node 18 or newer for the tests and simulators (checked with Python
-3.11 and 3.14 and Node 24); either Python builds the same files. Rebuild after editing anything in `src/`:
+3.11 and 3.14 and Node 24); either Python builds the same files, because an icon whose pixels match
+the committed file is kept byte for byte (with the icon files deleted, another Python's zlib writes
+other bytes and so a new build id). Rebuild after editing anything in `src/`:
 
 ```bash
 python build.py
@@ -130,13 +151,15 @@ rule, calibration guards, the layoff and stall rules, the dial, the readiness tr
 and acute deload signal, the test week and the calibration-off block-end rules, accessory double
 progression, a test reading just over a max typed off the 2.5 lb grid never lowering it, a block re-read starting
 from the same counts live calibration did, the simulator's lens M failing opener singles over capacity and each miss firing the fatigue stop), and that the reviews never write to a logged session; that the time budget covers only the required work;
-that each rule has a check that fails when the rule is broken (223 engine mutants, all but one caught; the one left is a
-duplicate clamp), with a fingerprint of the tuned tables (`RM`, `BLOCKS`, `MACRO`, `REST`, `TEST`, `TUNE`, the caps, `DAYS`)
+that the readiness trigger fires under 48 for one week and quotes its average rounded down; that the simulator runs a
+declined deload's green days trimmed, as the app does; that each rule has a check that fails when the rule is broken (audit 16:
+223 engine mutants, all but one caught, the one left a duplicate clamp; audit 17: 152 more over the review and
+calibration code, 133 caught, the 19 left judged equivalent, a float or rep boundary, text only or marginal), with a fingerprint of the tuned tables (`RM`, `BLOCKS`, `MACRO`, `REST`, `TEST`, `TUNE`, the caps, `DAYS`)
 so that changing a tuned value means updating it on purpose; and
 that storage compaction is lossless (36 simulated weeks plus hand-made cases round-trip byte for
 byte, in the new format and the old one). `app_units.js` covers `src/appcore.js`: the per-session
 pack cache against an uncached pack, where a session logged after the fact lands among that date's
-sessions, the typo check and number cleaning, the mid-session rebase after a max or plate change,
+sessions, the typo check and number cleaning (1 or 2 reps typed on a set of ten or more is asked about), the mid-session rebase after a max or plate change,
 the layoff rule's tiers, and the claude.ai copy's merge against a stubbed account store (a delete
 that never landed stays deleted; Undo and a restore bring a session back; a call that never settles is given up), and that the sanitizer keeps
 what the app writes (a missed set's 0 reps, sets not done, the session order, default-true settings
@@ -188,7 +211,12 @@ in an easy week run as planned, one red day after a green one not counted as two
 ride in the week's total, an Undo saved by an older build keeping the older log, the rest after an exercise's last set naming
 the next one with sets left, Undo delete keeping carried weights on their set, Restore, a delete, its Undo and an untick never
 cutting sets while a stop waits for the next tick (an untick of the set a stop was read from bringing the cut sets back), the
-main rest and backup offer changed in Settings, and Program's folded macro card naming an easy week. A run that stops inside a
+main rest and backup offer changed in Settings, and Program's folded macro card naming an easy week; and what audit 17
+added: the notes under an exercise naming what cut or moved its sets (a miss, a set still over target, the floor, or a
+cut you made), Today's report above the next plan on the day of its session with only the newest session's max lines on
+top and its fatigue and earned lines coloured, the This week card's readiness average (rounded down), Program's week plan
+in a light or pushed-on week, and History's 1RM step line, a week of only easy sets left out of the trend and the
+readiness line joining the weekly averages. A run that stops inside a
 test (a promise that never settles) fails.
 `sw_budget.js` runs the built `docs/sw.js` (so build first)
 with stubbed caches and network: a return never waits on the network, offline, updates, fonts, the
@@ -204,7 +232,8 @@ built script's syntax tree with its source's (Node's own parser, behind `--expos
 note where it is missing) and the built style's rules with the source's, so stripping comments cannot change
 what runs, and guards the layout rules behind the rest bar and RPE sheet
 (nothing placed with `position: fixed`; the rest bar sits on the dock above the tab bar; overlays
-inside `#app`; a page left panned is put back; no text under 11 px; History's rows skipping their layout off screen,
+inside `#app`; a page left panned is put back; no text under 11 px; the check-in scales and the rest bar fitting a
+narrow phone at large text; History's rows skipping their layout off screen,
 laid out in full for a jump to a row), the display name ReadySet in the sources and the
 built files, and the identifiers installed phones depend on (storage keys, cache names, the build
 meta tag, the manifest's install fields), read from the code with its comments left out, so a name kept only in a comment does not count.
@@ -252,6 +281,24 @@ high-volume program that buried the owner, is the yardstick) for scripts that ca
 - Known limits: `username.github.io` is one origin for every GitHub Pages project under that
   account, so do not host other projects there (they would share this app's storage); a meta
   CSP cannot stop framing, so the app blanks itself when framed.
+
+## Parameters
+
+Training rules (`src/engine.js`; change only with the simulator, see Tests):
+- `TUNE.readiness`: green 50, yellow 35. `TUNE.trim.load` 0.975 (a trimmed day's load).
+- `TUNE.correction`: in-session ceiling 1.025 (1.0 in Peak and on light days), floor 0.85; the fatigue stop fires on a miss or a later set 2+ over target.
+- `TUNE.sessionCapMin` 75 (minutes of required work). `TUNE.calibrate`: calibration reads sets at RPE 6.5 and over.
+- `TUNE.deload`: two reds in a week; readiness under 50 for two weeks, or one week under 48 (`readinessVeryLow`, audit 17),
+  from week 2 of a block. `TUNE.dial`: volume dial -2..+2, automatic rises off (`autoMax` 0).
+- Weekly set caps `CAPS_BY_BLOCK`: Build squat 14 / bench 18 / deadlift 10, Strength 12/16/9, Peak 8/12/6.
+- `BLOCKS`, `MACRO` (22-week sequence), `REST`, `TEST`, `DAYS`: tables in the same file, pinned by the fuzz fingerprint.
+
+Settings (defaults set in `src/sanitize.js`, changed in the app's Settings):
+- Bar 45 lb; plates 45, 35, 25, 10, 5, 2.5; Training Max 90% of the max; days Mon, Tue, Thu, Fri.
+- Rest 180 s main lifts, 120 s secondaries, 90 s accessories; bike 40 min at 110 W.
+- Calibration on, warm-up sets on, Peak block off unless ticked, rest notifications and the backup card off.
+
+Build (`build.py`): page budget 450 KB, gzip 135 KB; the build refuses a page over either.
 
 ## Changing the program
 

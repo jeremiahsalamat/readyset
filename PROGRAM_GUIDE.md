@@ -57,7 +57,7 @@ on three consecutive days (p.235). The hinge variation sits on Tuesday, two days
 pull, rather than the day after it: a lower back that is still fatigued from Thursday's deadlift
 should not be loaded again on Friday. Friday is upper body only.
 
-Sessions are sized to about 45-75 minutes of lifting with 3 / 2 / 1.5 minute rests; in the
+Sessions are sized to about 40-75 minutes of lifting with 3 / 2 / 1.5 minute rests; in the
 Strength and Peak blocks the main lift gets 4 minutes, because heavy triples and singles are
 limited by the nervous system and short rests there turn strength work into conditioning. The
 book gives no rest-period numbers; those are conventional. The 75 minutes is a target for the
@@ -69,6 +69,8 @@ rest of the block would run past about 75 minutes, and set counts a block inheri
 checked the same way. Because the optional slots no longer count, they never cost a main lift an
 earned set. Main lifts come first: when time is short, a lift's earned set takes the accessory
 set's place. Today and the Program tab show the required time, with the optional minutes beside it.
+The Program tab's week plan shows the days still to come as Today will offer them: light after two
+red check-ins, trimmed while pushing on past a deload suggestion.
 
 ### Variations rotate once per block
 
@@ -114,7 +116,7 @@ ceilings are per phase, lowest in Peak, so that no amount of good weeks can rebu
 wore you down.
 
 On top of the per-lift counts sits the **volume dial**, a lasting offset of −2 to +2 sets on every
-barbell exercise (−1 is about 2 squat, 3 bench and 1 deadlift sets a week; below zero it also takes a set off each accessory, never under one) that the Program tab shows and lets you set by hand. It steps down (once per block at most)
+barbell exercise (−1 is about 2 squat, 3 bench and 1-2 deadlift sets a week, 2 when the hinge variation is a deadlift variant; below zero it also takes a set off each accessory, never under one) that the Program tab shows and lets you set by hand. It steps down (once per block at most)
 when the chronic-fatigue signals below fire, and climbs back one step after a clean Build block. Above
 zero it is by hand only (a +1 dial adds about 6-7 minutes of required work a session), and it never reaches
 the Peak. At −2 the Training Max percentage comes down instead (2.5 points at a time, to 85%). Because the high-volume Build
@@ -207,7 +209,8 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   easy day that is easier than planned nudges the load up and one that is harder brings it down.
 - It re-runs from scratch on any edit: tick, untick, an RPE changed later, a rep count or weight
   corrected. Picking an RPE on a set you have not ticked yet ticks it.
-- A weight you type into an undone set yourself is left alone.
+- A weight you type into an undone set yourself is left alone; the note then gives the weight the
+  correction aims at, so you can choose.
 - Limits per exercise: never above 102.5% of the planned weight (100% in Peak and in light
   sessions, which exist to cut fatigue), and not below about 85% of it (the nearest weight the
   plates make, so up to half a plate step under). Needing to go under 85% stops the
@@ -218,7 +221,8 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   or more RPE over target (and at least RPE 8.5, so an easy day planned at RPE 5 is not cut short by
   an RPE 7 set) after the weight has already been corrected, or the floor being reached, ends the
   exercise. The remaining sets are cut automatically, with a Restore button if you know
-  better. Grinding on past that point costs more recovery than it buys, and it is exactly the kind
+  better, and the note under the exercise says which of the three it was. A cut you make yourself
+  ("Cut the remaining sets") is noted as yours. Grinding on past that point costs more recovery than it buys, and it is exactly the kind
   of session that used to bury you. Only a set you log or rate can cut: a correction typed into a
   field, an untick, a deleted set, its Undo and Restore re-aim the sets and never cut them, so a
   stop such a change calls for waits for the next set you log or rate. A change that takes the
@@ -233,8 +237,8 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
 The number you typed at setup is only a starting point. After each training session the app
 reads every working set with an RPE on a competition lift (or a close barbell variation such as
 close-grip bench or paused squat), turns each into an implied 1RM, and takes a confidence-weighted
-average: variations half weight when mixed with competition sets, first sets half weight, RPE 6-6.5
-half weight. Rating every set 1 RPE too high ends up with loads about 3% lighter than they could be.
+average: variations half weight when mixed with competition sets, first sets half weight, RPE 6.5
+half weight (sets under RPE 6.5 are left out of the average; see below). Rating every set 1 RPE too high ends up with loads about 3% lighter than they could be.
 
 - If today's estimate is more than 3% under the current 1RM, the 1RM drops to it at once, at most
   5% per session. Fatigue management is the priority, so bad news is acted on immediately. The one
@@ -278,9 +282,13 @@ half weight. Rating every set 1 RPE too high ends up with loads about 3% lighter
   the block in date order, so the correction lands exactly as if it had been logged that way. A past
   session dated before a max you set by hand does not move that max.
 
-The History tab shows the weekly average of those implied maxes per lift against the current
-1RM, which is the honest trend: it moves with how you are lifting and feeling, not with what you
-entered at setup. Each grey dot is one session, bigger when its sets carry more weight. Tap any
+The History tab shows the weekly average of those implied maxes per lift against your 1RM over
+time (the dashed line, stepping where a session, a test or you changed it), which is the honest
+trend: it moves with how you are lifting and feeling, not with what you entered at setup. A week
+with only easy sets (all under RPE 6.5, such as a test week's light squat triple) gets no average,
+since those sets say little about a max. Each grey dot is one session, bigger when its sets carry
+more weight. The readiness chart draws each check-in as a dot and the weekly average, the number
+the weekly review reads, as the line. Tap any
 dot to see that session: every set with the max it implies and how much it counted (and why), the
 sets left out, that week's average, and what the calibration did with the 1RM afterwards.
 Calibration can be switched off in Settings; a max you set by hand is respected until your sets
@@ -321,7 +329,7 @@ those first seconds after switching away.
 ### Typos
 
 A number that is probably a slip of the thumb (36 for 360, a weight under the empty bar, 18 reps for
-8, a test single 15% over your max) is asked about before it can move the next sets or the maxes:
+8, 1 or 2 reps on a set of ten or more, a test single 15% over your max) is asked about before it can move the next sets or the maxes:
 use the planned number (today's corrected one, when the sets were re-aimed), keep yours, or fix it. A weight you keep carries to the later sets without
 asking again. Calibration also leaves out a set lifted far from
 its planned weight (under 60% or over 140% of it) unless you kept that number at the check, and
@@ -331,6 +339,16 @@ says so. A fatigue stop that was triggered by a number you then correct undoes i
 
 Easy / Solid / Very hard / Crushed me. Together with the RPE you log on each set and the soreness
 you report at the next check-in, this feeds the weekly review.
+
+What changed shows on Today. A weekly review (or a block's end) stays there until you dismiss it, with
+only the latest session's max lines on top; each earlier session keeps its own in History. Amber marks
+what eased off for fatigue (a cut, a lower max, the dial or Training Max down, a deload asked for, a
+stall), green what was earned. On the day of the session the report sits above the next session's plan; after that, below it.
+The This week card shows the average readiness of the week's check-ins, the number the weekly review
+reads (rounded down, so 49.7 reads 49: under 50, as the review counts it). Under 50 it says what this week's
+review will do: from week 2, an average under 48, or a second week running under 50, asks for a deload; a first
+week under 50 counts as one of the two. In a block's last week no extra deload comes, as the deload or test week
+follows, and a test week has no review, so no line. With fewer than 3 check-ins it says this as "if it holds".
 
 ### Every four sessions: the weekly review
 
@@ -355,14 +373,16 @@ so a lifter who simply hits the numbers climbs slowly rather than in a straight 
 Score −2 or worse removes a set from the lift and each close variation and raises a flag; with calibration off it also takes 2.5% off next
 week's loads (−5% at −4).
 Nothing is added in the last accumulation week, which the book expects to be the overreaching week
-before the deload (p.117), and the first week after a deload earns nothing for feeling fresh.
+before the deload (p.117), and week 1 of a block, which follows a deload or an easy week, earns
+nothing for feeling fresh. A deload taken early is different: the block resumes at the week it was
+on, and that week is scored as usual.
 
 **Acute signals** make the app suggest taking the deload now: two flags each on two lifts, two red
 check-ins, or two crushing sessions in one week. Days switched to light by the two-red rule
 count as that one bad week, not as chronic fatigue. **Chronic signals** say the written volume itself
 is too much for you, and they also turn the volume dial down (once per block): four red check-ins
 or four light sessions in a block, a lift's max lowered twice (or by 6%) within a block, or
-readiness that has sat under 50 for two weeks running (one week under 40). A single chronic signal in the last accumulation week does not move the
+readiness that has sat under 50 for two weeks running, or under 48 for one week. A single chronic signal in the last accumulation week does not move the
 dial, because that week is supposed to feel like too much, though it does cost the block its clean
 status. Readiness alone can step the dial down but never lowers the Training Max.
 
@@ -410,7 +430,8 @@ is done and reaches the top of the rep range, the weight goes up next time (one 
 brings it down by the same step. The weight judged is the one most sets used, and only the sets
 at it count: a heavier (or lighter) set you tried does not move it either way. Accessory sets sit at 2-4 per exercise as written
 (the volume dial below zero, a light day or the Peak block can take one to a single set) and
-only climb when no lift is flagged. The book caps isolation work at about 30% of a hypertrophy
+only climb in Build, by one set at most per run of the block, in a week when no lift is flagged, no
+session crushed you and the time budget has room. The book caps isolation work at about 30% of a hypertrophy
 program and wants little or none in strength phases (pp.338-339); here it runs about 26-31% with the
 optional slots dropped. Biceps, lateral raises and abs are marked optional so they are the first
 thing to drop on a short day.

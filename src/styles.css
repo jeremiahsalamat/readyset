@@ -136,9 +136,9 @@ select.btn.sm { min-height: 44px; }
 [data-action="setup-finish"] { white-space: nowrap; } /* "Build my program" stays on one line beside "Back" on small phones (A15-R2-07) */
 
 /* Segmented choice (1-5 scales, options) */
-.seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* columns share the width even when a word is wider (large text): it wraps, the row never runs off the screen (C1P9-01) */
 .seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 4px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow-wrap: anywhere; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .seg button[aria-pressed="true"] small { color: var(--accent-fg); }
 .seg.plain button { font-size: .86rem; line-height: 1.15; text-align: center; padding: 8px 4px; }
@@ -256,7 +256,7 @@ td input[type=number] { font-size: 1rem; min-height: 44px; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); font-weight: 600; min-width: 0; }
 label.f input, label.f select, label.f textarea { border: 1px solid var(--field-line); border-radius: 8px; padding: 10px 12px; background: var(--surface); font-size: 1rem; font-weight: 500; color: var(--fg); min-height: 44px; width: 100%; }
 label.f input:not([type=checkbox]):not([type=file]), label.f select { height: 46px; }
-label.f .opt { font-weight: 500; text-transform: none; color: var(--muted); opacity: .8; }
+label.f .opt { font-weight: 500; text-transform: none; color: var(--muted); } /* no extra fading: at .8 it read 3.6:1 on white (C1P9-02) */
 /* iOS draws date fields at their own width and height and centres the text, which made the date
    box spill over the field beside it. Make it behave like every other field. */
 input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; line-height: 1.4; }
@@ -273,6 +273,7 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 th { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tablewrap { overflow-x: auto; }
+@media (max-width: 360px) { .maxes-t th, .maxes-t td { padding-left: 3px; padding-right: 3px; } } /* at 320 px the Flags column, the fatigue mark, sat past the card's edge (C1P8-04) */
 .wk-plan td + td { white-space: nowrap; } /* "2×12–15", "150 / 315" and "44% TM" each stay on one line; the exercise name wraps instead */
 .loglist { display: flex; flex-direction: column; gap: 8px; }
 .loglist .item { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; font-size: .88rem; line-height: 1.3; }
@@ -355,6 +356,8 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
   label.f select { padding-left: 8px; padding-right: 4px; } /* "Conventional" and "Light session" fit their half-width boxes (A15-R1-03) */
   .timer { font-size: 1.15rem; } /* "Rest done +12:34" stays clear of the buttons, even before the web font loads */
 }
+/* Under 300 px (a 320 px phone with larger text) "Rest done +59:59" ran under the buttons (C1P9-03). */
+@media (max-width: 299px) { .timer { font-size: 1rem; gap: 6px; padding-left: 12px; } .timer button { padding: 8px 8px; } }
 /* Large phones and tablets: roomier set rows. */
 @media (min-width: 560px) { .set { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) 80px 52px; } .set .field input { max-width: 120px; } }
 /* Phone on its side: little height, so trim the chrome. */

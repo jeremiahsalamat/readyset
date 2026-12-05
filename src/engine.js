@@ -246,7 +246,7 @@
     review: { add: 2, cut: -2, bigCut: -4, onTarget: 1 },
     // Deload-now triggers: within the week, and across the block (chronic under-recovery that
     // stays under the weekly triggers: many reds, repeated calibration drops, readiness trend).
-    deload: { flaggedLifts: 2, redsWeek: 2, crushedWeek: 2, redsBlock: 4, calibDropsLift: 2, calibDropPct: 0.06, lightsBlock: 4, readinessDrop: 15, readinessLow: 45, readinessAbs: 50, readinessVeryLow: 40, readinessWeeks: 2, chronicFromWeek: 2, dialStepsPerBlock: 1, readinessMovesDial: true },
+    deload: { flaggedLifts: 2, redsWeek: 2, crushedWeek: 2, redsBlock: 4, calibDropsLift: 2, calibDropPct: 0.06, lightsBlock: 4, readinessDrop: 15, readinessLow: 45, readinessAbs: 50, readinessVeryLow: 48, readinessWeeks: 2, chronicFromWeek: 2, dialStepsPerBlock: 1, readinessMovesDial: true },
     // Volume dial: a lasting, program-wide set offset (-2..+2) that finds the lifter's recoverable
     // volume across blocks. Down one step whenever block-level fatigue forces a deload; up one step
     // after a block that stayed clean while already adding sets.
@@ -577,8 +577,11 @@
     w = Math.max(floor, Math.min(ceil, w));
     // RTS-style stop: a miss, a later set still 2+ over target after a correction, or the floor.
     const last = rows[rows.length - 1];
-    const stop = rows.some(x => x.missed) || (rows.length >= 2 && !last.first && last.w < plannedW * 0.995 && last.rpe >= (last.target != null ? last.target : targetRPE) + C.stopOver && last.rpe >= C.stopMin) || hitFloor;
-    return { w, est, ideal, conf, hitFloor, stop, delta: w / plannedW - 1 };
+    const missed = rows.some(x => x.missed);
+    const over = rows.length >= 2 && !last.first && last.w < plannedW * 0.995 && last.rpe >= (last.target != null ? last.target : targetRPE) + C.stopOver && last.rpe >= C.stopMin;
+    const stop = missed || over || hitFloor;
+    // why: what fired the stop, for the note that says so ('miss', 'over' or 'floor').
+    return { w, est, ideal, conf, hitFloor, stop, why: missed ? 'miss' : over ? 'over' : hitFloor ? 'floor' : null, delta: w / plannedW - 1 };
   }
 
   // ---------- Between sessions: calibrate the 1RM from what was actually lifted ----------
@@ -840,14 +843,16 @@
       else if (sunkLift) chronic.push(`${names2[sunkLift]} max down ${Math.round(D.calibDropPct * 100)}% this block`);
     }
     // Readiness trend: under readinessAbs for two weeks running, or one week under readinessVeryLow.
+    // readinessVeryLow 48 (was 40, audit 17 C1P2-D01): in simulation it cut a fragile lifter's mean fatigue by about
+    // 0.4-0.5 points and over-line days by a fifth at equal strength gain; a lifter who recovers never reaches it.
     // It suggests a deload and can move the dial, but on its own it never lowers the Training Max.
-    let readinessOnly = false;
+    let readinessOnly = false; // the average is quoted rounded down: 49.7 is under the line of 50, so it must not read "50" (audit 17, C1P10-01)
     // The level under readinessAbs is what counts; a drop against the lifter's own baseline only
     // changes how the reason is worded, since readinessLow sits below readinessAbs.
     const lowRel = readinessAvg != null && scored.length >= 3 && P.readinessBase != null && readinessAvg < D.readinessLow && readinessAvg < P.readinessBase - D.readinessDrop;
     const lowAbs = readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessAbs;
     if (lowRel || lowAbs) P.readinessLowWeeks = (P.readinessLowWeeks || 0) + 1; else P.readinessLowWeeks = 0;
-    if (P.week >= D.chronicFromWeek && ((P.readinessLowWeeks >= D.readinessWeeks) || (readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessVeryLow))) { readinessOnly = chronic.length === 0; chronic.push(P.readinessBase != null && lowRel ? `readiness ${Math.round(readinessAvg)} against your usual ${Math.round(P.readinessBase)}` : `readiness has sat at ${Math.round(readinessAvg)} for ${Math.max(1, P.readinessLowWeeks)} week${P.readinessLowWeeks > 1 ? 's' : ''}`); }
+    if (P.week >= D.chronicFromWeek && ((P.readinessLowWeeks >= D.readinessWeeks) || (readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessVeryLow))) { readinessOnly = chronic.length === 0; chronic.push(P.readinessBase != null && lowRel ? `readiness ${Math.floor(readinessAvg)} against your usual ${Math.round(P.readinessBase)}` : `readiness has sat at ${Math.floor(readinessAvg)} for ${Math.max(1, P.readinessLowWeeks)} week${P.readinessLowWeeks > 1 ? 's' : ''}`); }
     const all = reasons.concat(chronic);
     const suggestDeload = !lastWeek && all.length > 0;
     // Chronic signals mean the volume itself is above what this lifter recovers from: turn the dial
