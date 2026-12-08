@@ -114,10 +114,9 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
 .btn.danger-fill { background: var(--bad); color: var(--on-bad); border-color: transparent; }
 /* Small buttons keep their look but get a 44 px tall touch area. */
-.btn.sm { position: relative; }
+.btn.sm { position: relative; min-height: 36px; padding: 6px 10px; font-size: .9rem; }
 .btn.sm::after { content: ""; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; } /* 36 + 2 x 4: the inset counts from inside the 1 px border (A15-C3-01) */
 .btn:disabled { opacity: .45; cursor: default; }
-.btn.sm { min-height: 36px; padding: 6px 10px; font-size: .9rem; }
 .btn.icon { min-width: 44px; min-height: 36px; padding: 6px; }
 .row.nowrap { flex-wrap: nowrap; flex: none; }
 /* A checkbox label's text and its muted note are one item, so they wrap together beside the box (rule 12). */
@@ -138,7 +137,7 @@ select.btn.sm { min-height: 44px; }
 /* Segmented choice (1-5 scales, options) */
 .seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* columns share the width even when a word is wider (large text): it wraps, the row never runs off the screen (C1P9-01) */
 .seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 4px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow-wrap: anywhere; }
+.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.1; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .seg button[aria-pressed="true"] small { color: var(--accent-fg); }
 .seg.plain button { font-size: .86rem; line-height: 1.15; text-align: center; padding: 8px 4px; }
@@ -203,10 +202,9 @@ select.btn.sm { min-height: 44px; }
 .set .n { font-family: var(--display); color: var(--muted); font-weight: 600; font-size: 1rem; }
 .set.done { background: var(--surface-2); }
 .set.done .n { color: var(--good); }
-.set .field { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.set .field { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
 .set .field input { width: 100%; max-width: 92px; min-height: 44px; border: 1px solid var(--field-line); border-radius: 6px; padding: 6px 8px; background: var(--surface); font-weight: 600; font-size: 1.05rem; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 .set .field input::-webkit-outer-spin-button, .set .field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.set .field { min-width: 0; }
 .set .field .u { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); max-width: 100%; white-space: normal; line-height: 1.1; overflow-wrap: break-word; }
 .offer-bar { align-items: center; padding-right: 6px; }
 /* The planned reps sit in the field until the set is logged: readable, but lighter than a typed value. */
@@ -224,10 +222,9 @@ select.btn.sm { min-height: 44px; }
 .warm { padding: 6px 14px 10px; font-size: .85rem; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 .warm > summary { min-height: 44px; display: flex; align-items: center; width: 100%; }
 .warm span { background: var(--surface-2); border-radius: 6px; padding: 2px 8px; }
-details > summary { cursor: pointer; list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 /* A chevron says a row opens; it turns when it does. */
-details > summary { position: relative; padding-right: 26px; }
+details > summary { cursor: pointer; list-style: none; position: relative; padding-right: 26px; }
 details > summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; }
 details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 
@@ -368,7 +365,6 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
   .sheet { max-height: 92%; }
   .rpegrid button { padding: 6px 0; }
 }
-.seg button small { text-align: center; line-height: 1.1; }
 
 /* Today: the next session. An orange header card with the list on a plain panel inside it, so the
    small text keeps full contrast in both themes. */

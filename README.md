@@ -22,18 +22,24 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`. It is republished by
-  hand and still runs an older build (noted in audits 16 and 17, not changed by them).
+  hand and still runs an older build (noted in audits 16 to 18, not changed by them).
 
 ## Status
 
-- 2026-12-04: all six test suites pass; page 381,344 B, gzip 109,444 B (budget 450 KB / 135 KB).
+- 2026-12-08: all six test suites pass; page 382,535 B, gzip 109,902 B (budget 450 KB / 135 KB).
+- Audit 18 (2026-12-08, report `AUDIT_REPORT_2026-12-08.md`, priority: logic and optimization checks) ran 2 cycles
+  and ended when its review found nothing left to fix. It fixed 20 findings (one Medium: 49 engine rules no test could
+  fail, now covered by 136 fuzz checks) and applied 2 changes (a faster icon build, a faster `sw_budget.js`). No
+  training rule changed.
 - Audit 17 (2026-12-04, report `AUDIT_REPORT_2026-12-04.md`) ran 2 cycles and ended when its review found
   nothing left to fix. It fixed 33 findings and applied 10 changes, among them one training rule: one week of readiness
   averaging under 48 (was 40) now suggests a deload.
-- Still open: Low C1P7-02 (after a mid-week Deload now, the resumed week's dots draw the days already done as still to
-  come; cosmetic). The undecided items from audit 16 are listed in its report, `AUDIT_REPORT_2026-11-25.md`.
-- Waiting for the owner: on-phone checks (Restore/Cut notes; Today's report and This week readiness row; the new
-  History charts and the Maxes table), plus the on-phone checklists of audits 14-16.
+- Still open: audit 17's Low C1P7-02 (after a mid-week Deload now, the resumed week's dots draw the days already done as
+  still to come; cosmetic). The undecided items from audit 16 are listed in its report, `AUDIT_REPORT_2026-11-25.md`.
+- Waiting for the owner: on-phone checks of audit 18 (RPE sheet and rest bar placement, one rest banner with the phone
+  locked, Copy backup to Notes and Restore, the blank space above a session going on scroll) and of audit 17 (Restore/Cut
+  notes; Today's report and This week readiness row; the new History charts and the Maxes table), plus the on-phone
+  checklists of audits 14-16.
 
 ## Deploying an update
 
@@ -54,7 +60,9 @@ The built page leaves out the sources' full-line comments, indentation and blank
 CSS; `src/` keeps them): about 18% of the page and a fifth of its gzip, and without it the page
 would be over its 450 KB budget. Lines inside a template
 literal or string are kept as written; a source the stripper cannot follow (an unclosed template,
-a string continued with a backslash) stops the build with the file and line.
+a string continued with a backslash) stops the build with the file and line. A `/` right after `if (...)`,
+`while (...)` or `for (...)` is read as a regex, as JavaScript reads it. The icons are drawn in about
+a third of a second (the whole build takes about half a second).
 
 Pages rebuilds in about a minute. The installed app checks `version.txt` every time it comes to
 the front and reloads itself when a new build is there (immediately when idle; mid-session a bar
@@ -170,9 +178,9 @@ a browser sends between them) and one manual clock; it clicks the buttons the ap
 stored: finishing a session and the week and block reviews, a session logged after the fact in a test
 week and in a two-red week, edit, delete and Undo (an edit that moves a session out of the block re-reads it), two windows (a window that is behind never writes,
 no account push from it, a save during an update download, a save made while the claude.ai copy waits
-for the account, a window that changed nothing writes nothing while a repair made on load is still saved), the typo check's "Fix it" and carried "Use",
+for the account, a window that changed nothing writes nothing while a repair made on load is still saved, a window reloaded onto another's save keeping a half-answered check-in), the typo check's "Fix it" and carried "Use",
 focus into and out of the sheets, when a backup counts, the copy set aside after an error, the update
-and save bars keeping the sets in place as they appear, the storage-full text (short, and about sets only with a session open), a delete saved without its Undo copy saying so, the first tick after a reload not packing the history again, the two-tap skip, the session buttons' labels (no two
+and save bars keeping the sets in place as they appear, the storage-full text (short, and about sets only with a session open), a delete saved without its Undo copy saying so, the first tick after a reload not packing the history again, History rows whose session id is a name such as "constructor" loading closed, the two-tap skip, the session buttons' labels (no two
 alike) and the check-in's named answer groups, a value the typo check would question (typed the phone's way,
 with no blur) neither saved nor used until a tick, leaving the field or any other tap asks, a tab or rest-bar touch
 included, whether or not the phone sends a change event when the app leaves the field (never dropped
@@ -184,7 +192,7 @@ after a tick opens the RPE sheet or a set is deleted; the row's own tick on a qu
 both blur models and after "Fix it"; and Start over, Deload now and Easy week (with their Undo), the layoff choice, a backup pasted in
 Settings and the bike after lifting, each read back from storage; the session screen holding the tapped control still when
 leaving a typed field adds a note and when a typo-check answer ticks the set, a sane weight typed before a touch on "+30s" or a tab
-carrying to the later sets, the rest bar after an exercise is skipped, sets restored on a max changed after a missed opener, a logged
+carrying to the later sets (the plan's own number typed over a corrected weight too), the rest bar after an exercise is skipped or swapped after a warm-up, sets restored on a max changed after a missed opener, a logged
 session holding only what a reload keeps, the warm-up rows named for their exercise, and their fold near the page top held by a
 spacer that goes unseen once scrolled past; around the sessions: the setup wizard
 asking again for a number it would not keep, its "from a set" calculator refusing over 12 reps or an RPE outside 5-10, a stale Undo saying so, a jump back to a History row laying every row out for two frames, History naming deload, easy and test weeks, Program's week
@@ -195,7 +203,7 @@ reload, midnight, +30s, Done, the last set and an hour, the screen kept awake on
 unreadable values; and the backup size Settings quotes matching the real backup (an edit of an older session included),
 and the boot's pack of the stored data waiting for the first frame while a hide or a tap before it still saves exactly as
 before; and the data paths: what a backup leaves out, its kind, file name and the count since it, the log's 200 lines, the restore
-question (both sides, the older and empty warnings, Cancel), a chosen file or pasted text up to 20 MB, the account copy (a boot in step
+question (both sides, the older, empty and same-day warnings, Cancel), a chosen file or pasted text up to 20 MB, the account copy (a boot in step
 and a hide after a push send nothing, a restore sends every session, a delete reaches it, a write that never settles given up after 8 s so the later ones still go), the recovery card (unreadable bytes kept,
 Start over after a boot error setting the data aside, Copy), a #history address, the one-time re-read, setup reloading onto a
 program its first read missed, accessories on full and light days, the easy-week and stall reports, an edited bike time and the
@@ -216,21 +224,27 @@ added: the notes under an exercise naming what cut or moved its sets (a miss, a 
 cut you made), Today's report above the next plan on the day of its session with only the newest session's max lines on
 top and its fatigue and earned lines coloured, the This week card's readiness average (rounded down), Program's week plan
 in a light or pushed-on week, and History's 1RM step line, a week of only easy sets left out of the trend and the
-readiness line joining the weekly averages. A run that stops inside a
+readiness line joining the weekly averages; and the gaps a mutation run over app.js found in audit 18: a cleared or
+deleted weight letting go of the sets it carried to, a weight kept on the check not asked about again on them, "Use" naming
+the corrected weight it stores, a deload week's check-in text, a half-answered check-in refused, a block's end clearing a
+deload suggestion, the week dots counting only this week's sessions and a past session dated outside the allowed days
+refused. A run that stops inside a
 test (a promise that never settles) fails.
 `sw_budget.js` runs the built `docs/sw.js` (so build first)
 with stubbed caches and network: a return never waits on the network, offline, updates, fonts, the
 captive-portal guard (and a page cut off before its end), an install that fails part-way leaving no
 page, other origins and non-GET requests left alone, the page request skipping the HTTP cache, and
 one rest banner per deadline (a cancel, also one landing while the worker checks for a visible page,
-a restarted worker and an update mid-rest, the fired mark on disk, the page on screen, a replaced
-worker, the 5 s limit, a tap on the banner focusing the open app), with only ReadySet's own caches
-deleted on an update.
+a restarted worker and an update mid-rest, the fired mark on disk, two 'due' messages at once while the
+disk is slow, the page on screen, a replaced worker, the 5 s limit, a tap on the banner focusing the open
+app), with only ReadySet's own caches deleted on an update. The rest-banner checks run side by side, so
+the file takes about 5 s.
 `static_checks.js` (also after a build) compiles every script, source and built (`app_behaviour.js` runs
 only the source `app.js`, so a syntax error in a built script would otherwise ship a blank app), compares each
 built script's syntax tree with its source's (Node's own parser, behind `--expose-internals`; skipped with a
 note where it is missing) and the built style's rules with the source's, so stripping comments cannot change
-what runs, and guards the layout rules behind the rest bar and RPE sheet
+what runs, runs the stripper itself on hard cases (a regex after `if (...)`, a `/*/` line; Python needed,
+skipped with a note without it), and guards the layout rules behind the rest bar and RPE sheet
 (nothing placed with `position: fixed`; the rest bar sits on the dock above the tab bar; overlays
 inside `#app`; a page left panned is put back; no text under 11 px; the check-in scales and the rest bar fitting a
 narrow phone at large text; History's rows skipping their layout off screen,

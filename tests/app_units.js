@@ -87,6 +87,7 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
     expect(C.oddEntry(st, sec, ten, null, 0) === null && C.oddEntry(st, sec, ten, null, 3) === null && C.oddEntry(st, main, work, null, 1) === null, '0 (a miss), 3 for 10 and 1 for 5 are not asked');
     expect(C.oddEntry(st, sec, Object.assign({}, ten, { okR: 1 }), null, 1) === null, 'and a kept 1 is not asked again'); }
   expect(E.sanitizeState({ lastReport: { title: '', lines: ['x'] } }).lastReport.title === 'Update', 'an empty report title loads as it reloads (C1P4 cycle 1)');
+  expect(E.sanitizeState({ sessions: [{ id: '__proto__', exercises: [] }, { id: 's_1', exercises: [] }] }).sessions.map(x => x.id).join() === 's_1', 'a session id of __proto__ is refused (C1P4, audit 18)');
   // A14-C2-09: a set carrying the weight typed on an earlier set offers that weight, not the plan.
   { const e2 = Object.assign({}, main, { plannedW: 170, sets: [{ kind: 'work', w: 170, reps: 5, done: true, actualW: 175 }, { kind: 'work', w: 170, reps: 5, actualW: 175, manualW: true, carriedFrom: 0 }] });
     const slip = C.oddEntry(st, e2, e2.sets[1], 36, null);

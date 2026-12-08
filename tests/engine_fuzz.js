@@ -1394,5 +1394,99 @@ const LIFTS_F7 = ['squat', 'bench', 'deadlift'];
   { const { r } = rv(2, ck(3, 40, 2), st => { st.program.readinessHist = Array.from({ length: 12 }, () => 75); });
     expect(r.reasons.includes('readiness 40 against your usual 66'), 'a drop under readinessLow and 15 under the baseline names the usual score (9 x 75 + 3 x 40 over 12 = 66)', r.reasons); }
 }
+// ---- Audit 18 (C1P3): session-side rules a mutation run showed no check could fail (174 mutants of engine lines 60-1256, seed-free) ----
+{
+  const mk = (o) => E.sanitizeState(Object.assign({ lifts: { squat: { oneRM: 365 }, bench: { oneRM: 255 }, deadlift: { oneRM: 425 } }, setupDone: true }, o || {}));
+  const at = (st, b, wk, d, more) => { Object.assign(st.program, { blockIdx: b, week: wk, dayIdx: d }, more || {}); return st; };
+  const slot = (s, key) => s.exercises.find(e => e.slotKey === key);
+  const work = (e) => e.sets.filter(x => x.kind === 'work');
+  const PL = [45, 35, 25, 10, 5, 2.5];
+  // Plates: the fewest-plates search lists the largest first, and a load it cannot make takes the closest one under it.
+  { const r = E.plateLoad(145, 45, [45, 35, 15]); expect(r.exact && r.plates.join() === '35,15', 'plates from the fewest-plates search come largest first', r);
+    const n = E.plateLoad(189, 45, [45, 35]); expect(!n.exact && n.short === 2 && n.plates.join() === '35,35', 'a load the plates cannot make takes the closest one under it, not the greedy pick', n); }
+  // The correction's load never passes the cap it is given (1.0 on a light day and in the Peak).
+  { const st = mk(); expect(E.correctedLoad(st, 330, 300, 1.0) === 300 && E.correctedLoad(st, 330, 300, 1.025) === 305, 'the corrected load stays under the cap passed in', [E.correctedLoad(st, 330, 300, 1.0), E.correctedLoad(st, 330, 300, 1.025)]); }
+  // The warm single before an opener: only when the jump is over 10%, and only when it lands more than 5 lb over the last warm-up.
+  { expect(E.openerWarm(100, 80, 45, 5, PL) === 90 && E.openerWarm(100, 86, 45, 5, PL) === null && E.openerWarm(100, 92, 45, 5, PL) === null, 'opener warm single: 90 after 80, none after 86 or 92', [E.openerWarm(100, 80, 45, 5, PL), E.openerWarm(100, 86, 45, 5, PL)]); }
+  // Deload halves: days A and B are the first half.
+  for (const d of [0, 1, 2, 3]) { const s = E.buildSession(at(mk(), 0, 5, d), 'full'); expect(s.isDeload && s.notes.some(n => n.includes(d < 2 ? 'first half' : 'second half')), 'deload days A and B are the first half, C and D the second', { d, notes: s.notes }); }
+  // An early deload in week 1 lightens week 1's scheme, not the block's last week.
+  { const st = at(mk(), 0, 1, 0); E.startDeloadNow(st); const e = slot(E.buildSession(st, 'full'), 'squat_primary');
+    expect(Math.abs(e.pctTM - E.BLOCKS[0].primary[0].pct * E.BLOCKS[0].deloadA.int) < 1e-9, 'an early deload in week 1 lightens week 1', e.pctTM); }
+  // Rest times: heavy blocks add 60 s on the main lift; an easy week inside one does not.
+  { const h = mk(); const heavy = slot(E.buildSession(at(h, 1, 1, 0), 'full'), 'squat_primary'); expect(heavy.rest === h.settings.restPrimary + 60, 'Strength: +60 s on the main lift', heavy.rest);
+    const st = at(mk(), 1, 1, 0); E.startActiveRest(st, 1); const e = E.buildSession(st, 'full').exercises.find(x => x.role === 'primary'); expect(e.rest === st.settings.restPrimary, 'an easy week rests the plain time', e.rest); }
+  // Test week: the open single aims at RPE 9, then the back-off sets as written.
+  { const st = at(mk({ settings: { includePeak: true } }), 2, 3, 0); const s = E.buildSession(st, 'full'); const e = slot(s, 'squat_primary'), open = e.sets.find(x => x.open);
+    expect(s.isTest && work(e).length === E.TEST.backoff.sets && open && open.kind === 'test' && open.rpeTarget === 9 && open.w == null, 'test week: an open single at RPE 9 and the written back-off sets', { n: work(e).length, open }); }
+  // Day factors: a light day runs the block's light intensity; a load adjustment adds to the week's percentage before the trim.
+  for (const b of [0, 1]) { const e = slot(E.buildSession(at(mk(), b, 1, 0), 'light'), 'squat_primary'); expect(Math.abs(e.pctTM - E.BLOCKS[b].primary[0].pct * E.BLOCKS[b].light.int) < 1e-9, 'a light day runs the light intensity', { b, pct: e.pctTM }); }
+  { const st = at(mk(), 0, 2, 0); st.program.loadAdj.squat = 0.025; const e = slot(E.buildSession(st, 'trim'), 'squat_primary');
+    expect(Math.abs(e.pctTM - (E.BLOCKS[0].primary[1].pct + 0.025) * E.TUNE.trim.load) < 1e-9, 'a load adjustment adds to the week percentage, then the trim', e.pctTM); }
+  // Earned sets never reach the Peak; a 2-set scheme on a light day may run 1 set.
+  { const st = at(mk({ settings: { includePeak: true } }), 2, 1, 0); st.program.setAdj.squat = 2; expect(work(slot(E.buildSession(st, 'full'), 'squat_primary')).length === E.BLOCKS[2].primary[0].sets, 'earned sets never reach the Peak', null); }
+  { const e = slot(E.buildSession(at(mk(), 1, 1, 0), 'light'), 'bench_secondary'); expect(work(e).length === 1, 'a 2-set scheme on a light day runs 1 set (only 3+ keep 2)', work(e).length); }
+  // The empty bar over a light lifter's plan: reps drop to the least that keeps the planned effort, never under 3.
+  { let n = 0;
+    for (const brm of [50, 55, 60, 65, 70, 80, 90]) for (let b = 0; b < 2; b++) for (let wk = 1; wk <= E.BLOCKS[b].weeks; wk++) for (let d = 0; d < 4; d++) {
+      const st = at(mk({ lifts: { squat: { oneRM: 365 }, bench: { oneRM: brm }, deadlift: { oneRM: 425 } } }), b, wk, d);
+      for (const e of E.buildSession(st, 'full').exercises) { if (e.lift !== 'bench' || e.pctTM == null) continue;
+        const w0 = work(e)[0]; if (!w0) continue; const base = (e.role === 'primary' ? E.BLOCKS[b].primary : E.BLOCKS[b].secondary)[wk - 1].reps; if (w0.reps === base) continue; n++;
+        const mult = E.EX[e.ex].mult, oneRM = brm * mult, intended = st.lifts.bench.tm * mult * e.pctTM, want = Math.max(8, E.plannedRPE(Math.min(1, intended / oneRM), base));
+        expect(w0.reps >= 3 && (w0.reps === 3 || E.plannedRPE(w0.w / oneRM, w0.reps) <= want) && E.plannedRPE(w0.w / oneRM, w0.reps + 1) > want, 'empty bar: the fewest reps cut that keeps the planned effort, never under 3', { brm, b, wk, d, ex: e.ex, reps: w0.reps, want }); } }
+    expect(n > 20, 'empty-bar lines were found', n); }
+  // A trimmed day trims the opener single too.
+  { const st = at(mk(), 1, 3, 0); const op = slot(E.buildSession(st, 'trim'), 'squat_primary').sets.find(x => x.kind === 'single');
+    const exp = E.barRound(st.lifts.squat.tm * E.BLOCKS[1].primary[2].opener.pct * E.TUNE.trim.load, st.settings.barWeight, st.settings.increment, st.settings.plates);
+    expect(op && op.w === exp, 'a trimmed day trims the opener', { op, exp }); }
+  // Accessories: an earned set is a full-day set; a positive dial adds barbell sets only; dumbbells drop on their own step; bodyweight needs no weight.
+  { const st = at(mk(), 0, 2, 0); st.program.setAdj.acc = 1; const a = (m) => work(slot(E.buildSession(st, m), 'hamstrings')).length, base = E.BLOCKS[0].accessory[1].sets;
+    expect(a('full') === base + 1 && a('trim') === base && a('light') === Math.round(base * E.BLOCKS[0].light.vol), 'an earned accessory set is a full-day set only', [a('full'), a('trim'), a('light')]);
+    const p = at(mk(), 0, 2, 0); p.program.volumeDial = 1; expect(work(slot(E.buildSession(p, 'full'), 'hamstrings')).length === base, 'a positive dial adds barbell sets only', null); }
+  { const st = at(mk({ settings: { dbIncrement: 2.5 } }), 1, 1, 1); st.acc = { db_curl: { weight: 35 } }; const e = slot(E.buildSession(st, 'light'), 'biceps');
+    expect(e && e.load === 'db' && work(e)[0].w === 22.5, 'a light day drops a dumbbell on the dumbbell step (35 x 0.7 -> 22.5)', e && work(e)[0].w);
+    expect(slot(E.buildSession(mk(), 'full'), 'abs').needsWeight === false, 'a bodyweight exercise asks for no weight', null);
+    expect(E.accessoryProgress(mk(), { load: 'bw', repRange: [10, 13], sets: [{ kind: 'work', done: true, w: 20, reps: 10, actualReps: 13 }] }) === null, 'bodyweight work never progresses by weight', null); }
+  // Minutes: 8 to set up, each set its rest plus 0.75, each warm-up 1.1 plus 0.5; without warm-ups 5 / 3 / 1 by role.
+  { const sets = (n) => Array.from({ length: n }, () => ({ kind: 'work' })), warm = (n) => Array.from({ length: n }, () => ({ kind: 'warm' }));
+    const sess = { exercises: [{ role: 'primary', rest: 180, sets: sets(3) }, { role: 'secondary', rest: 120, sets: sets(3) }, { role: 'accessory', rest: 90, sets: sets(2) }, { role: 'accessory', rest: 90, optional: true, sets: sets(2) }] };
+    expect(E.estimateMinutes(sess) === 47 && E.estimateMinutes(sess, true) === 41, 'minutes without warm-ups: 47, 41 required', [E.estimateMinutes(sess), E.estimateMinutes(sess, true)]);
+    const w = { exercises: [{ role: 'primary', rest: 180, sets: warm(4).concat(sets(3)) }] }; expect(E.estimateMinutes(w) === 24, 'minutes with 4 warm-ups: 8 + 11.25 + 4.4 + 0.5', E.estimateMinutes(w)); }
+  // Warm-up ramps: 85 gets two steps, 150 the 3x-bar ramp, and no step lands within 10 lb of the work weight.
+  { expect(JSON.stringify(E.warmups(85, 45, 5, 'primary', PL)) === '[{"w":45,"reps":10},{"w":60,"reps":3},{"w":70,"reps":1}]', 'warm-ups to 85', E.warmups(85, 45, 5, 'primary', PL));
+    expect(E.warmups(150, 45, 5, 'primary', PL).map(x => x.reps).join() === '10,8,5,3,2,1', 'warm-ups to 150 (3x the bar)', E.warmups(150, 45, 5, 'primary', PL));
+    let bad = 0; for (const bar of [15, 20, 35, 45]) for (const inc of [1.25, 2.5, 5]) for (let t = bar; t <= 700; t += 1.25) for (const role of ['primary', 'secondary', 'lead']) for (const s of E.warmups(t, bar, inc, role, null).slice(1)) if (s.w > t - 10) bad++;
+    expect(bad === 0, 'no warm-up step within 10 lb of the work weight', bad); }
+  // In-session correction edges.
+  { const C = { down: 0.85, up: 1.025, inc: 5 };
+    expect(E.liftCorrection([{ w: 100, reps: 25, rpe: 8 }], 300, 5, 7) === null, 'a set logged over 20 reps is a typo, not evidence', null);
+    const lo = E.liftCorrection([{ w: 250, reps: 5, rpe: 5 }], 300, 5, 7); expect(lo && Math.abs(lo.conf - E.TUNE.correction.lowRpeWeight) < 1e-9, 'a set under RPE 6 counts lowRpeWeight', lo && lo.conf);
+    const f = E.liftCorrection([{ w: 255, reps: 5, rpe: 10, first: true }], 300, 5, 7, C); expect(f.w === 255 && f.hitFloor && f.why === 'floor', 'a hard first set at the floor does not lower it', f);
+    const m = E.liftCorrection([{ w: 270, reps: 3, rpe: 9, first: true }, { w: 255, reps: 2, rpe: 9, missed: true, planned: 3 }], 300, 3, 9, C); expect(m.w < 255 && !m.hitFloor && m.why === 'miss', 'a miss at the floor lowers it a step (RPE-9 target)', m);
+    const o = E.liftCorrection([{ w: 300, reps: 5, rpe: 7, first: true }, { w: 290, reps: 5, rpe: 8 }], 300, 5, 6, C); expect(!o.stop, 'two over target but under RPE 8.5 is not a fatigue stop', o);
+    const one = E.liftCorrection([{ w: 280, reps: 5, rpe: 9.5 }], 300, 5, 7, C); expect(!one.stop, 'one rated set alone is not an over stop (nothing was corrected yet)', one);
+    const both = E.liftCorrection([{ w: 300, reps: 5, rpe: 7, first: true }, { w: 280, reps: 3, rpe: 10, missed: true, planned: 5 }], 300, 5, 7, C); expect(both.stop && both.why === 'miss', 'a miss that is also over target is named a miss', both);
+    let bad = 0; for (let i = 0; i < 3000; i++) { const pw = 100 + Math.floor(rnd() * 80) * 5, ev = [{ w: pw * (0.8 + rnd() * 0.3), reps: 1 + Math.floor(rnd() * 8), rpe: 6 + Math.floor(rnd() * 9) / 2, first: true }]; const r = E.liftCorrection(ev, pw, 5, 7, C); if (!r) continue;
+      if (r.hitFloor !== (pw + (r.ideal - pw) * r.conf < pw * 0.85 - 1e-9)) bad++; }
+    expect(bad === 0, 'the floor fires exactly when the reading is under it', bad); }
+  // Week and block ends.
+  { const st = at(mk(), 0, 2, 3, { layoffPct: -0.05 }); E.advanceDay(st); expect(st.program.layoffPct === 0 && st.program.week === 3, 'the layoff cut lasts one week', st.program.layoffPct);
+    const f = at(mk(), 0, 5, 3); f.program.flags.squat = 1; E.advanceDay(f); expect(!f.lifts.squat.macroWasFlagged, 'one flag does not mark the macro flagged', f.lifts.squat);
+    const l = at(mk(), 0, 5, 3); l.learned = { build: { squat: 1 } }; l.program.setAdj.squat = 0; l.program.flags.squat = 2; E.advanceDay(l); expect(l.learned.build.squat === -1, 'flagged twice: one under the lower of start (1) and end (0)', l.learned);
+    const c = at(mk(), 0, 5, 3, { blockClean: false, runCeil: { squat: 1, bench: 1, deadlift: 1 } }); c.program.setAdj.squat = 1; E.advanceDay(c); expect(!(c.learned.build.squat > 0) && c.program.blockClean === true, 'a rough run learns nothing, and the next block starts clean', { l: c.learned, clean: c.program.blockClean });
+    const k = at(mk(), 0, 5, 3, { chronicSince: 5 }); E.advanceDay(k); expect(k.program.chronicSince === 0, 'a new block starts a new fatigue window', k.program.chronicSince);
+    const p = at(mk({ settings: { includePeak: true }, learned: { peak: { squat: 2 } } }), 1, 4, 3, { macroPos: 3 }); E.advanceDay(p); expect(E.BLOCKS[p.program.blockIdx].test && p.program.setAdj.squat === 0, 'the Peak starts at its written sets whatever is stored', p.program.setAdj); }
+  // Layoffs.
+  { const m = mk(); m.lifts.squat.oneRM = 47.5; E.layoffAdjust(m, 50); expect(m.lifts.squat.oneRM === 45, 'a layoff cut never takes a max under the bar', m.lifts.squat.oneRM);
+    const r = at(mk(), 0, 2, 1); E.startActiveRest(r, 1); E.layoffAdjust(r, 10); expect(r.program.special && r.program.special.type === 'rest', 'a short gap inside an easy week keeps that week', r.program.special);
+    const g = at(mk(), 1, 2, 0, { macroPos: 3 }); E.layoffAdjust(g, 45); expect(g.program.macroPos === 0 && g.program.blockIdx === 0, '42+ days: back to the first Build of the macro', g.program);
+    const h = at(mk(), 0, 3, 0, { runCeil: { squat: 3, bench: 3, deadlift: 3 } }); h.learned = { build: { squat: 1 } }; Object.assign(h.lifts.squat, { macroEst: 300, stallRun: 1 }); E.layoffAdjust(h, 15);
+    expect(h.program.runCeil.squat === 2 && h.program.runCeil.bench === 1 && h.lifts.squat.macroEst == null && h.lifts.squat.stallRun === 0, '14+ days: the run ceiling and the stall baseline start again', { rc: h.program.runCeil, L: h.lifts.squat }); }
+  // Deload now: refused inside an easy week or the block's own deload; in the Peak it is a one-week easy week.
+  { const r = at(mk(), 0, 2, 1); E.startActiveRest(r, 1); expect(E.startDeloadNow(r) === false && r.program.special.type === 'rest', 'no deload over an easy week', r.program.special);
+    const d = at(mk(), 0, 5, 1); expect(E.startDeloadNow(d) === false && d.program.week === 5 && !d.program.special, 'no deload inside the block deload', d.program);
+    const p = at(mk({ settings: { includePeak: true } }), 2, 1, 1); expect(E.startDeloadNow(p) === true && p.program.special.type === 'rest' && p.program.special.weeksLeft === 1, 'a deload in the Peak is one easy week', p.program.special);
+    expect(E.positionLabel(at(mk(), 0, 5, 0)).label === 'Deload', 'the block deload is labelled Deload', null); }
+}
 console.log(`${checks} checks, ${fails} failures`);
 process.exit(fails ? 1 : 0);

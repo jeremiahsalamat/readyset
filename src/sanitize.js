@@ -18,7 +18,7 @@
   function str(v, max, def) { if (typeof v !== 'string') return def == null ? '' : def; return v.length > max ? v.slice(0, max) : v; }
   function oneOf(v, list, def) { return list.includes(v) ? v : def; }
   function dateStr(v, def) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : def; }
-  function idStr(v, def) { return typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : def; }
+  function idStr(v, def) { return typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v) && v !== '__proto__' ? v : def; } // ids key objects in app.js (ui.histOpen, made without a prototype); "__proto__" stays refused, as writing it on any ordinary object is a trap
   function numOrNull(v, min, max) { const n = num(v, min, max, null); return n; }
 
   function sanitizeSet(x) {

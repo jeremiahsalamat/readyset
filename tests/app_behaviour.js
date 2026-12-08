@@ -29,7 +29,7 @@
 // details keeping their height and the row its layout while you step (A15-R2-02, A15-R3-02, A15-C4-02), and the rest bar naming the next exercise after a
 // fatigue stop (A15-R2-04) and this one again when cut sets come back (A15-R3-03), and sets cut after a missed opener coming back as
 // planned (C1P1-01), a delete saved without its Undo copy saying so (C1P4-01), and the first tick after a reload not
-// packing the logged sessions again (C1P4-02); the row's own tick asking once about a typed slip, under both models
+// packing the logged sessions again (C1P4-02), History rows with ids such as "constructor" loading closed (R1-01); the row's own tick asking once about a typed slip, under both models
 // (A16-C1P5-01), and Start over, Deload now, Easy week, the layoff choice, a pasted restore and the bike, read back from
 // storage (A16-C1P5-03); on the session screen: "Enter the weight first" keeping nothing it read (A16-C1P6-01), the rest bar after
 // a skip (A16-C1P6-02), a sane value carried after a touch on the rest bar or a tab (A16-C1P6-03), sets restored on a new max after a
@@ -51,7 +51,8 @@
 // two-red rule's week, fatigue reset, last day and a third red discarded, a yellow check-in, the soreness stored, push-on ending, the
 // light ceiling, no re-aim in a past or test week, the note's next sets, a past session before a max reset, a skipped deload day, an
 // emptied review, the Training Max down at the dial floor and back, a stop kept while missed reps are retyped, and the readiness
-// average rounded down (C1P10-01). A click on a disabled control is dropped, as in a browser. A run that stops inside a test fails (C1P5-04).
+// average rounded down (C1P10-01); the plan's own weight typed over a corrected one carrying (A18-C1P5-01) and the rest bar after a swap
+// that follows a warm-up (A18-C1P5-02); History's week before across a clock change (A18-C1P7-01), an edit keeping an accessory's first weight (A18-C1P7-02) and a half-answered check-in kept over a reload onto another window's save (A18-C1P8-01); the gaps package 10's mutation run found (A18-C1P10-M1..M6). A click on a disabled control is dropped, as in a browser. A run that stops inside a test fails (C1P5-04).
 // Run: node tests/app_behaviour.js [project root]   (from the project folder; no build needed)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -699,6 +700,19 @@ test('two windows: a window with no session reloads at once; a hidden one when i
   await b.show(true);
   expect(B.loads === 2 && B.page.toasted('Reloaded with the changes from your other ReadySet window.') && writesOf(b) === n, 'coming back to the front reloads it, writing nothing', { loads: B.loads });
   expect(B.page.$$('#main button[data-action="done"]').some(x => x.getAttribute('aria-label').startsWith('Undo set:')), 'and it shows the set logged in the other window');
+});
+test('A18-C1P8-01: a window reloaded onto another window\'s save keeps a half-answered check-in and a past session being set up', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const A = w.tab('A'), B = w.tab('B'); await A.open(); await B.open(); await w.advance(2000);
+  const a = A.page, b = B.page, loads = A.loads;
+  await a.click('[data-action="checkin"]'); const pick = a.$$('[data-action="ci"]')[1]; const k = pick.dataset.k, v = pick.dataset.v; await a.click(pick);
+  await b.click('#tabbar [data-view="settings"]'); await b.click(b.$('[data-action="set-day"]'));
+  const a2 = A.page, on = a2.$(`[data-action="ci"][data-k="${k}"][data-v="${v}"]`);
+  expect(A.loads === loads + 1 && !!a2.$('[data-action="ci-submit"]'), 'A reloads onto the newer data with its check-in still open', { loads: A.loads });
+  expect(on && on.getAttribute('aria-pressed') === 'true', 'and the answer already picked', on && on.getAttribute('aria-pressed'));
+  await a2.click('[data-action="ci-cancel"]'); await a2.click('[data-action="backfill-open"]');
+  await b.click(b.$('[data-action="set-day"]'));
+  expect(A.loads === loads + 2 && !!A.page.$('[data-action="backfill-start"]'), 'a past session being set up is kept the same way', { loads: A.loads });
 });
 test('two windows: no account push from a window that is behind (C5-03)', async () => {
   const docs = new Map(), log = [];
@@ -2588,6 +2602,11 @@ test('A16-C2P1-map: a restore names both sides, warns only when the backup is ol
   expect(!!card(), 'pasted text of 20 million characters is read', p.toasts.slice(-1)); await p.click('[data-action="restore-cancel"]');
   const n = p.toasts.length; await paste(b2 + ' '.repeat(20e6 - b2.length + 1));
   expect(!card() && p.toasts.slice(n).includes('That does not look like a ReadySet backup') && w.raw() === mine, 'one more is refused, and nothing changed', p.toasts.slice(n));
+  // C1P4 (audit 18): a session logged after a backup taken the same day: not older by date, but still lost, and said so.
+  await p.click('#tabbar [data-view="today"]'); await start(p, 'green'); await finish(p, 2);
+  const d4 = w.stored().sessions.filter(x => !x.skipped).pop().date; await paste(b3); c = card() || '';
+  expect(d4 === d3 && c.includes('1 session on this phone is not in this backup and would be lost.') && !/older than/.test(c), 'a same-day backup that misses a later session warns by count', { d3, d4, c });
+  await p.click('[data-action="restore-cancel"]');
   // The setup screen: "Restore it" opens the fields at once; a backup there is taken without a question.
   const w2 = new World(), q = await w2.tab('A').open();
   await q.click('[data-action="setup-restore"]');
@@ -3430,7 +3449,172 @@ test('C2P1-01 (R1-01): This week says what the review will do with readiness und
     for (const a of [[1, 4, 2], [1, 5, 1], [1, 5, 1], [1, 5, 1]]) { await checkinAns(p, 1, ...a); await p.click('[data-action="start-session"]'); await finish(p, 2); await w.advance(864e5); }
     const S = w.stored(); expect(S.program.pendingDeload === false && S.program.readinessLowWeeks === 1, 'one week under 50: counted, no deload asked yet', { pd: S.program.pendingDeload, lw: S.program.readinessLowWeeks, lines: S.lastReport && S.lastReport.lines }); }
 });
+// A18 C1P5-01: a weight typed into an undone set carries to the later sets, except when it was the plan's own number
+// typed over a weight the correction had moved: set 2 kept 255 as yours, sets 3 and 4 went back to the corrected 225.
+// It now carries like any other typed weight, and a slip on a later set offers it back as carried. Under both blur models.
+test('A18-C1P5-01: the plan\'s own weight typed over a corrected one carries to the later sets, on a desktop and the phone\'s way', async () => {
+  for (const how of ['desktop', 'phone']) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+    const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+    const ex = () => cur(w).exercises[0], wi = workIdx(ex()), plan = ex().sets[wi[1]].w;
+    await logSet(p, 0, wi[0], { rpe: 10 }); await w.advance(2000);
+    const t = ex().target; expect(t < plan && ex().sets[wi[2]].actualW === t, `${how}: an RPE 10 first set moves the later sets down`, { t, plan });
+    if (how === 'desktop') await p.change(`#w-0-${wi[1]}`, String(plan));
+    else { await p.type(`#w-0-${wi[1]}`, String(plan)); await p.trustedTap('#main [data-action="edit-sets"][data-ei="1"]', [340, 571], 600); } // the phone: another session button leaves the field first (decision 15)
+    const sets = ex().sets, later = wi.slice(2);
+    expect(later.length > 0 && later.every(i => sets[i].actualW === plan && sets[i].manualW && sets[i].carriedFrom === wi[1] && !sets[i].done), `${how}: ${plan} typed into set 2 carries to the later sets, as yours`, setsOf(ex()));
+    expect(p.$(`#w-0-${later[0]}`).value === String(plan), `${how}: the next undone set's field shows ${plan}`, p.$(`#w-0-${later[0]}`).value);
+    if (how === 'desktop') { // a slip on set 3 offers the carried weight back, and "Use" puts it back as carried
+      await p.change(`#w-0-${wi[2]}`, '25');
+      expect(new RegExp(`Use ${plan} lb`).test(checkFor(p) || ''), `${how}: a slip on set 3 offers ${plan}, the weight it carried`, checkFor(p));
+      await p.click('#overlay [data-action="check-use"]');
+      const y = ex().sets[wi[2]]; expect(y.actualW === plan && y.carriedFrom === wi[1] && p.$(`#w-0-${wi[2]}`).value === String(plan), `${how}: "Use" puts ${plan} back, still carried`, y);
+    }
+  }
+});
+// A18 C1P5-02: swapping an exercise whose ticked warm-up started the running rest left the rest bar naming the old exercise.
+test('A18-C1P5-02: a swap after a warm-up started the rest names the new exercise on the rest bar', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+  const ei = 1, wsi = cur(w).exercises[ei].sets.findIndex(x => x.kind === 'warm'), old = cur(w).exercises[ei].name;
+  await p.click(doneBtn(ei, wsi)); await w.advance(500);
+  expect(w.stored().timer && w.stored().timer.label === old, 'the warm-up starts a rest naming its exercise', w.stored().timer);
+  const sel = p.el(`#main select[data-action="swap"][data-ei="${ei}"]`); sel.value = sel.querySelectorAll('option')[1].value; p.fire(sel, 'change', {}); await w.settle(); await w.advance(1100);
+  const now = cur(w).exercises[ei].name;
+  expect(now !== old && w.stored().timer && w.stored().timer.label === now && new RegExp(now.replace(/[()]/g, '.')).test(p.$('#timer .t-sub').textContent), 'after the swap the rest bar and the stored rest name the new exercise', { now, label: w.stored().timer && w.stored().timer.label, bar: p.$('#timer .t-sub').textContent });
+});
+// A18 C1P6-01: in an easy week inserted mid-week, This week showed the paused week's check-ins (2, average 42) and
+// never the easy week's own; an early deload showed none. Each light week now reads its own check-ins, with no hint.
+test("A18-C1P6-01: an easy week or an early deload shows its own check-ins' readiness, not the paused week's", async () => {
+  for (const act of ['rest', 'deload']) {
+    const mk = (i, sc) => pastSess('s_r' + i, T0 - (5 - i) * 3600e3, 2, i, { mode: 'full', readiness: { score: sc, color: 'yellow' } });
+    const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 2, macroPos: 0 }, null, { sessions: [mk(0, 41), mk(1, 43)] }); const p = await w.tab('A').open();
+    const row = () => txtOf(p.$('#main [data-fold="today-week"]'));
+    expect(/2 check-ins, average\s*42(?!\d)/.test(row()), `${act}: before, the week's two check-ins`, row());
+    await p.click('#tabbar [data-view="program"]'); await p.click(`[data-action="${act}-now-confirm"]`); await p.click(`[data-action="${act}-now"]`); await p.click('#tabbar [data-view="today"]');
+    expect(!/Readiness/.test(row()), `${act}: a fresh light week has no check-ins yet`, row());
+    await start(p, 'green'); await finish(p, 2);
+    expect(/1 check-in, average\s*100(?!\d)/.test(row()) && !/deload\./.test(row()), `${act}: its own green check-in, no hint`, row());
+  }
+});
+// ---------- Audit 18, package 7: History and editing a logged session ----------
+// The week before a week across a clock change: the trend card still says "last week" and gives the change (C1P7-01).
+test('A18-C1P7-01: the trend card and the chart details find the week before across a clock change', async () => {
+  const wkOf = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+  let mon = wkOf(T0); // a Monday whose week before is not 7 x 24 hours long, where the phone's zone has one; else T0's week
+  for (let t = wkOf(new Date(2026, 0, 5).getTime()); t < T0 + 400 * 864e5; t = wkOf(t + 8 * 864e5)) if (t - wkOf(t - 864e5) !== 7 * 864e5) { mon = t; break; }
+  const w = new World(); w.now = mon + 34 * 3600e3; // Tuesday 10:00
+  const mk = (id, ts, wt) => Object.assign({ id, ts, date: iso(ts), dayId: 'A', dayName: 'Squat day', blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx: 0, week: 1, mode: 'full', post: { difficulty: 2 }, exercises: [{ ex: 'comp_squat', lift: 'squat', name: 'Competition Squat', role: 'primary', load: 'bar', slotKey: 'squat_primary', sets: [1, 2, 3].map(() => ({ kind: 'work', w: wt, reps: 3, rpe: 8, done: true })) }] });
+  seed(w, { blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, {}, {}, (st) => { st.sessions.push(mk('s_a', mon - 5 * 864e5 + 10 * 3600e3, 300), mk('s_b', mon + 10 * 3600e3, 310)); });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
+  const head = txtOf(p.$('[data-fold="hist-trend"] .stack'));
+  expect(/this week ~\d+ \(\+\d+\)/.test(head), 'this week\'s average with its change from last week', head);
+  await p.click('[data-action="chart-pick"][data-lift="squat"]'); // one tap picks the nearest dot
+  if (/1 of 2/.test(txtOf(p.$('#trend-card .pt-card')))) await p.click('#trend-card [data-action="chart-step"][data-dir="1"]');
+  const det = txtOf(p.$('#trend-card .pt-card'));
+  expect(/2 of 2/.test(det) && /\(\+\d+ vs the week before\)/.test(det), 'the later session\'s details compare its week with the week before', det);
+  w.now = mon + 7 * 864e5 + 34 * 3600e3; await p.click('#tabbar [data-view="today"]'); await p.click('#tabbar [data-view="history"]');
+  expect(/last week ~\d+ \(\+\d+\)/.test(txtOf(p.$('[data-fold="hist-trend"] .stack'))), 'a week on, the same week reads "last week"', txtOf(p.$('[data-fold="hist-trend"] .stack')));
+});
+// An edit re-derives an accessory's starting weight the way the session first set it: from its first weight (C1P7-02).
+test('A18-C1P7-02: an edit of a light day keeps the accessory starting weight its first set gave', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+  await openBackfill(p, 'light');
+  const ex = cur(w).exercises, ai = ex.findIndex(e => !e.lift && e.load !== 'bw' && workIdx(e).length >= 2), li = ex.findIndex(e => e.lift && workIdx(e).length);
+  expect(ai >= 0 && li >= 0 && cur(w).mode === 'light', 'a light day with an accessory and a lift', { ai, li, mode: cur(w).mode });
+  for (const si of workIdx(ex[li])) await logSet(p, li, si, { rpe: 7 });
+  const aw = workIdx(ex[ai]); for (const [k, si] of aw.entries()) await logSet(p, ai, si, { w: 40 + 5 * k, rpe: 8 });
+  await finish(p, 2);
+  const st = w.stored(), name = ex[ai].ex, id = st.sessions[st.sessions.length - 1].id;
+  expect(st.acc[name] && st.acc[name].weight === 40, 'the light day gives the first weight as the start', st.acc[name]);
+  await p.click('#tabbar [data-view="history"]'); await openRow(p, id); await p.click(`[data-action="edit-session"][data-id="${id}"]`);
+  const s0 = workIdx(cur(w).exercises[li])[0]; await p.change(`#r-${li}-${s0}`, String(cur(w).exercises[li].sets[s0].actualReps - 1)); await p.click('[data-action="edit-save"]');
+  const ed = w.stored();
+  expect(!ed.current && ed.acc[name].weight === 40 && !ed.lastReport.lines.some(l => /next time/.test(l)), 'an edit of the lift leaves the accessory at its first weight', { acc: ed.acc[name], lines: ed.lastReport.lines });
+});
 // ---------- Run ----------
+// ---------- Audit 18, package 10: gaps the mutation run on app.js found ----------
+// A18 C1P10-M: each test below fails on a mutant of src/app.js the suite let through: a cleared or deleted carry source, the
+// kept weight's okW, the Use label after a correction, the deload-week check-in text, a half-answered check-in, the block end's
+// pendingDeload, the week dots' week filter and the past-session date guard.
+test('A18-C1P10-M1: clearing a weight that carried releases the later sets, and deleting that set does too', async () => {
+  for (const how of ['clear', 'delete']) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+    const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+    const ex = () => cur(w).exercises[0], wi = workIdx(ex()), plan = ex().sets[wi[1]].w;
+    await p.change(`#w-0-${wi[1]}`, String(plan + 10)); await w.advance(500);
+    const later = wi.slice(2);
+    expect(later.length > 0 && later.every(i => ex().sets[i].actualW === plan + 10 && ex().sets[i].carriedFrom === wi[1]), `${how}: ${plan + 10} carries first`, setsOf(ex()));
+    if (how === 'clear') await p.change(`#w-0-${wi[1]}`, '');
+    else { await p.click(`#main [data-action="del-set"][data-ei="0"][data-si="${wi[1]}"]`); }
+    await w.advance(500);
+    const rest = how === 'clear' ? later : later.map(i => i - 1), sets = ex().sets;
+    expect(rest.every(i => sets[i].actualW == null && !sets[i].manualW && sets[i].carriedFrom == null), `${how}: the later sets go back to the plan`, sets.map(x => [x.kind, x.actualW, !!x.manualW, x.carriedFrom]));
+  }
+});
+test('A18-C1P10-M2: a weight kept on the check is not asked about again on the sets it carried to', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+  const ex = () => cur(w).exercises[0], wi = workIdx(ex());
+  await p.change(`#w-0-${wi[1]}`, '95');
+  expect(!!checkFor(p), 'a far-off weight is asked about', checkFor(p));
+  await p.click('#overlay [data-action="check-keep"]'); await w.advance(500);
+  expect(ex().sets[wi[2]].actualW === 95 && ex().sets[wi[2]].okW === 95, 'the kept weight carries as confirmed', ex().sets[wi[2]]);
+  await p.click(doneBtn(0, wi[2])); await w.advance(300);
+  expect(!checkFor(p) && ex().sets[wi[2]].done, 'ticking a set it carried to does not ask again', { sheet: checkFor(p), set: ex().sets[wi[2]] });
+});
+test('A18-C1P10-M3: "Use" on a slip names the weight it stores (the corrected one, not the plan\'s)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green'); await w.advance(1000);
+  const ex = () => cur(w).exercises[0], wi = workIdx(ex()), plan = ex().sets[wi[2]].w;
+  await logSet(p, 0, wi[0], { rpe: 10 }); await w.advance(2000);
+  const t = ex().target;
+  await p.change(`#w-0-${wi[2]}`, '25');
+  const m = /Use (\d+(?:\.\d+)?) lb/.exec(checkFor(p) || '');
+  expect(t < plan && m && Number(m[1]) === t, `the button offers ${t}, the corrected weight`, { t, plan, sheet: checkFor(p) });
+  await p.click('#overlay [data-action="check-use"]'); await w.advance(500);
+  const y = ex().sets[wi[2]];
+  expect((y.actualW === t) && !y.manualW && p.$(`#w-0-${wi[2]}`).value !== '25', `"Use" stores ${t} back on the plan`, y);
+});
+test('A18-C1P10-M4: the check-in explains a deload week, asks for every answer, and a block end clears a deload suggestion', async () => {
+  { const w = new World(); seed(w, { blockIdx: 0, week: 5, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open(); await checkin(p, 'green');
+    expect(/Deload week: already as light as it gets/.test(txtOf(p.$('#main'))), 'a deload week says readiness is just recorded', txtOf(p.$('#main')).slice(0, 300)); }
+  { const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+    await p.click('[data-action="checkin"]');
+    for (const g of ['legs', 'push', 'hinge']) { const b = p.$(`[data-action="ci"][data-k="g:${g}"][data-v="1"]`); if (b) await p.click(b); }
+    for (const k of ['sleep', 'motivation']) await p.click(`[data-action="ci"][data-k="${k}"][data-v="5"]`);
+    await p.click('[data-action="ci-submit"]');
+    expect(!p.$('[data-action="start-session"]') && p.toasted('Answer every question'), 'energy unanswered: no result, a toast asks', p.toasts); }
+  { const w = new World(); seed(w, { blockIdx: 0, week: 5, dayIdx: 3, macroPos: 0, pendingDeload: true }); const p = await w.tab('A').open();
+    await start(p, 'green'); await finish(p, 2);
+    const P = w.stored().program; expect(P.week === 1 && !P.pendingDeload, 'the block\'s end leaves no deload suggestion', { week: P.week, blockIdx: P.blockIdx, pendingDeload: P.pendingDeload }); }
+});
+test("A18-C1P10-M5: the week dots count only this week's sessions", async () => {
+  const mk = (id, h, week, d) => pastSess(id, T0 - h * 3600e3, week, d, { mode: 'full', readiness: { score: 70, color: 'green' } });
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 2, macroPos: 0 }, null, { sessions: [mk('a', 200, 1, 0), mk('b', 180, 1, 1), mk('c', 30, 2, 0)] }); const p = await w.tab('A').open();
+  const dots = [...p.$('#main .week-dots').querySelectorAll('.pill')].map(x => x.getAttribute('class'));
+  expect(dots.length === 4 && /green/.test(dots[0]) && !/green/.test(dots[1]), 'Monday done this week, Tuesday not (its session was last week)', dots);
+});
+test('A18-C1P10-M6: a past session dated after today or before the earliest allowed day is refused, whatever the picker let through', async () => {
+  for (const [d, what] of [[864e5, 'tomorrow'], [-61 * 864e5, '61 days ago']]) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+    await p.click('[data-action="backfill-open"]'); await p.change('#bf-date', iso(T0 + d)); await p.click('[data-action="backfill-start"]');
+    expect(!cur(w) && p.toasted(/^Pick a date from /), `${what}: no session starts, a toast says which dates`, { cur: !!cur(w), toasts: p.toasts });
+  }
+});
+// R1-01: ui.histOpen is keyed by session id; with a prototype, ids such as "constructor" and "toString" read as open.
+test('History: sessions with ids named like Object.prototype keys load closed, open on tap, close again (R1-01)', async () => {
+  const ids = ['constructor', 'toString'];
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => { ids.forEach((id, i) => st.sessions.push({ id, ts: T0 - (5 - i) * 864e5, date: iso(T0 - (5 - i) * 864e5), dayId: 'A', dayName: 'Squat day', blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx: 0, week: 1, mode: 'full', exercises: [{ ex: 'comp_squat', lift: 'squat', name: 'Competition Squat', role: 'primary', load: 'bar', slotKey: 'squat_primary', sets: [{ kind: 'work', w: 300, reps: 5, done: true, actualW: 300, actualReps: 5, rpe: 8 }] }] })); });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
+  const row = (id) => p.$(`.session-item[data-id="${id}"]`), body = (id) => row(id) && row(id).querySelector(':scope > .hist-body');
+  for (const id of ids) {
+    expect(!!row(id) && !row(id).open && !body(id).firstChild, `"${id}" loads closed, its body not built`);
+    await openRow(p, id); expect(row(id).open && /300×5/.test(txtOf(body(id))), `"${id}" opens on tap with its sets`);
+    await p.click(row(id).querySelector(':scope > summary')); expect(!row(id).open, `"${id}" closes again`);
+    await p.click('#tabbar [data-view="today"]'); await p.click('#tabbar [data-view="history"]'); expect(!row(id).open, `"${id}" stays closed after a re-render`);
+  }
+});
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });
 // A test whose promise never settles empties the event loop: node then exits 0 with the later tests never run (C1P5-04).
 let finished = false;

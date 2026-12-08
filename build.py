@@ -4,7 +4,8 @@
   docs/manifest.webmanifest, docs/sw.js, docs/icon-*.png
 Run: python build.py
 """
-import os, struct, zlib
+import os, struct, zlib, math
+from operator import add
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src')
@@ -20,11 +21,15 @@ def read(name):
 # starts inside a template literal or a string (whose spaces are text) is kept exactly as written.
 # The scan below knows JS strings, templates with ${} nesting, comments and regex literals; when it
 # cannot follow a file it stops the build rather than guess. tests/static_checks.js parses each
-# source and its built script and compares the two syntax trees.
+# source and its built script and compares the two syntax trees, and runs this scan on hard cases.
 def strip_js(src, name):
     lines, out, i, n = src.split('\n'), [], 0, 0
+    starts = [0]        # where each line begins in src
+    for x in lines: starts.append(starts[-1] + len(x) + 1)
     stack = []          # 'tpl' while in a template's text, a brace count while in its ${ }
     last = ''           # the previous token: decides whether a / starts a regex
+    parens = []         # per open (: whether it is the condition of if/while/for/with, after which a / starts a regex
+    kw = ''             # the previous token, when it is one of those keywords
     in_block = False    # inside a /* */ that runs past the end of a line
     ENDS_EXPR = ('id', ')', ']')
     KEYWORDS_BEFORE_EXPR = {'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await'}
@@ -37,10 +42,10 @@ def strip_js(src, name):
             s = line.lstrip(' \t')
             if s == '' or s.startswith('//'): continue
             if s.startswith('/*'):
-                end = src.find('*/', sum(len(x) + 1 for x in lines[:n]) + len(line) - len(s))
+                end = src.find('*/', starts[n] + len(line) - len(s) + 2)  # + 2: in /*/ the * opens, it does not close
                 if end < 0: fail('a /* comment never closes')
                 close = src.count('\n', 0, end)
-                if lines[close][lines[close].find('*/') + 2:].strip() == '' and lines[close].count('*/') == 1:
+                if lines[close][end - starts[close] + 2:].strip() == '' and lines[close].count('*/') == 1:
                     skip_to = close
                     continue
             line = s
@@ -87,6 +92,7 @@ def strip_js(src, name):
                 while k < L and (line[k].isalnum() or line[k] in '_$' or ord(line[k]) > 127): k += 1
                 word = line[j:k]
                 last = 'op' if word in KEYWORDS_BEFORE_EXPR else 'id'
+                kw = word if word in ('if', 'while', 'for', 'with') or (word == 'await' and kw == 'for') else ''
                 j = k; continue
             if c == '{':
                 if stack: stack[-1] += 1
@@ -94,7 +100,12 @@ def strip_js(src, name):
                 if stack:
                     if stack[-1] == 0: stack.pop(); j += 1; continue  # back into the template's text
                     stack[-1] -= 1
+            elif c == '(':
+                parens.append(kw)
+            elif c == ')' and parens and parens.pop():
+                last, kw, j = 'op', '', j + 1; continue  # if (a) /re/.test(s): a statement starts, so a / is a regex
             last = c if c in ')]' else 'op'
+            kw = ''
             j += 1
     if stack or in_block: fail('the file ends inside a template or comment')
     return '\n'.join(out) + '\n'
@@ -290,23 +301,36 @@ def png(size):
         if px < x0 or px > x1 or py < y0 or py > y1: return False
         cx = min(max(px, x0 + r), x1 - r); cy = min(max(py, y0 + r), y1 - r)
         return (px - cx) ** 2 + (py - cy) ** 2 <= r * r
+    # Sample k of a row sits at px = k + 0.5. Between x0 + r and x1 - r the test above does not depend
+    # on px, so that stretch is painted at once and only the corners are tested sample by sample: the
+    # same pixels as testing every sample, in an eighth of the time (2.6 s of a 2.7 s build before).
+    def paint(chan, py, rect, col):
+        x0, y0, x1, y1, r = rect
+        if py < y0 or py > y1: return
+        lo, hi = max(0, math.floor(x0 - 0.5)), min(N - 1, math.ceil(x1 - 0.5))
+        a = lo
+        while a <= hi and a + 0.5 < x0 + r: a += 1
+        b = hi
+        while b >= a and b + 0.5 > x1 - r: b -= 1
+        if b >= a and inside(a + 0.5, py, rect):
+            for ch in range(3): chan[ch][a:b + 1] = [col[ch]] * (b + 1 - a)
+        for k in list(range(lo, a)) + list(range(b + 1, hi + 1)):
+            if inside(k + 0.5, py, rect):
+                for ch in range(3): chan[ch][k] = col[ch]
     rows = []
     for y in range(size):
-        acc = [[0, 0, 0] for _ in range(size)]
+        acc = [[0] * N for _ in range(3)]  # per colour channel, per sample column: the SS rows' sum
         for sy in range(SS):
             py = y * SS + sy + 0.5
             t = py / N
             bg = tuple(int(bg_top[i] + (bg_bot[i] - bg_top[i]) * t) for i in range(3))
-            for x in range(size):
-                for sx in range(SS):
-                    px = x * SS + sx + 0.5
-                    c = bg
-                    for rect, col in shapes:
-                        if inside(px, py, rect): c = col
-                    a = acc[x]; a[0] += c[0]; a[1] += c[1]; a[2] += c[2]
-        row = bytearray([0])
-        for x in range(size):
-            a = acc[x]; row += bytes((a[0] // (SS * SS), a[1] // (SS * SS), a[2] // (SS * SS)))
+            chan = [[bg[ch]] * N for ch in range(3)]
+            for rect, col in shapes: paint(chan, py, rect, col)
+            acc = [list(map(add, acc[ch], chan[ch])) for ch in range(3)]
+        row = bytearray(1 + 3 * size)
+        for ch in range(3):
+            s = acc[ch]
+            row[1 + ch::3] = bytes(sum(g) // (SS * SS) for g in zip(*(s[i::SS] for i in range(SS))))
         rows.append(bytes(row))
     raw = b''.join(rows)
     def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)

@@ -270,7 +270,7 @@
   window.addEventListener('resize', fitBottom);
   let chartRz = 0; window.addEventListener('resize', () => { clearTimeout(chartRz); chartRz = setTimeout(() => { if (view === 'history' && state && state.setupDone) drawCharts(); }, 150); });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (view === 'history' && state && state.setupDone) drawCharts(); }); } catch (e) { /* older browsers */ }
-  document.addEventListener('toggle', (ev) => { const el = ev.target; if (el && el.classList && el.classList.contains('session-item') && el.dataset.id) { ui.histOpen = ui.histOpen || {}; if (el.open) { ui.histOpen[el.dataset.id] = 1; fillHistBody(el); } else delete ui.histOpen[el.dataset.id]; } }, true);
+  document.addEventListener('toggle', (ev) => { const el = ev.target; if (el && el.classList && el.classList.contains('session-item') && el.dataset.id) { ui.histOpen = ui.histOpen || Object.create(null); if (el.open) { ui.histOpen[el.dataset.id] = 1; fillHistBody(el); } else delete ui.histOpen[el.dataset.id]; } }, true);
   // The toggle event comes after the row has opened (a frame can paint in between), so a tap or key
   // on a closed session's summary fills its body first, before the browser opens it.
   document.addEventListener('click', (ev) => { const sm = ev.target && ev.target.closest && ev.target.closest('summary'); const el = sm && sm.parentElement; if (el && el.classList.contains('session-item') && !el.open) fillHistBody(el); }, true);
@@ -828,7 +828,9 @@
     const kcal = weekCardio();
     // This week's check-ins, as the week's review reads them (C1P7-D02): an average under readinessAbs over 3+
     // check-ins counts toward a deload, so the lifter sees it coming, and the line says what the review will do (R1-01).
-    const scored = sessionsOfWeek().filter(s => !s.skipped && s.readiness && s.readiness.score != null), D = E.TUNE.deload, RT = E.TUNE.readiness;
+    // An easy week or an early deload reads its own check-ins (the dots' week): no review reads them, and the paused week's
+    // average would stand in for this one (A18 C1P6-01).
+    const scored = (pos.isRest || pos.isDeload ? done : sessionsOfWeek()).filter(s => !s.skipped && s.readiness && s.readiness.score != null), D = E.TUNE.deload, RT = E.TUNE.readiness;
     // Rounded down: the review compares the exact average with its integer lines, so 49.7 is under 50 there and must read 49 here (C1P10-01).
     const avg = scored.length ? Math.floor(scored.reduce((a, s) => a + s.readiness.score, 0) / scored.length) : null;
     const hint = avg != null && avg < D.readinessAbs ? readinessHint(avg, scored.length, pos) : '';
@@ -1121,7 +1123,7 @@
       // attempts change one at a time.
       if (!fromTyping && x.kind === 'work') e.sets.forEach((y, j) => {
         if (j <= si || y.done || y.kind !== 'work') return;
-        if (x.done ? y.carriedFrom === si : (!y.manualW || y.carriedFrom === si)) { y.actualW = v; y.manualW = v != null && v !== y.w; if (y.manualW) y.carriedFrom = si; else delete y.carriedFrom; if (v != null && x.okW === v) y.okW = v; } // a weight you confirmed is not asked about again on every set
+        if (x.done ? y.carriedFrom === si : (!y.manualW || y.carriedFrom === si)) { y.actualW = v; y.manualW = v != null && (v !== y.w || (!x.done && !!x.manualW)); if (y.manualW) y.carriedFrom = si; else delete y.carriedFrom; if (v != null && x.okW === v) y.okW = v; } // a weight you confirmed is not asked about again on every set; the plan's own number typed over a corrected one is yours too, and carries (A18 C1P5-01)
       });
     } else { x.actualReps = v; delete x.autoReps; }
     // A field edit re-aims the remaining sets but never cuts them: the fatigue stop waits for a
@@ -1425,7 +1427,7 @@
       const o = ui.sheet.odd;
       // "Use" the plan's weight on a set not yet lifted puts it back on the plan as corrected today
       // (check-use below), so the button names that weight, not the plan's original one.
-      const useW = o.field === 'w' && o.use != null && !x.done && x.kind === 'work' && o.use === x.w && reaims(state.current, e) && e.target > 0 ? e.target : o.use;
+      const useW = o.field === 'w' && o.use != null && !o.carried && !x.done && x.kind === 'work' && o.use === x.w && reaims(state.current, e) && e.target > 0 ? e.target : o.use; // a carried weight is put back as carried (check-use), even when it is the plan's number
       ov.innerHTML = `<div class="sheet-bg" data-action="sheet-close"><div class="sheet" data-stop="1" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
         <h2 id="sheet-h">Check this ${o.field === 'w' ? 'weight' : 'number'}</h2>
         <p>${esc(e.name)} · ${setLabel(e, si)}: ${esc(o.msg)} A typo?</p>
@@ -1448,6 +1450,7 @@
     const s = state.current, e = s.exercises[ei];
     if (!exId || !E.swapOptions(state, e.slotKey).includes(exId)) return;
     if (e.sets.some(x => x.done && x.kind !== 'warm')) { toast('Untick the logged sets first, or keep this exercise today'); render(); return; }
+    const restFrom = e.sets.some(x => x.timerSrc); // a ticked warm-up started the running rest: it names the new exercise (A18 C1P5-02)
     const P = state.program; delete P.swaps[e.slotKey];
     const planned = (E.buildSession(state, s.mode).exercises.find(x => x.slotKey === e.slotKey) || {}).ex;
     if (exId === planned) toast(`Back to the plan's ${E.exerciseName(state, exId)}`); // swapping back un-pins the slot, so the variations rotate again
@@ -1459,6 +1462,7 @@
     addLog(`${E.exerciseName(state, exId)} now fills the ${e.slotKey.replace(/_/g, ' ')} slot.`);
     if (ui.lastDeleted && ui.lastDeleted.ei === ei) ui.lastDeleted = null;
     if (ui.editSets) delete ui.editSets[ei];
+    if (restFrom && state.timer && ui.timer && state.timer.label !== fresh.name) { state.timer.label = fresh.name; armSw(); tickTimer(); }
     afterSetChange();
     save(); render();
   }
@@ -1735,9 +1739,9 @@
   }
   // The trend card alone: a chart pick or step rebuilds only this, not the 60 session rows under it (C1P9-03).
   function trendCard() {
-    const thisWeek = weekStart(Date.now()), WEEK = 7 * 864e5;
+    const thisWeek = weekStart(Date.now()); // the week before a week is weekStart(k - 1): across a clock change a week is 167 or 169 hours, not 7 x 24 (C1P7-01)
     const latest = {};
-    const trend = LIFTS.map(l => { const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0; const label = lastWk === thisWeek ? 'this week' : lastWk === thisWeek - WEEK ? 'last week' : last ? `week of ${fmtDate(tsISO(lastWk))}` : ''; const adjacent = prev && weekStart(prev.x) === lastWk - WEEK; if (last) latest[l] = Math.round(last.y); return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}${last ? ` · ${label} ~${Math.round(last.y)}${adjacent ? ` (${last.y >= prev.y ? '+' : ''}${Math.round(last.y - prev.y)})` : ''}` : ''}</span></div><canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`; }).join('');
+    const trend = LIFTS.map(l => { const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0; const label = lastWk === thisWeek ? 'this week' : lastWk === weekStart(thisWeek - 1) ? 'last week' : last ? `week of ${fmtDate(tsISO(lastWk))}` : ''; const adjacent = prev && weekStart(prev.x) === weekStart(lastWk - 1); if (last) latest[l] = Math.round(last.y); return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}${last ? ` · ${label} ~${Math.round(last.y)}${adjacent ? ` (${last.y >= prev.y ? '+' : ''}${Math.round(last.y - prev.y)})` : ''}` : ''}</span></div><canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`; }).join('');
     return foldCard('hist-trend', 'Estimated 1RM, week by week', `${trend}<div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM over time</span></div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it; a week with only those gets no average.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
   }
   function renderHistory() {
@@ -1777,7 +1781,7 @@
   function openSessionsCard() { if (isFolded('hist-sessions')) { folds['hist-sessions'] = false; saveFolds(); } }
   function showSessionInHistory(id) { // every jump to a session: open its row (so it is built) before the render
     openSessionsCard();
-    ui.histOpen = ui.histOpen || {}; ui.histOpen[id] = 1;
+    ui.histOpen = ui.histOpen || Object.create(null); ui.histOpen[id] = 1; // no prototype: a session id such as "constructor" must not read as open (R1-01)
     if (state.sessions.filter(s => !s.skipped).reverse().findIndex(s => s.id === id) >= 60) ui.histAll = true; // past the first 60 rows
     render();
     // Rows off screen skip their layout (content-visibility) and stand in at an estimated height, so the row's place is not
@@ -1834,7 +1838,7 @@
       const reduced = x.isDeload || x.isRest || x.isTest || x.mode === 'light';
       const p = reduced ? null : E.accessoryProgress(state, { load: y.load, repRange: y.repRange, prevW: null, prevSuspect: null, cut: y.cut, sets: y.sets.map(z => ({ kind: z.kind, done: z.done, w: z.actualW != null ? z.actualW : z.w, reps: z.reps, actualReps: z.actualReps, okW: z.okW })) });
       if (p) return { weight: p.weight, updated: x.date };
-      const d = y.sets.filter(z => z.done && z.actualW > 0).pop();
+      const d = y.sets.find(z => z.done && z.actualW > 0); // the first weight, as completeSession takes a starting weight (C1P7-02)
       return d ? { weight: d.actualW, updated: x.date } : null;
     };
     for (const e of sess.exercises || []) {
@@ -2021,7 +2025,7 @@
     const skipBy = {}; notCounted.forEach(x => { skipBy[x.skip] = (skipBy[x.skip] || 0) + 1; });
     const skipText = Object.keys(skipBy).map(k => `${skipBy[k]} ${skipBy[k] === 1 ? 'set' : 'sets'} ${k === 'no RPE' ? 'without an RPE' : k === 'too easy' ? 'under RPE 4' : k === 'too many reps' ? 'over 20 reps' : k === 'reps far over plan' ? 'far over the planned reps' : k === 'looks like a typo' ? 'far from the planned weight (likely typos)' : 'without a weight'}`).join(', ');
     const weekly = weeklyEst(lift), wk = weekStart(s.ts), wi = weekly.findIndex(w => w.wk === wk), w = weekly[wi], pw = wi > 0 ? weekly[wi - 1] : null;
-    const adj = w && pw && pw.wk === wk - 7 * 864e5, wd = adj ? Math.round(w.y - pw.y) : 0;
+    const adj = w && pw && pw.wk === weekStart(wk - 1), wd = adj ? Math.round(w.y - pw.y) : 0;
     const weekLine = w ? `Week of ${fmtDate(tsISO(wk))}: average ~${Math.round(w.y)} from ${w.count} session${w.count === 1 ? '' : 's'}${adj ? ` (${wd >= 0 ? '+' : ''}${wd} vs the week before)` : ''}.` : '';
     const calLine = (s.calibLines || []).find(x => x.startsWith(LIFTNAME[lift]));
     const calText = s.isTest ? 'Test day: the max is set from the test at the end of the week.'
@@ -2340,10 +2344,12 @@
     const f = ui.pendingRestore; if (!f) return '';
     const newest = (l) => l.filter(x => !x.skipped).reduce((m, x) => (x.date > m ? x.date : m), '');
     const older = newest(f.sessions) < newest(state.sessions);
+    // A backup taken earlier the same day is not older by date, but a session logged after it is still lost: counted by id.
+    const inIt = new Set(f.sessions.map(x => x.id)), lost = older ? 0 : state.sessions.filter(x => !x.skipped && !inIt.has(x.id)).length;
     return `<div class="card"><h3>Replace this phone's data?</h3>
       <div class="callout">Backup: ${esc(sessionSpan(f.sessions))}</div>
       <div class="callout">On this phone now: ${esc(sessionSpan(state.sessions))}</div>
-      ${older ? `<div class="callout bad">${newest(f.sessions) ? `This backup is older than what is on this phone. Sessions after ${fmtDate(newest(f.sessions))} would be lost.` : 'This backup has no sessions: every session on this phone would be lost.'}</div>` : ''}
+      ${older ? `<div class="callout bad">${newest(f.sessions) ? `This backup is older than what is on this phone. Sessions after ${fmtDate(newest(f.sessions))} would be lost.` : 'This backup has no sessions: every session on this phone would be lost.'}</div>` : lost ? `<div class="callout bad">${lost} session${lost === 1 ? ' on this phone is' : 's on this phone are'} not in this backup and would be lost.</div>` : ''}
       <div class="btnrow"><button class="btn danger" data-action="restore-confirm">Replace</button><button class="btn" data-action="restore-cancel">Cancel</button></div></div>`;
   }
   function applyRestore(fresh, fromAside) { // fromAside: this phone's own copy, not a backup: its session stays and it has not been backed up
@@ -2614,8 +2620,7 @@
       if (gone) return; gone = true;
       if (!fresh) { reloading = false; renderUpdateBar(); if (byTap) toast('Update not downloaded yet. Try again in a moment.'); return; }
       if (!byTap && (updateBusy() || document.visibilityState !== 'visible')) { reloading = false; renderUpdateBar(); return; } // something started while the copy was refreshing
-      saveNow();
-      try { sessionStorage.setItem('rs-view', view); sessionStorage.setItem('rs-ui', JSON.stringify({ checkin: ui.checkin && !ui.checkin.result ? ui.checkin : null, backfill: ui.backfill || null })); } catch (e) { /* ignore */ }
+      saveNow(); keepScreen();
       try { sessionStorage.setItem('rs-reloaded-for', JSON.stringify({ v: String(ui.updateReady), at: Date.now() })); } catch (e) { /* ignore */ }
       setTimeout(() => location.reload(), 50);
     };
@@ -2628,6 +2633,9 @@
     bar.innerHTML = `<span>${esc(updateBarText())}</span><button class="btn sm" data-action="apply-update">Update now</button>`;
     const app = $('#app'); if (app) keepScrollSpot(() => app.insertBefore(bar, app.firstChild));
   }
+  // What a reload keeps for this tab: the tab you are on, and a half-answered check-in or a past session being
+  // set up (they live only in memory). An update's reload and a reload onto another window's save (C1P8-01).
+  function keepScreen() { try { sessionStorage.setItem('rs-view', view); sessionStorage.setItem('rs-ui', JSON.stringify({ checkin: ui.checkin && !ui.checkin.result ? ui.checkin : null, backfill: ui.backfill || null })); } catch (e) { /* ignore */ } }
   function updateBarText() { return state && state.current ? 'New version ready. Your sets are saved; it installs when you finish, or tap now.' : 'New version ready. Everything is saved.'; }
   // The bar outlives the screen it was drawn on: a session started or finished since then changes what it says.
   function syncUpdateBar() { const sp = $('#update-bar span'); if (sp) { const t = updateBarText(); if (sp.textContent !== t) sp.textContent = t; } }
@@ -2678,7 +2686,7 @@
     if (!e.newValue) return;
     let up = 0; try { up = (JSON.parse(e.newValue) || {}).updatedAt || 0; } catch (x) { return; }
     if (up < (state.updatedAt || 0)) return; // an older copy: this window's next save puts the newer one back. The same time with other bytes is newer too: notes and fields save as they are typed without moving the time
-    if (!state.current) { reloading = true; booted = false; try { sessionStorage.setItem('rs-view', view); } catch (x) { /* ignore */ } location.reload(); } // booted off: this page must not save its older copy on the way out
+    if (!state.current) { reloading = true; booted = false; keepScreen(); location.reload(); } // booted off: this page must not save its older copy on the way out
     else { Store.stale = true; if (document.visibilityState === 'visible') toast('Changed in another ReadySet window. This one reloads when you use it.'); } // a session is open here: not reloaded under you, but held (see refreshStale)
   }
 

@@ -58,8 +58,9 @@ expect(/\.set \.ok::after \{[^}]*inset: -4px/.test(css), 'the tick keeps a 44px+
 expect(app.includes("case 'warm-close':") && app.includes("data-action=\"${foldWarm ? 'warm-open' : 'warm-close'}\""), 'warm-ups shown again can be folded again');
 expect(/Use \$\{useW\}/.test(app) && /function reaims\(s, e\)/.test(app) && /if \(!reaims\(s, e\)\) return;/.test(app), "the typo check's Use button names the weight the set will actually get (today's corrected plan)");
 expect(/case 'set-day':[^\n]*Keep at least one training day/.test(app), 'Settings cannot clear every training day (an empty list reloads as the defaults)');
-// The label's guard is check-use's own "back to the plan" test plus the re-aim guard, so the two cannot drift apart.
-expect(app.includes("const useW = o.field === 'w' && o.use != null && !x.done && x.kind === 'work' && o.use === x.w && reaims(state.current, e) && e.target > 0 ? e.target : o.use;") && app.includes("const back = a === 'check-use' && o.field === 'w' && !x.done && val === x.w;") && app.includes("const val = a === 'check-use' ? o.use : o.v;"), "the Use label and check-use agree on when the set goes back to today's corrected plan");
+// The label's guard is check-use's own "back to the plan" test plus the re-aim guard, so the two cannot drift apart. A carried
+// weight takes check-use's carried branch before that test, so the label skips it too (A18 C1P5-01).
+expect(app.includes("const useW = o.field === 'w' && o.use != null && !o.carried && !x.done && x.kind === 'work' && o.use === x.w && reaims(state.current, e) && e.target > 0 ? e.target : o.use;") && app.includes("if (a === 'check-use' && o.carried) {") && app.includes("const back = a === 'check-use' && o.field === 'w' && !x.done && val === x.w;") && app.includes("const val = a === 'check-use' ? o.use : o.v;"), "the Use label and check-use agree on when the set goes back to today's corrected plan");
 
 // ---------- Audit 13 follow-up: one miss rule (decision 5) ----------
 // A short set is a miss only at RPE 9+ or unrated (engine.js missedSet); the app and the simulator use that rule, not their own.
@@ -159,7 +160,7 @@ expect(app.includes("if (!Store.stale || !booted) return;\n    reloading = true;
   'a window that is behind reloads onto the newer copy when it is looked at or touched');
 expect(app.includes("try { sessionStorage.setItem('rs-view', view); sessionStorage.setItem('rs-caught-up', '1'); } catch (x) { /* ignore */ }\n    location.reload();")
   && app.includes("if (sessionStorage.getItem('rs-caught-up')) { sessionStorage.removeItem('rs-caught-up'); toast('Reloaded with the changes from your other ReadySet window.'); }")
-  && app.includes("if (!state.current) { reloading = true; booted = false; try { sessionStorage.setItem('rs-view', view); } catch (x) { /* ignore */ } location.reload(); }"),
+  && app.includes("if (!state.current) { reloading = true; booted = false; keepScreen(); location.reload(); }") && app.includes("function keepScreen() { try { sessionStorage.setItem('rs-view', view);"),
   'the reload keeps the tab and says once why it happened; a window with no session open reloads at once');
 // A14-C5-03: a window that is behind sends nothing to the account copy either (claude.ai copy only).
 expect(/pushState\(s\) \{\n\s*if \(!this\.db \|\| this\.stale\) return;/.test(app) && /pushSession\(sess\) \{\n\s*if \(!this\.db \|\| this\.stale\) return;/.test(app)
@@ -203,6 +204,40 @@ expect(/(^|\n)details\.session-item \{[^}]*content-visibility:\s*auto;[^}]*conta
   && /main\.classList\.add\('cv-all'\);[\s\S]{0,300}scrollToY\([\s\S]{0,200}requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => main\.classList\.remove\('cv-all'\)\)\)/.test(app),
   'History rows use content-visibility (44px held), and a jump to a row lays them all out for two frames');
 
+// Pairs of scripts in, for each pair whether the two have the same syntax tree out (acorn inside Node, see below).
+const TREE = "const a=require('internal/deps/acorn/acorn/dist/acorn');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const t=JSON.parse(s).map(c=>JSON.stringify(a.parse(c,{ecmaVersion:'latest',sourceType:'script'}),(k,v)=>k==='start'||k==='end'?undefined:v));process.stdout.write(JSON.stringify(t.map((x,i)=>i%2?null:x===t[i+1])))});";
+
+// ---------- The build's comment stripper on hard cases (A18 C1P9-01) ----------
+// After if (...), while (...) and for (...) a / starts a regex, not a division: the stripper took /`/ there for a
+// division and its backtick for a template, then stopped the build or kept and dropped the wrong lines. A line
+// holding only /*/ opens a comment that goes on; it was taken as a whole comment and the next line leaked out.
+{ const CASES = [
+    'function f(a, s) {\n  if (a) /`/.test(s);\n  const t = `x\n    keep`;\n  return t;\n}\n',
+    "function f(a, s) {\n  while (a) /'/.test(s) && a--;\n  return 1;\n}\n",
+    'for (const x of [1]) /a`/.exec(x);\nconst t = `\n   in`;\n',
+    'async function g(it) {\n  for await (const x of it) /`/.test(x);\n  return `\n    kept`;\n}\n',
+    'const a = (1 + 2) / 3 / 4;\n  // gone\nconst b = `t ${ (a) / 2 } u\n    kept`;\n',
+    'const a = 1;\n  /*/\n  still a comment */\nconst b = `\n  x`;\n',
+    "const a = `x ${ `y ${ '}' } z` }\n   w`;\n    // gone\nconst r = /[/`]/g;\n",
+  ];
+  const PY = ['import sys, json', "s = open(sys.argv[1], encoding='utf-8').read()", "ns = {'__file__': sys.argv[1]}", "exec(s[:s.index('css, body, engine, sanitize')], ns)", 'out = []',
+    'for c in json.load(sys.stdin):', "    try: out.append(ns['strip_js'](c, 'case'))", '    except SystemExit: out.append(None)', 'print(json.dumps(out))'].join('\n');
+  let stripped = null;
+  for (const py of ['python', 'python3']) {
+    const p = require('child_process').spawnSync(py, ['-c', PY, path.join(ROOT, 'build.py')], { input: JSON.stringify(CASES), encoding: 'utf8' });
+    try { stripped = JSON.parse(p.stdout); break; } catch (e) { stripped = null; }
+  }
+  if (!stripped) console.log('note: no python found; the comment stripper was not run on its hard cases');
+  else {
+    CASES.forEach((c, i) => expect(stripped[i] != null, 'the comment stripper follows hard case ' + (i + 1) + ' (it stopped the build)'));
+    const t = require('child_process').spawnSync(process.execPath, ['--expose-internals', '-e', TREE], { input: JSON.stringify(CASES.flatMap((c, i) => [c, stripped[i] || ''])), encoding: 'utf8' });
+    let same = null; try { same = JSON.parse(t.stdout).filter((x, i) => i % 2 === 0); } catch (e) { same = null; }
+    if (same) CASES.forEach((c, i) => expect(same[i] === true, 'hard case ' + (i + 1) + ': the stripped script has the same syntax tree'));
+    else CASES.forEach((c, i) => expect(stripped[i] != null && parses(stripped[i], 'hard case ' + (i + 1)), 'hard case ' + (i + 1) + ': the stripped script parses (no acorn to compare trees)'));
+    expect(stripped[4] != null && !stripped[4].includes('// gone') && stripped[4].includes('\n    kept`'), 'a full-line comment goes, template text keeps its spaces');
+  }
+}
+
 // ---------- The built files (skipped with a note if they are missing) ----------
 const has = (p) => fs.existsSync(path.join(ROOT, p));
 if (has('docs/index.html') && has('docs/manifest.webmanifest') && has('readyset.html')) {
@@ -225,7 +260,6 @@ if (has('docs/index.html') && has('docs/manifest.webmanifest') && has('readyset.
   // parser is the one inside Node (acorn, reached with --expose-internals); a Node without it skips with a note.
   const big = inline.filter(c => c.length > 2000), srcs = ['engine.js', 'sanitize.js', 'appcore.js', 'app.js'];
   expect(big.length === 4 && [...art.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(c => c.length > 2000).every((c, i) => c === big[i]), 'the artifact page carries the same four scripts');
-  const TREE = "const a=require('internal/deps/acorn/acorn/dist/acorn');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const t=JSON.parse(s).map(c=>JSON.stringify(a.parse(c,{ecmaVersion:'latest',sourceType:'script'}),(k,v)=>k==='start'||k==='end'?undefined:v));process.stdout.write(JSON.stringify(t.map((x,i)=>i%2?null:x===t[i+1])))});";
   const r = require('child_process').spawnSync(process.execPath, ['--expose-internals', '-e', TREE], { input: JSON.stringify(srcs.flatMap((f, i) => [read('src/' + f), big[i] || ''])), encoding: 'utf8', maxBuffer: 1 << 26 });
   let same = null; try { same = JSON.parse(r.stdout).filter((x, i) => i % 2 === 0); } catch (e) { same = null; }
   if (same) srcs.forEach((f, i) => expect(same[i] === true, `built ${f}: the same syntax tree as src/${f} (only comments and spacing left out)`));

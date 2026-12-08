@@ -62,7 +62,7 @@ Strength and Peak blocks the main lift gets 4 minutes, because heavy triples and
 limited by the nervous system and short rests there turn strength work into conditioning. The
 book gives no rest-period numbers; those are conventional. The 75 minutes is a target for the
 work the program requires, not a limit on you: the optional slots (abs, biceps, lateral raise) are
-left out of it, so they can add 5-10 minutes on the days you choose to do them, and nothing stops
+left out of it, so they can add 3-8 minutes on the days you choose to do them, and nothing stops
 a session that runs longer. What the program prescribes stays time-efficient: the weekly review
 will not add a set, to a main lift or to the accessories, if the required work of any day in the
 rest of the block would run past about 75 minutes, and set counts a block inherits at its start are
@@ -237,8 +237,8 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
 The number you typed at setup is only a starting point. After each training session the app
 reads every working set with an RPE on a competition lift (or a close barbell variation such as
 close-grip bench or paused squat), turns each into an implied 1RM, and takes a confidence-weighted
-average: variations half weight when mixed with competition sets, first sets half weight, RPE 6.5
-half weight (sets under RPE 6.5 are left out of the average; see below). Rating every set 1 RPE too high ends up with loads about 3% lighter than they could be.
+average: variations half weight (so a day of variation sets alone needs more sets to move a max),
+first sets half weight, RPE 6.5 half weight (sets under RPE 6.5 are left out of the average; see below). Rating every set 1 RPE too high ends up with loads about 3% lighter than they could be.
 
 - If today's estimate is more than 3% under the current 1RM, the 1RM drops to it at once, at most
   5% per session. Fatigue management is the priority, so bad news is acted on immediately. The one
@@ -349,6 +349,7 @@ reads (rounded down, so 49.7 reads 49: under 50, as the review counts it). Under
 review will do: from week 2, an average under 48, or a second week running under 50, asks for a deload; a first
 week under 50 counts as one of the two. In a block's last week no extra deload comes, as the deload or test week
 follows, and a test week has no review, so no line. With fewer than 3 check-ins it says this as "if it holds".
+In an easy week or an early deload the card shows that week's own check-ins, with no line: no review reads them.
 
 ### Every four sessions: the weekly review
 
@@ -359,8 +360,8 @@ For each competition lift the app scores the week:
   compared as if the missing reps had been done (its RPE plus the reps short, at most 10), so 5 of 8
   at RPE 7 against a plan of RPE 8 reads as RPE 10, never as easier than planned. In week 1 of a block
   (with calibration on) an RPE above plan scores nothing: calibration has already answered it, and one week cannot show
-  accumulated fatigue. Missed reps and a bad session rating still count. An RPE below plan and a session rated easy
-  score nothing in any week 1 (calibration on or off): the review says "as expected in week 1".
+  accumulated fatigue. Missed reps and a bad session rating still count. An RPE below plan, a session rated easy and
+  full recovery score nothing in any week 1 (calibration on or off): the review says "as expected in week 1".
 - Main sets on target: +1. Session rated easy: +1. Very hard: −1. Crushed: −2.
 - Fully recovered by the next session: +1 (only when the score so far is not below zero). Still sore: −1. Very sore: −2.
 - Missed reps on a second lift: −1.
@@ -402,7 +403,9 @@ never flagged twice was under-stimulated: its Build runs start one set higher, i
 and the dial did not step down that macro. A lift that was flagged was under-recovered: it starts one
 set lower and the easy week stretches to two. That is the book's "if volume isn't working, change the
 volume" test (p.322), run on your real numbers, so that a silent stall is caught after two macros
-rather than left to drift.
+rather than left to drift. A lift needs at least four sessions with logged RPEs in the macro to be
+judged. The estimate comes from calibration, so with calibration off the stall rule does not run (the
+block-end rules under Training Max move the maxes then).
 
 ### Deload weeks
 
