@@ -52,7 +52,7 @@
 // light ceiling, no re-aim in a past or test week, the note's next sets, a past session before a max reset, a skipped deload day, an
 // emptied review, the Training Max down at the dial floor and back, a stop kept while missed reps are retyped, and the readiness
 // average rounded down (C1P10-01); the plan's own weight typed over a corrected one carrying (A18-C1P5-01) and the rest bar after a swap
-// that follows a warm-up (A18-C1P5-02); History's week before across a clock change (A18-C1P7-01), an edit keeping an accessory's first weight (A18-C1P7-02) and a half-answered check-in kept over a reload onto another window's save (A18-C1P8-01); the gaps package 10's mutation run found (A18-C1P10-M1..M6). A click on a disabled control is dropped, as in a browser. A run that stops inside a test fails (C1P5-04).
+// that follows a warm-up (A18-C1P5-02); History's week before across a clock change (A18-C1P7-01), an edit keeping an accessory's first weight (A18-C1P7-02) and a half-answered check-in kept over a reload onto another window's save (A18-C1P8-01); the gaps package 10's mutation run found (A18-C1P10-M1..M6); the app shell (A19-P11-01..06): the keyboard focus kept on a button that redraws the screen, two buttons worked from the keyboard one after the other, Tab kept inside an open sheet, a refused save stored when the copy set aside is removed, the copy-failed message on the claude.ai copy, and the frame guard letting only that copy through. A click on a disabled control is dropped, as in a browser, and so is one into inert content: a step that uses what is in a folded card opens the card by its header first, a select takes only an option it has, a number field only a number, and a clock that never settles fails the test (A19 C1P13-01..03). A run that stops inside a test fails (C1P5-04). The charts (A19-C2P1): the last value's label beside a ring on the chart's edge (C1P14-05), and a week started again after a layoff drawn as two readiness points, a week carried on after one as one (R1-01).
 // Run: node tests/app_behaviour.js [project root]   (from the project folder; no build needed)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -163,7 +163,7 @@ class Element extends Node {
   getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0 }; }
   getContext() { return CTX2D; }
   select() {} setSelectionRange() {}
-  focus(opts) { const d = this.ownerDocument; if (!this.isConnected) return; d.page.focusLog.push({ el: this, opts: opts || null }); const prev = d.activeElement; if (prev === this) return; if (prev && prev !== d.body) prev.leaving(); d._active = null; if (prev && prev !== d.body) d.page.fire(prev, 'focusout', { relatedTarget: this }); d._active = this; this._atFocus = this.value; d.page.fire(this, 'focusin', {}); }
+  focus(opts) { const d = this.ownerDocument; if (!this.isConnected || this.closest('[inert]')) return; d.page.focusLog.push({ el: this, opts: opts || null }); const prev = d.activeElement; if (prev === this) return; if (prev && prev !== d.body) prev.leaving(); d._active = null; if (prev && prev !== d.body) d.page.fire(prev, 'focusout', { relatedTarget: this }); d._active = this; this._atFocus = this.value; d.page.fire(this, 'focusin', {}); }
   blur() { const d = this.ownerDocument; if (d._active !== this) return; this.leaving(); if (d._active !== this) return; d._active = null; d.page.fire(this, 'focusout', {}); }
   // D28: model N (the default) sends no change when the focus leaves; model W sends it first when the value was edited.
   leaving() { const d = this.ownerDocument; if (d.page.blurChange && this.tagName === 'INPUT' && this._atFocus !== undefined && this.value !== this._atFocus) { this._atFocus = this.value; d.page.fire(this, 'change', {}); } }
@@ -299,6 +299,7 @@ class World {
   }
   async run(until) {
     for (let guard = 0; guard < 200000; guard++) {
+      if (guard === 199999) throw new Error('the clock took 200000 steps without settling: a timer that re-arms itself, or days jumped over a running interval'); // it used to stop here in silence, the timers left unrun (C1P13-03)
       await drain();
       let reloaded = false;
       for (const t of this.tabs) if (t.page && t.page.alive && t.page.reloadAsked) { t.reload(); reloaded = true; }
@@ -370,6 +371,8 @@ class Page {
   fire(target, type, props) {
     // A browser sends no click to a disabled control or anything inside one, from a tap or from el.click() (C1P10).
     if (type === 'click' && target && target.closest && target.closest('button[disabled], input[disabled], select[disabled], textarea[disabled]')) return { type, target, defaultPrevented: false, dropped: true };
+    // Nor into inert content (the body of a folded card): the tap never arrives (C1P13-01).
+    if (type === 'click' && target && target.closest && target.closest('[inert]')) return { type, target, defaultPrevented: false, dropped: true };
     const ev = Object.assign({ type, target, isTrusted: false, bubbles: true, defaultPrevented: false, timeStamp: this.world.perf, clientX: 0, clientY: 0 }, props);
     if (type === 'change' && target && target.tagName === 'INPUT') target._atFocus = target.value;
     let stop = false; ev.preventDefault = () => { ev.defaultPrevented = true; }; ev.stopPropagation = () => { stop = true; }; ev.stopImmediatePropagation = ev.stopPropagation;
@@ -390,17 +393,30 @@ class Page {
   el(x) { const e = typeof x === 'string' ? this.$(x) : x; if (!e) throw new Error(`${this.name}: nothing matches ${x}`); return e; }
   sheet() { return this.$('#overlay .sheet'); }
   get active() { return this.doc.activeElement; }
-  async click(x) { await this.world.advance(this.world.step); this.el(x).click(); await this.world.settle(); }
-  async tap(x) { await this.world.advance(this.world.step); const e = this.el(x); this.fire(e, 'pointerdown', { isTrusted: true }); e.click(); await this.world.settle(); } // a real tap: pointerdown first (trusted), then the click
+  // The element a step acts on, reached as a person reaches it: a folded card is opened by its header first (its body is
+  // inert and unseen until then), and what is still inert after that takes no tap and no key (C1P13-01).
+  async reach(x) {
+    let e = this.el(x); const sec = e.closest('.fold.closed');
+    if (sec && e.closest('.fold-body')) { this.el(sec.querySelector('.fold-head')).click(); await this.world.settle(); if (typeof x === 'string') e = this.el(x); }
+    if (e.closest('[inert]')) throw new Error(`${this.name}: ${typeof x === 'string' ? x : e.tagName} is inside inert content: nothing reaches it`);
+    return e;
+  }
+  // What a browser would not take: an option the select does not have, or text in a number field (it reads as empty) (C1P13-02).
+  fits(e, v) {
+    if (e.tagName === 'SELECT' && !e.querySelectorAll('option').some(o => o.value === String(v))) throw new Error(`${this.name}: ${e.id || 'the select'} has no option "${v}"`);
+    if (e.type === 'number' && String(v) !== '' && !isFinite(Number(v))) throw new Error(`${this.name}: "${v}" is not a number: the number field ${e.id} would read as empty`);
+  }
+  async click(x) { await this.world.advance(this.world.step); (await this.reach(x)).click(); await this.world.settle(); }
+  async tap(x) { await this.world.advance(this.world.step); const e = await this.reach(x); this.fire(e, 'pointerdown', { isTrusted: true }); e.click(); await this.world.settle(); } // a real tap: pointerdown first (trusted), then the click
   // A tap the browser vouches for (isTrusted), at a place on the screen, `after` ms from now: the only kind the
   // app's guards see (the double-tap guard and the quiet window after the screen changes under the finger).
-  async trustedTap(x, at, after) { await this.world.advance(after != null ? after : this.world.step); const e = this.el(x); this.fire(e, 'pointerdown', { isTrusted: true, clientX: at[0], clientY: at[1] }); this.fire(e, 'click', { isTrusted: true, clientX: at[0], clientY: at[1], timeStamp: this.world.perf }); await this.world.settle(); }
-  async type(x, v) { await this.world.advance(this.world.step); const e = this.el(x); e.focus(); e.value = v; this.fire(e, 'input', {}); await this.world.settle(); }
-  async change(x, v, keepFocus) { await this.world.advance(this.world.step); const e = this.el(x); e.focus(); e.value = v; this.fire(e, 'input', {}); this.fire(e, 'change', {}); if (!keepFocus) e.blur(); await this.world.settle(); }
+  async trustedTap(x, at, after) { await this.world.advance(after != null ? after : this.world.step); const e = await this.reach(x); this.fire(e, 'pointerdown', { isTrusted: true, clientX: at[0], clientY: at[1] }); this.fire(e, 'click', { isTrusted: true, clientX: at[0], clientY: at[1], timeStamp: this.world.perf }); await this.world.settle(); }
+  async type(x, v) { await this.world.advance(this.world.step); const e = await this.reach(x); this.fits(e, v); e.focus(); e.value = v; this.fire(e, 'input', {}); await this.world.settle(); }
+  async change(x, v, keepFocus) { await this.world.advance(this.world.step); const e = await this.reach(x); this.fits(e, v); e.focus(); e.value = v; this.fire(e, 'input', {}); this.fire(e, 'change', {}); if (!keepFocus) e.blur(); await this.world.settle(); }
   async blur() { const a = this.doc._active; if (a) a.blur(); await this.world.settle(); }
   async show(on) { this.visible = on; this.tab.visible = on; this.fire(this.doc, 'visibilitychange', {}); await this.world.settle(); }
   focusAs(x) { this.el(x).focus(); this.focusLog.pop(); }
-  async fastTap(x, at, after) { await this.world.advance(after != null ? after : this.world.step); const b = this.el(x), efp = this.doc.elementFromPoint; this.doc.elementFromPoint = () => b; this.fire(b, 'touchstart', { touches: [{ clientX: at[0], clientY: at[1] }] }); const ev = this.fire(b, 'touchend', { changedTouches: [{ clientX: at[0], clientY: at[1] }], touches: [] }); this.doc.elementFromPoint = efp; await this.world.settle(); return ev.defaultPrevented; }
+  async fastTap(x, at, after) { await this.world.advance(after != null ? after : this.world.step); const b = await this.reach(x), efp = this.doc.elementFromPoint; this.doc.elementFromPoint = () => b; this.fire(b, 'touchstart', { touches: [{ clientX: at[0], clientY: at[1] }] }); const ev = this.fire(b, 'touchend', { changedTouches: [{ clientX: at[0], clientY: at[1] }], touches: [] }); this.doc.elementFromPoint = efp; await this.world.settle(); return ev.defaultPrevented; }
   toasted(re) { return this.toasts.some(t => (re instanceof RegExp ? re.test(t) : t === re)); }
 }
 const READER = (() => { const c = { console }; vm.createContext(c); new vm.Script('this.window = this;').runInContext(c); for (const s of CODE.slice(0, 3)) s.runInContext(c); return c; })();
@@ -1615,12 +1631,12 @@ test('decision 15: a session button leaves a focused set field first, as on a de
   const fixed = [];
   for (const model of ['N', 'W']) { const w = new World(); seed(w, { blockIdx: 2, week: 3, dayIdx: 0, macroPos: 4 });
     const p = await w.tab('A').open(); p.blurChange = model === 'W'; await start(p, 'green');
-    const sets = cur(w).exercises[0].sets, top = sets.findIndex(x => x.open), other = sets.findIndex((x, i) => i !== top && !x.done), f = `#w-0-${top}`, plan = sets[top].w;
+    const sets = cur(w).exercises[0].sets, top = sets.findIndex(x => x.open), other = sets.findIndex((x, i) => i !== top && !x.done), f = `#w-0-${top}`, sane = 365; // the top single has no planned weight (this typed "null", C1P13-02): the max is a value the check lets by
     await p.change(f, '3650'); await p.click('#overlay [data-action="check-fix"]');
-    const n0 = p.toasts.length; await p.type(f, String(plan)); await w.advance(600);
+    const n0 = p.toasts.length; await p.type(f, String(sane)); await w.advance(600);
     await p.trustedTap(doneBtn(0, other), [340, 400], 600);
     const ex = cur(w).exercises[0];
-    expect(!checkFor(p) && ex.sets[top].actualW === plan && ex.sets[other].done && !p.errors.length, `after "Fix it", the planned ${plan} typed, then another row's tick, model ${model}: no check; ${plan} is stored and the tick acts`, { sets: setsOf(ex), sheet: checkFor(p) });
+    expect(!checkFor(p) && ex.sets[top].actualW === sane && !ex.sets[top].done && ex.sets[other].done && !p.errors.length, `after "Fix it", a sane ${sane} typed, then another row's tick, model ${model}: no check; ${sane} is stored and the tick acts`, { sets: setsOf(ex), sheet: checkFor(p) });
     fixed.push(JSON.stringify({ sets: setsOf(ex), toasts: p.toasts.slice(n0) })); }
   expect(fixed[0] === fixed[1], 'after "Fix it": the same sets and toasts under both models (committed once)', fixed);
 });
@@ -1977,6 +1993,20 @@ test('A16-C1P6-08: a typo-check answer that ticks the set keeps that row under t
     } finally { L.undo(); }
   }
 });
+// C1P13-01 (audit 19): this DOM let a click and typing reach what is inside a folded card, whose body is inert and unseen
+// on the phone, and 17 tests used Settings that way: every card drawn inert, open or not, passed them all.
+test('A19-P13-01: what is in a folded card is out of reach until its header opens it', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="settings"]');
+  const card = () => p.el('[data-action="reset-confirm"],[data-action="reset"]').closest('.fold'), inert = () => card().querySelector('.fold-body').hasAttribute('inert');
+  expect(card().classList.contains('closed') && inert(), 'Start over sits in a card that starts folded, its body inert');
+  const ev = p.fire(p.el('[data-action="reset-confirm"]'), 'click', {}); await w.settle();
+  expect(ev.dropped === true && !p.$('[data-action="reset"]') && card().classList.contains('closed'), 'a click aimed into the folded card reaches nothing');
+  await p.click('[data-action="reset-confirm"]');
+  expect(!card().classList.contains('closed') && !inert() && !!p.$('[data-action="reset"]'), 'the step opens the card by its header first, and then the button answers', { closed: card().classList.contains('closed'), inert: inert() });
+  const open = p.$$('#main .fold').filter(x => !x.classList.contains('closed'));
+  expect(open.length >= 1 && open.every(x => !x.querySelector('.fold-body').hasAttribute('inert')) && p.$$('#main .fold.closed').every(x => x.querySelector('.fold-body').hasAttribute('inert')), 'every open card can be used and every folded one cannot', open.length);
+});
 test('A16-C1P6-D02: the warm-ups fold near the page top: a spacer holds the ticked row, and goes unseen once scrolled past', async () => {
   for (const scrolled of [40, 0]) {
     const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
@@ -2044,7 +2074,7 @@ test('A16-C1P6-map: the session screen\'s counts, callouts, swaps, finish, post 
   await p.click('[data-action="finish-lifting"]');
   expect(cur(w).phase === 'post' && !p.$('[data-action="finish-confirm"]'), 'unticked warm-ups of the other lifts do not ask "Finish anyway?"', cur(w).phase);
   // the post screen: the estimate and the pressed rating
-  expect(/today's estimate: .*~\d+/.test(p.$('#main').textContent), 'the post screen shows today\'s estimate', p.$('#main .small.muted').textContent);
+  expect(/^Today's estimate against your max\D+~\d+max \d/.test(txtOf(p.$('#main .post-est'))), 'the post screen shows today\'s estimate beside the max', txtOf(p.$('#main .post-est')));
   await p.click('[data-action="post-diff"][data-v="3"]');
   expect(p.$$('[data-action="post-diff"]').map(b => b.getAttribute('aria-pressed')).join() === 'false,false,true,false', 'the chosen rating is the pressed one');
   // the bike: the clock moves each second; typed minutes are clamped to 600 and win over the clock
@@ -2276,7 +2306,7 @@ test('A16-C1P7-map: History: rows, labels, the edit form, cancel, a re-read befo
     const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
     expect(/· Trimmed/.test(txtOf(p.$('.session-item[data-id="s_k1"] .hist-main'))) && !/· /.test(txtOf(p.$('.session-item[data-id="s_k2"] .hist-main')).replace(/^.*?·/, '')), 'a trimmed session says so; a full one does not');
     await openRow(p, 's_k1'); expect(!/135×5/.test(txtOf(p.$('.session-item[data-id="s_k1"] .hist-body'))), 'warm-up sets are not listed');
-    expect(/this week ~/.test(txtOf(p.$('[data-fold="hist-trend"]'))), 'a set this week is labelled "this week"'); }
+    expect(/This week ~/.test(txtOf(p.$('[data-fold="hist-trend"]'))), 'a set this week is labelled "This week"'); }
   { const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const A = w.tab('A'), p = await A.open(); await playDays(p, w, 2);
     await p.click('#tabbar [data-view="history"]'); const [s0, s1] = w.stored().sessions;
     await openRow(p, s1.id); await p.click(`[data-action="edit-session"][data-id="${s0.id}"]`).catch(() => {}); await openRow(p, s0.id); await p.click(`[data-action="edit-session"][data-id="${s0.id}"]`);
@@ -3123,12 +3153,12 @@ test('A16-C2P4-map: Settings: turning the backup offer off drops the one waiting
   expect(w.stored().settings.backupOffer === false && w.stored().backupOffer === false, 'off: the setting and the offer waiting on Today both go', { set: w.stored().settings.backupOffer, offer: w.stored().backupOffer });
   await flip(true);
   expect(w.stored().settings.backupOffer === true && w.stored().backupOffer === false, 'on again: offered after the next session, not brought back now');
-  for (const [blockIdx, add] of [[0, 0], [1, 60]]) {
+  for (const [blockIdx, add, colour] of [[0, 0, 'green'], [1, 60, 'green'], [1, 0, 'red']]) { // a light session's sets are not heavy: no +60 s (audit 19, C1P1-D02)
     const v = new World(); seed(v, { blockIdx, week: 1, dayIdx: 0, macroPos: blockIdx * 2 });
-    const q = await v.tab('A').open(); await start(q, 'green');
+    const q = await v.tab('A').open(); await start(q, colour);
     await q.click('#tabbar [data-view="settings"]'); await q.change('#set-r1', '200');
     const S = v.stored();
-    expect(S.settings.restPrimary === 200 && S.current.exercises[0].rest === 200 + add, `block ${blockIdx}: the open session's main lift now rests ${200 + add} s`, S.current.exercises.map(e => e.rest));
+    expect(S.settings.restPrimary === 200 && S.current.exercises[0].rest === 200 + add, `block ${blockIdx}, ${colour} day: the open session's main lift now rests ${200 + add} s`, S.current.exercises.map(e => e.rest));
   }
 });
 // A17-C1P5-01: weights typed in before lifting are left alone by the correction, but the note said the next sets went
@@ -3265,8 +3295,8 @@ test('A17-C1P8-03: a week with only easy sets (under RPE 6.5) gets no weekly ave
   const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => trendWeeks(st)); const p = await w.tab('A').open();
   await p.click('#tabbar [data-view="history"]');
   const head = txtOf(p.$('[data-fold="hist-trend"] .stack'));
-  expect(/last week ~\d+/.test(head) && !/this week/.test(head), 'the squat line ends at last week\'s hard session, not at this week\'s easy triple', head);
-  const m = /last week ~(\d+)/.exec(head); expect(m && Number(m[1]) > 340, 'the average is the hard week\'s', head);
+  expect(/Last week ~\d+/.test(head) && !/This week/.test(head), 'the squat line ends at last week\'s hard session, not at this week\'s easy triple', head);
+  const m = /Last week ~(\d+)/.exec(head); expect(m && Number(m[1]) > 340, 'the average is the hard week\'s', head);
 });
 test('A17-C1P8-D01: the 1RM chart line follows the max over time (steps), from what each session recorded; a flat line without a record', async () => {
   const runs = [];
@@ -3282,13 +3312,18 @@ test('A17-C1P8-D01: the 1RM chart line follows the max over time (steps), from w
   expect(runs[0].length && runs[0][0] === 7, 'with records: the squat line steps (350 -> 355 -> 365) and runs on to the last session at today\'s 365: 7 segments', runs[0]);
   expect(runs[1].length && runs[1].every(n => n === 1), 'without records: one flat line at the 1RM', runs[1]);
 });
-test('A17-C1P8-D02: the readiness chart draws each check-in as a dot and the weekly average as the line', async () => {
+test('A17-C1P8-D02: the readiness chart draws each check-in as a dot and each program week\'s average, the number its review read, as the line (C1P8-03)', async () => {
   const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
-  for (const [c, gap] of [['green', 1], ['red', 6], ['green', 1]]) { await start(p, c); await finish(p, 2); await w.advance(gap * 864e5); } // two check-ins one week, one the next
-  const strokes = []; let n = 0; const keep = { beginPath: CTX2D.beginPath, lineTo: CTX2D.lineTo, stroke: CTX2D.stroke };
-  CTX2D.beginPath = () => { n = 0; }; CTX2D.lineTo = () => { n++; }; CTX2D.stroke = () => { strokes.push(n); };
+  // Monday to Thursday finish week 2; Friday opens week 3 in the same calendar week
+  for (const c of ['green', 'red', 'green', 'green', 'green']) { await start(p, c); await finish(p, 2); await w.advance(864e5); }
+  const ss = w.stored().sessions.filter(s => !s.skipped);
+  expect(ss.length === 5 && ss.slice(0, 4).every(s => s.week === 2) && ss[4].week === 3 && new Set(ss.map(s => { const d = new Date(s.ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); })).size === 1, 'five check-ins in one calendar week: four of week 2, one of week 3', ss.map(s => [s.week, s.date]));
+  const strokes = []; let n = 0, first = null; const keep = { beginPath: CTX2D.beginPath, moveTo: CTX2D.moveTo, lineTo: CTX2D.lineTo, stroke: CTX2D.stroke };
+  CTX2D.beginPath = () => { n = 0; first = null; }; CTX2D.moveTo = (x, y) => { first = y; }; CTX2D.lineTo = () => { n++; }; CTX2D.stroke = () => { strokes.push([n, first]); };
   try { await p.click('#tabbar [data-view="history"]'); } finally { Object.assign(CTX2D, keep); }
-  expect(strokes[strokes.length - 1] === 1, 'the readiness line joins the two weekly averages, not the three check-ins (the last line drawn)', strokes);
+  const last = strokes[strokes.length - 1], avg = ss.slice(0, 4).reduce((a, s) => a + s.readiness.score, 0) / 4;
+  expect(last[0] === 1, 'the readiness line joins the two program weeks\' averages (the last line drawn), not one calendar week\'s', strokes.slice(-3));
+  expect(Math.abs((1 - (last[1] - 10) / 108) * 100 - avg) < 0.01, 'and starts at the average of week 2\'s four check-ins, the number its review read', { y: last[1], avg });
   const leg = txtOf(p.$('[data-fold="hist-ready"]'));
   expect(/weekly average/.test(leg) && /sessions/.test(leg), 'the readiness card has the legend', leg);
 });
@@ -3508,13 +3543,13 @@ test('A18-C1P7-01: the trend card and the chart details find the week before acr
   seed(w, { blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, {}, {}, (st) => { st.sessions.push(mk('s_a', mon - 5 * 864e5 + 10 * 3600e3, 300), mk('s_b', mon + 10 * 3600e3, 310)); });
   const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
   const head = txtOf(p.$('[data-fold="hist-trend"] .stack'));
-  expect(/this week ~\d+ \(\+\d+\)/.test(head), 'this week\'s average with its change from last week', head);
+  expect(/This week ~\d+, \d+ over the week before/.test(head), 'this week\'s average with its change from last week', head);
   await p.click('[data-action="chart-pick"][data-lift="squat"]'); // one tap picks the nearest dot
   if (/1 of 2/.test(txtOf(p.$('#trend-card .pt-card')))) await p.click('#trend-card [data-action="chart-step"][data-dir="1"]');
   const det = txtOf(p.$('#trend-card .pt-card'));
   expect(/2 of 2/.test(det) && /\(\+\d+ vs the week before\)/.test(det), 'the later session\'s details compare its week with the week before', det);
   w.now = mon + 7 * 864e5 + 34 * 3600e3; await p.click('#tabbar [data-view="today"]'); await p.click('#tabbar [data-view="history"]');
-  expect(/last week ~\d+ \(\+\d+\)/.test(txtOf(p.$('[data-fold="hist-trend"] .stack'))), 'a week on, the same week reads "last week"', txtOf(p.$('[data-fold="hist-trend"] .stack')));
+  expect(/Last week ~\d+, \d+ over the week before/.test(txtOf(p.$('[data-fold="hist-trend"] .stack'))), 'a week on, the same week reads "Last week"', txtOf(p.$('[data-fold="hist-trend"] .stack')));
 });
 // An edit re-derives an accessory's starting weight the way the session first set it: from its first weight (C1P7-02).
 test('A18-C1P7-02: an edit of a light day keeps the accessory starting weight its first set gave', async () => {
@@ -3615,18 +3650,443 @@ test('History: sessions with ids named like Object.prototype keys load closed, o
     await p.click('#tabbar [data-view="today"]'); await p.click('#tabbar [data-view="history"]'); expect(!row(id).open, `"${id}" stays closed after a re-render`);
   }
 });
+// ---------- Audit 19, package 6: the session and post screens ----------
+// C1P6-02: "Remove sets" was drawn before the Swap menu, which remove mode does not draw, so the same button, as "Done",
+// jumped to the card's right edge (229 px at 393 px wide). It is now the footer's last control in both states.
+test('A19-P6: "Remove sets" is the footer\'s last control, before and after the tap (C1P6-02)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const ei = Number(p.$('#main select[data-action="swap"]').dataset.ei), tools = () => p.$$(`#main .ex[data-ei="${ei}"] .foot-tools [data-action]`).map(b => b.dataset.action);
+  expect(tools().length >= 2 && tools().slice(-1)[0] === 'edit-sets', 'with Swap drawn, Remove sets comes last', tools());
+  await p.click(`#main [data-action="edit-sets"][data-ei="${ei}"]`);
+  expect(tools().join() === 'edit-sets' && p.$(`#main [data-action="edit-sets"][data-ei="${ei}"]`).textContent.trim() === 'Done', 'in remove mode Done stands alone, still last', tools());
+});
+// A17 C1P6-D03: the post screen named each estimate without the max it is read against.
+test('A19-P6: the post screen reads each lift against its max (A17 C1P6-D03)', async () => {
+  const seen = new Set();
+  for (const [rpe, dr] of [[10, -3], [9.5, 0], [8, 2], [7, 2], [6.5, 2]]) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+    const p = await w.tab('A').open(); await start(p, 'green');
+    const e = cur(w).exercises[0], si = workIdx(e)[0];
+    await logSet(p, 0, si, { r: e.sets[si].reps + dr, rpe });
+    if (p.$('#overlay [data-action="check-keep"]')) { await p.click('#overlay [data-action="check-keep"]'); const sh = p.sheet(); if (sh && sh.querySelector('.rpegrid')) await p.click(sh.querySelector(`[data-action="rpe-pick"][data-v="${rpe}"]`)); }
+    await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
+    const r = E.sessionEstimate(cur(w), 'squat', 365), box = p.$('#main .post-est'), pill = box && box.querySelector('.pill');
+    if (!r || !box) { expect(false, `RPE ${rpe}, ${dr} reps: an estimate and its row`, { r, box: !!box }); continue; }
+    const pct = Math.round((r.est / 365 - 1) * 1000) / 10, cls = pct >= 0 ? 'green' : r.est < 365 * E.TUNE.calibrate.downAt ? 'yellow' : 'plain';
+    const pc = pill.getAttribute('class'); seen.add(cls);
+    expect(txtOf(box) === `Today's estimate against your maxSquat~${Math.round(r.est)}max 365${pct === 0 ? 'level' : (pct > 0 ? '+' : '') + pct.toFixed(1) + '%'}`, `RPE ${rpe}, ${dr} reps: the estimate, the max and the difference`, txtOf(box));
+    expect(cls === 'plain' ? !/green|yellow/.test(pc) : pc.split(' ').includes(cls), `RPE ${rpe}, ${dr} reps: ${cls}`, pc);
+  }
+  expect(seen.has('green') && seen.has('yellow'), 'the cases cover an estimate at or over the max and one under the drop line', [...seen]);
+  // an easy week is not read into the maxes: the same rows, no colour, and the caption says so
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0, special: { type: 'rest' } });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const e = cur(w).exercises[0], si = workIdx(e)[0];
+  await logSet(p, 0, si, { r: Math.max(1, e.sets[si].reps - 2), rpe: 10 });
+  await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
+  const box = p.$('#main .post-est'), pc = box && box.querySelector('.pill') ? box.querySelector('.pill').getAttribute('class') : null;
+  expect(cur(w).isRest === true && !!box && /An easy week leaves your maxes alone./.test(txtOf(box)) && pc != null && !/green|yellow/.test(pc), 'an easy week: the estimate without a colour, and why', { isRest: cur(w).isRest, txt: txtOf(box), pc });
+});
+// C1P6-D04: the reason a session runs trimmed or light was on the check-in's result only, gone once the session starts.
+test('A19-P6: the session says why it runs trimmed or light (C1P6-D04)', async () => {
+  const why = (p) => p.$$('#main .callout').map(txtOf).filter(t => /^(Trimmed|Light) today/.test(t));
+  const cases = [
+    ['green', {}, null],
+    ['yellow', {}, /^Trimmed today after a so-so check-in: loads 2\.5% down, no bonus reps or earned sets\. Same reps, same planned sets\.$/],
+    ['red', {}, /^Light today after a rough check-in: fewer sets, lighter loads\. It clears fatigue better than a day off or grinding through\.$/],
+    ['green', { pushOn: true }, /^Trimmed today while you push on past a deload suggestion: loads 2\.5% down/],
+    ['green', { lightRestOfWeek: true }, /^Light today: the rest of this week runs light after two red check-ins\.$/],
+    ['red', {}, /^Light today after a rough check-in: .* A second red check-in this week, so the rest of the week runs light too\.$/, { sessions: [pastSess('s_r1', T0 - 864e5, 2, 0)] }],
+  ];
+  for (const [color, prog, re, extra] of cases) {
+    const w = new World(); seed(w, Object.assign({ blockIdx: 0, week: 2, dayIdx: 1, macroPos: 0 }, prog), null, extra);
+    const p = await w.tab('A').open();
+    if (color === 'yellow') {
+      await p.click('[data-action="checkin"]');
+      for (const [k, v] of [['g:legs', 3], ['sleep', 3], ['energy', 2], ['motivation', 3]]) await p.click(`[data-action="ci"][data-k="${k}"][data-v="${v}"]`);
+      await p.click('[data-action="ci-submit"]'); expect(!!p.$('#main .pill.yellow'), 'the check-in reads yellow'); await p.click('[data-action="start-session"]');
+    } else await start(p, color);
+    const got = why(p), name = `${color}${Object.keys(prog).length ? ' with ' + Object.keys(prog).join() : ''}${extra ? ', a red session already this week' : ''} (${cur(w).mode})`;
+    expect(re ? got.length === 1 && re.test(got[0]) : got.length === 0, `${name}: ${re ? 'one line with the reason' : 'no such line'}`, got);
+  }
+});
+// C1P6-D05: what was done the last time the exercise came up, under its name.
+test('A19-P6: each exercise shows what was done last time (C1P6-D05)', async () => {
+  const w = new World();
+  seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, null, null, (st) => {
+    const ex0 = E.buildSession(st, 'full').exercises[0];
+    const mk = (id, days, extra, rows) => pastSess(id, T0 - days * 864e5, 1, 0, Object.assign({ mode: 'full', readiness: null, exercises: [{ ex: ex0.ex, slotKey: ex0.slotKey, name: ex0.name, lift: ex0.lift, role: ex0.role, load: ex0.load,
+      sets: [{ kind: 'warm', w: 45, reps: 5, done: true }].concat(rows.map(([wt, r, done]) => ({ kind: 'work', w: wt, reps: 8, actualReps: r, done: done !== false }))) }] }, extra));
+    st.sessions.push(mk('s_old', 14, {}, [[240, 8], [240, 8]]), mk('s_last', 7, { mode: 'light' }, [[250, 8], [250, 7], [245, 8], [245, 8, false]]), mk('s_dl', 3, { isDeload: true }, [[150, 8]]));
+  });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const m0 = p.$$('#main .ex[data-ei="0"] .meta').map(txtOf), m1 = p.$$('#main .ex[data-ei="1"] .meta').map(txtOf);
+  expect(m0.length === 2 && /^Last time, .+ \(light\): 250 × 8, 7 · 245 × 8$/.test(m0[1]), 'the newest session that is not a deload: its ticked work sets, grouped by weight, marked light', m0);
+  expect(m1.length === 1, 'an exercise never logged has no such line', m1);
+  const roles = cur(w).exercises.map((e, ei) => [e.role, txtOf(p.$(`#main .ex[data-ei="${ei}"] .meta`))]);
+  expect(roles.some(([r]) => r === 'primary') && roles.some(([r]) => r !== 'primary') && roles.every(([r, t]) => t.startsWith(r === 'primary' ? 'Main lift' : r === 'secondary' ? 'Second lift' : 'Accessory')), 'the line above it names each exercise by its role', roles);
+});
+// C1P6-D06: reps over the plan on a "+" set were taken without the session saying so.
+test('A19-P6: bonus reps taken are named in the note under the exercise (C1P6-D06)', async () => {
+  let tried = false;
+  for (const week of [1, 2, 3, 4]) {
+    const open = async () => { const w = new World(); seed(w, { blockIdx: 0, week, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open(); await start(p, 'green'); return { w, p }; };
+    const a = await open(), si = cur(a.w).exercises[0].sets.findIndex(x => x.plus > 0); if (si < 0) continue;
+    const x = cur(a.w).exercises[0].sets[si]; tried = true;
+    await logSet(a.p, 0, si, { r: x.reps + x.plus, rpe: 9 });
+    const note = cur(a.w).exercises[0].adjNote || '';
+    expect(note.startsWith(`${x.plus} bonus rep${x.plus > 1 ? 's' : ''} taken. `) && txtOf(a.p.$('#main .ex[data-ei="0"] .ex-note.adj')) === note, `week ${week}: ${x.plus} over the plan on the + set is named`, note);
+    const b = await open(); await logSet(b.p, 0, si, { rpe: 8.5 });
+    const plain = cur(b.w).exercises[0].adjNote || '';
+    expect(!!plain && !/bonus/.test(plain), `week ${week}: the planned reps name none`, plain);
+    const c = await open(), sj = cur(c.w).exercises[0].sets.findIndex(y => y.kind === 'work' && !(y.plus > 0));
+    if (sj >= 0) await logSet(c.p, 0, sj, { r: cur(c.w).exercises[0].sets[sj].reps + 1, rpe: 9 });
+    const over = cur(c.w).exercises[0].adjNote || '';
+    expect(sj >= 0 && !!over && !/bonus/.test(over), `week ${week}: a rep over the plan on a set that offers none is not a bonus rep`, { sj, over });
+    break;
+  }
+  expect(tried, 'a Build week offers bonus reps on the first set');
+});
+// ---------- Audit 19, package 7: Today, Program, Settings and setup ----------
+test('A19-P7: a deload suggestion left unanswered runs the week trimmed, as Push on does, and the card names the review\'s reasons (C1P5-D02, C1P7-D01)', async () => {
+  const why = 'Fatigue is stacking up (two red check-ins this week, readiness has sat at 44 for 2 weeks). Take the deload week now.';
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, pendingDeload: true }, null, { log: [{ date: '2026-11-16', msg: 'Volume dial set to 0 by hand.' }, { date: '2026-11-15', msg: why }, { date: '2026-11-08', msg: 'Fatigue is stacking up (two crushing sessions). Take the deload week now.' }] });
+  const p = await w.tab('A').open();
+  const card = () => { const c = Array.from(p.$$('#main .card')).find(x => /Deload suggested/.test(x.textContent)); return c ? c.textContent.replace(/\s+/g, ' ') : ''; };
+  expect(/Fatigue is stacking up: two red check-ins this week, readiness has sat at 44 for 2 weeks\./.test(card()) && !/crushing/.test(card()), 'the card gives the newest review\'s reasons', card());
+  expect(/Until you choose, sessions run trimmed/.test(card()), 'and says what an unanswered card does', card());
+  expect(/Trimmed/.test(p.$('.pv-time').textContent), 'Today previews the trimmed session', p.$('.pv-time').textContent);
+  await p.click('[data-action="backfill-open"]');
+  expect(p.$('#bf-mode').value === 'trim', 'a past session is offered as trimmed', p.$('#bf-mode').value);
+  await p.click('[data-action="backfill-cancel"]');
+  await checkin(p, 'green');
+  expect(/Runs trimmed while a deload suggestion waits for your answer/.test(p.$('#main').textContent), 'a green check-in says why it runs trimmed', p.$('#main').textContent.slice(0, 300));
+  await p.click('[data-action="start-session"]');
+  expect(cur(w).mode === 'trim' && cur(w).exercises.every(e => e.sets.every(x => !(x.plus > 0))), 'the session is trimmed: no bonus reps', cur(w).mode);
+  expect(/Trimmed today while a deload suggestion waits for your answer/.test(p.$('#main').textContent), 'and the session says why');
+  const P = w.stored().program; expect(P.pendingDeload === true && !P.pushOn, 'the suggestion still stands, so the deload can be taken later in the week', { pd: P.pendingDeload, po: P.pushOn });
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, pendingDeload: true }); const q = await w2.tab('A').open();
+  const c2 = Array.from(q.$$('#main .card')).find(x => /Deload suggested/.test(x.textContent));
+  expect(c2 && /Fatigue stacked up in your weekly review \(see Program\)\./.test(c2.textContent), 'with no review line in the log the card points to Program', c2 && c2.textContent);
+  await q.click('#tabbar [data-view="program"]');
+  const wk = E.buildSession(Object.assign(clone(w2.stored())), 'trim').exercises[0].sets.find(x => x.kind === 'work').w;
+  const cell = q.$$('[data-fold="prog-week"] details[open] tr td.num')[1];
+  expect(cell && cell.textContent === String(wk), 'Program\'s week plan shows the trimmed load', { wk, cell: cell && cell.textContent });
+});
+test('A19-P7: the layoff card words a short gap as the rule will run it; Deload now in Peak is named an easy week (C1P7-01, C1P7-02)', async () => {
+  const cardAfter = async (dayIdx, week) => { const w = new World(); seed(w, { blockIdx: 0, week, dayIdx, macroPos: 0 }); const A = w.tab('A'), p = await A.open(); await start(p, 'green'); await finish(p, 2);
+    w.now += 8 * 864e5; A.reload(); await w.settle(); const c = Array.from(A.page.$$('#main .card')).find(x => /days since your last session/.test(x.textContent)); return { text: c ? c.textContent.replace(/\s+/g, ' ') : '', w, q: A.page }; };
+  const mid = await cardAfter(0, 2); // one session done: day 2 of the week is next
+  expect(/this week starts again 5% lighter, earned sets cleared/.test(mid.text), 'mid-week: the week starts again', mid.text);
+  await mid.q.click('[data-action="layoff-ease"]');
+  expect(/this week starts again 5% lighter/.test(mid.w.stored().lastReport.lines[0]), 'as the rule then reports it', mid.w.stored().lastReport.lines);
+  const fresh = await cardAfter(3, 1); // the week's last session done: a new week is next
+  expect(/the coming week runs 5% lighter, earned sets cleared/.test(fresh.text) && !/repeat|starts again/.test(fresh.text), 'on day 1 nothing is repeated: the coming week runs lighter', fresh.text);
+  await fresh.q.click('[data-action="layoff-ease"]');
+  expect(/the coming week runs 5% lighter/.test(fresh.w.stored().lastReport.lines[0]), 'as the rule then reports it', fresh.w.stored().lastReport.lines);
+  const peak = { blockIdx: E.BLOCKS.findIndex(b => b.id === 'peak'), week: 1, dayIdx: 1, macroPos: E.MACRO.findIndex(m => m.block === 'peak') };
+  const w = new World(); seed(w, peak); const p = await w.tab('A').open(); await p.click('#tabbar [data-view="program"]');
+  await p.click('[data-action="deload-now-confirm"]'); await p.click('[data-action="deload-now"]');
+  const st = w.stored();
+  expect(E.positionLabel(st).isRest && st.log[0].msg === 'Easy week inserted: Peak has no deload week.' && st.undo && st.undo.label === 'Easy week inserted', 'in Peak the week, its log line and its Undo are an easy week\'s', { log: st.log[0], undo: st.undo && st.undo.label });
+  const w2 = new World(); seed(w2, Object.assign({ pendingDeload: true }, peak)); const q = await w2.tab('A').open();
+  expect(txtOf(q.$('[data-action="deload-now"]')) === 'Easy week now', 'and Today\'s card offers an easy week there', txtOf(q.$('[data-action="deload-now"]')));
+  const w3 = new World(); seed(w3, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, pendingDeload: true }); const r = await w3.tab('A').open();
+  expect(txtOf(r.$('[data-action="deload-now"]')) === 'Deload this week', 'a block with a deload week keeps "Deload this week"');
+});
+test('A19-P7: an accessory weight Settings will not keep is said and the field shows what was kept; each wizard max has its own example (C1P7-03, C1P7-04)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, null, { acc: { db_row: { weight: 40, updated: null } } });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="settings"]');
+  await p.change('#acc-db_row', '3000');
+  expect(w.stored().acc.db_row.weight === 40 && p.$('#acc-db_row').value === '40' && p.toasted(/A weight from 0 to 2000 lb/), '3000 lb is refused aloud and the field goes back to 40', { v: p.$('#acc-db_row').value, toasts: p.toasts });
+  await p.change('#acc-db_row', '');
+  expect(w.stored().acc.db_row.weight === 40 && p.$('#acc-db_row').value === '40', 'an emptied field keeps 40 and shows it', p.$('#acc-db_row').value);
+  await p.change('#acc-db_row', '45');
+  expect(w.stored().acc.db_row.weight === 45 && p.$('#acc-db_row').value === '45', 'a weight in range is kept', w.stored().acc.db_row);
+  const w2 = new World(), q = await w2.tab('A').open(); await q.click('[data-action="setup-next"]');
+  const ph = ['squat', 'bench', 'deadlift'].map(l => q.$('#d-' + l).getAttribute('placeholder'));
+  expect(new Set(ph).size === 3 && ph.every(x => /^e\.g\. \d+$/.test(x)) && Number(ph[1].slice(5)) < Number(ph[0].slice(5)) && Number(ph[0].slice(5)) < Number(ph[2].slice(5)), 'three examples, the bench\'s the smallest', ph);
+});
+test('A19-P7: Today\'s report leads with what changed; lines that only hold come last (C1P7-D03)', async () => {
+  const lines = ['Squat 1RM held at 365.', 'Bench 1RM held at 255.', 'Squat: holding (main sets on target).', 'Bench: +1 set next week (main sets on target, session rated easy).', 'Deadlift: 9 -> 8 sets next week (session crushed you).', 'Deadlift: 3 sessions under RPE 6.5. Too easy? Raise 425 in Settings, or rate a heavier top set.', 'Accessories: holding (the required work would pass 75 minutes).'];
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, null, { lastReport: { title: 'Week 2 review', lines } });
+  const p = await w.tab('A').open();
+  const shown = () => Array.from(p.$$('[data-fold="today-report"] .callout')).map(c => c.textContent);
+  expect(JSON.stringify(shown()) === JSON.stringify([lines[3], lines[4].replace('->', '→'), lines[5]]) || JSON.stringify(shown().map(x => x.slice(0, 12))) === JSON.stringify([lines[3], lines[4], lines[5]].map(x => x.slice(0, 12))), 'the three lines shown are the set earned, the set cut and the max to raise', shown());
+  expect(/^Bench: \+1 set/.test(txtOf(p.$('[data-fold="today-report"] .fold-sum'))), 'the folded card\'s line is the first change', txtOf(p.$('[data-fold="today-report"] .fold-sum')));
+  await p.click('[data-action="report-all"]');
+  const all = shown(); expect(all.length === 7 && /^Squat 1RM held/.test(all[3]) && /holding/.test(all[all.length - 1]), 'Show all gives every line, the holds last', all);
+});
+// ---------- Audit 19, package 8: History's charts and rows ----------
+function chartSpy(o) { const keep = {}; for (const k of Object.keys(o)) { keep[k] = CTX2D[k]; CTX2D[k] = o[k]; } return () => Object.assign(CTX2D, keep); }
+const weeklySquat = (st, n, w0) => { for (let k = n; k >= 1; k--) { const ts = T0 - k * 7 * 864e5 + 3600e3, wt = w0 + 2 * (n - k); st.sessions.push({ id: 's_w' + k, ts, date: iso(ts), dayId: 'A', dayName: 'Squat day', blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx: 0, week: 1, mode: 'full', post: { difficulty: 2 }, exercises: [{ ex: 'comp_squat', lift: 'squat', name: 'Competition Squat', role: 'primary', load: 'bar', slotKey: 'squat_primary', sets: [1, 2, 3].map(() => ({ kind: 'work', w: wt, reps: 3, rpe: 8, done: true })) }] }); } };
+test('A19-P8: a session of only easy sets does not stretch a chart\'s scale and is a ring on its edge; the scale steps in multiples of 5 (C1P8-01, C1P8-02)', async () => {
+  for (const easy of [true, false]) {
+    const ticks = []; let rings = 0, arc = false;
+    const undo = chartSpy({ fillText: (t, x) => { if (x === 4) ticks.push(Number(t)); }, beginPath: () => { arc = false; }, arc: () => { arc = true; }, fill: () => { arc = false; }, stroke: () => { if (arc) rings++; arc = false; } });
+    try {
+      const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => { trendWeeks(st); if (!easy) st.sessions.pop(); }); const p = await w.tab('A').open();
+      await p.click('#tabbar [data-view="history"]');
+    } finally { undo(); }
+    expect(ticks.length === 5 && ticks.every(t => t % 5 === 0), `${easy ? 'with' : 'without'} the easy triple: five labels, each a multiple of 5`, ticks);
+    if (easy) expect(Math.min(...ticks) > 300 && rings === 1, 'the easy triple (about 236 against a max of 365) leaves the scale at the hard sets and is drawn as one ring', { ticks, rings });
+    else expect(rings === 0, 'no ring without it', rings);
+  }
+});
+test('A19-P8: History says the year of a date that is not this year, and a session logged after the fact has no stray separator (C1P8-04, C1P8-05)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => { kindsOfWeek(st); const s = st.sessions[0]; s.ts = T0 - 400 * 864e5; s.date = iso(s.ts); s.backfill = true; s.durationMin = 0; st.sessions.sort((a, b) => a.ts - b.ts); });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
+  const row = (id) => txtOf(p.$(`.session-item[data-id="${id}"] .hist-main .small`));
+  expect(/, 2025 · Build wk 2/.test(row('s_k1')), 'a row of last year says 2025', row('s_k1'));
+  expect(!/20\d\d/.test(row('s_k5')), 'a row of this year says the day only', row('s_k5'));
+  await openRow(p, 's_k1');
+  const foot = txtOf(p.$('.session-item[data-id="s_k1"] .hist-body div.small.muted'));
+  expect(foot === 'logged after the fact', 'the line under a session logged after the fact starts with its text, not " · "', foot);
+  await p.click('[data-action="chart-pick"][data-lift="squat"]');
+  while (p.$('#trend-card [data-action="chart-step"][data-dir="-1"]') && !p.$('#trend-card [data-action="chart-step"][data-dir="-1"]').disabled) await p.click('#trend-card [data-action="chart-step"][data-dir="-1"]');
+  expect(/, 2025 · Build wk 2$/.test(txtOf(p.$('#trend-card .pt-title'))), 'the chart details of that session say the year too, and no mode for a full session', txtOf(p.$('#trend-card .pt-title')));
+  expect(/Week of [^:]+, 2025: average ~\d+ from 1 session\./.test(txtOf(p.$('#trend-card .pt-card'))), 'and so does its week\'s line, of one session', txtOf(p.$('#trend-card .pt-card')));
+  expect(!p.$('[data-action="hist-all"]'), 'five sessions: no "Show all"');
+  const v = new World(); seed(v, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => { kindsOfWeek(st); st.sessions.length = 1; const s = st.sessions[0]; s.ts = T0 - 400 * 864e5; s.date = iso(s.ts); });
+  const q = await v.tab('A').open(); await q.click('#tabbar [data-view="history"]');
+  expect(/^1 logged, latest .+, 2025$/.test(txtOf(q.$('[data-fold="hist-sessions"] .fold-sum'))), 'the folded sessions card dates its latest session with the year', txtOf(q.$('[data-fold="hist-sessions"] .fold-sum')));
+  expect(/^Squat ~\d+$/.test(txtOf(q.$('#trend-card .fold-sum'))), 'the folded trend card gives the latest estimate', txtOf(q.$('#trend-card .fold-sum')));
+});
+test('A19-P8: deload, easy and test weeks are shaded on the charts and named in their keys, only when the log has them (C1P8-D01)', async () => {
+  const count = async (mod) => { let rects = 0; const undo = chartSpy({ fillRect: () => { rects++; } }); let p;
+    try { const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, {}, {}, mod); p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]'); } finally { undo(); }
+    return { rects, trend: txtOf(p.$('[data-fold="hist-trend"] .chart-key')), ready: txtOf(p.$('[data-fold="hist-ready"] .chart-key')) }; };
+  const a = await count(kindsOfWeek); // one training session, two deloads (one early), an easy week, a test week: all with a check-in
+  expect(a.rects === 3 + 4 + 4, 'four weeks shaded on the squat chart and four on the readiness chart, over its three bands', a.rects);
+  expect(/deload or easy week/.test(a.trend) && /test week/.test(a.trend) && /deload or easy week/.test(a.ready) && /test week/.test(a.ready), 'both keys name them', a);
+  const b = await count((st) => { kindsOfWeek(st); st.sessions.length = 1; });
+  expect(b.rects === 3 && !/deload|test week/.test(b.trend + b.ready), 'a log of training weeks only: nothing shaded, nothing in the keys', b);
+});
+test('A19-P8: the trend card spells out the week\'s change, compares the latest four weeks with the first four from eight weeks on, and past a year draws the weekly line without its dots (C1P8-D02, C1P8-D03, C1P8-D04)', async () => {
+  const run = async (n) => { let dots = 0; const undo = chartSpy({ arc: (x, y, r) => { if (r === 3.5) dots++; } }); let p, w;
+    try { w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, {}, (st) => weeklySquat(st, n, 300)); p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]'); } finally { undo(); }
+    return { dots, p, w }; };
+  const est = (s) => E.sessionEstimate(s, 'squat', 365, { minRpe: 4, clamp: [0.5, 1.5] }).est, avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const a = await run(9), ests = a.w.stored().sessions.map(est), want = Math.round(avg(ests.slice(-4)) - avg(ests.slice(0, 4)));
+  const gain = txtOf(a.p.$('#trend-card .trend-gain')), wk = txtOf(a.p.$('#trend-card .trend-wk'));
+  expect(want > 0 && gain === `Latest 4 weeks against the first 4: Squat +${want}`, 'nine weeks: the squat\'s gain, and no other lift', { gain, want });
+  expect(new RegExp(`^Last week ~${Math.round(ests[8])}, ${Math.round(ests[8] - ests[7])} over the week before$`).test(wk), 'the week\'s change in words', wk);
+  expect(!/\(\+?-?\d+\)/.test(txtOf(a.p.$('#trend-card .stack'))), 'no bare "(+2)" beside the 1RM', txtOf(a.p.$('#trend-card .stack')));
+  expect(a.dots === 9, 'nine weekly dots', a.dots);
+  const b = await run(7); expect(!b.p.$('#trend-card .trend-gain') && b.dots === 7, 'seven weeks: no comparison yet', b.dots);
+  const c = await run(60); expect(c.dots === 1, 'sixty weeks: the line, with a dot on the last week only', c.dots);
+});
+test('A19-P10: an open edit, reloaded, writes nothing on the way out (C1P10-04)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const T = w.tab('A'), p = await T.open();
+  await start(p, 'green');
+  for (const si of workIdx(cur(w).exercises[0])) await logSet(p, 0, si, { rpe: 8 });
+  await finish(p, 2);
+  if (p.$('[data-action="dismiss-report"]')) await p.click('[data-action="dismiss-report"]');
+  const id = w.stored().sessions[0].id;
+  await p.click('#tabbar [data-view="history"]');
+  await openRow(p, id);
+  await p.click(`[data-action="edit-session"][data-id="${id}"]`);
+  await p.show(false); await p.show(true);
+  const bytes = w.raw(), raw = JSON.parse(bytes);
+  expect(raw.current && raw.current.phase === 'edit', 'an edit is open', raw.current && raw.current.phase);
+  w.now += 5000; T.reload(); await w.settle(); await w.advance(1500);
+  const p2 = T.page; await p2.show(false); await p2.show(true);
+  const n = p2.writes.filter(x => x.k === KEY).length;
+  expect(n === 0 && w.raw() === bytes, 'the reloaded window writes nothing', { writes: n, same: w.raw() === bytes, startedAt: JSON.parse(w.raw()).current.startedAt });
+});
+// Audit 19, package 11 (app-shell).
+test('A19-P11-01: a button that redraws the screen keeps the keyboard focus, never on a control that took its place (C1P6-03)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open();
+  await p.click('[data-action="checkin"]');
+  const sel = '[data-action="ci"][data-k="sleep"][data-v="2"]', b = p.el(sel); p.focusAs(b); const mark = p.focusLog.length; await p.click(b);
+  const a = p.active, f = p.focusLog.slice(mark);
+  expect(a !== b && a.tagName === 'BUTTON' && a.matches(sel) && a.getAttribute('aria-pressed') === 'true', 'a check-in answer: the focus is on the same answer after the redraw (it fell to the page)', { tag: a.tagName, action: a.dataset && a.dataset.action });
+  expect(f.length === 1 && f[0].opts && f[0].opts.preventScroll === true, 'given without scrolling the page', f.length);
+  for (const k of ['energy', 'motivation']) await p.click(`[data-action="ci"][data-k="${k}"][data-v="5"]`);
+  for (const g of ['legs', 'push', 'hinge']) { const x = p.$(`[data-action="ci"][data-k="g:${g}"][data-v="1"]`); if (x) await p.click(x); }
+  const sub = p.el('[data-action="ci-submit"]'); p.focusAs(sub); await p.click(sub);
+  expect(p.active === p.doc.body, 'a button the redraw takes away leaves the focus on the page, as before', p.active.tagName);
+  await p.click('[data-action="start-session"]'); for (const si of workIdx(cur(w).exercises[0])) await logSet(p, 0, si, { rpe: 8 }); await finish(p, 2);
+  if (p.$('[data-action="dismiss-report"]')) await p.click('[data-action="dismiss-report"]');
+  const id = w.stored().sessions[0].id; await p.click('#tabbar [data-view="history"]'); await openRow(p, id);
+  const del = p.el(`[data-action="delete-session"][data-id="${id}"]`); p.focusAs(del); await p.click(del);
+  const sure = p.$(`[data-action="delete-session"][data-id="${id}"][data-sure]`);
+  expect(!!sure && p.active !== sure && w.stored().sessions.length === 1, 'Delete: the focus is not moved onto the button that confirms it', { sure: !!sure, active: p.active.tagName });
+  await p.click('[data-action="delete-cancel"]'); await p.click('#tabbar [data-view="today"]');
+  const sk = p.el('[data-action="skip-session"]'); p.focusAs(sk); await p.click(sk);
+  expect(p.active === p.doc.body || p.active.textContent === sk.textContent, 'a button that now says something else ("tap again") is not given the focus', p.active.textContent);
+});
+test('A19-P11-02: removing the copy set aside saves again what a full storage refused', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); w.local.set(KEY + '.unreadable', '{"old":');
+  const p = await w.tab('A').open(), ls = p.win.localStorage, setItem = ls.setItem;
+  ls.setItem = () => { throw new Error('QuotaExceededError'); };
+  await skipDay(p);
+  const before = w.raw();
+  expect(!!p.$('#save-bar') && w.stored().sessions.length === 0, 'a refused save: the bar, and nothing stored');
+  ls.setItem = setItem; await w.advance(5000);
+  expect(!!p.$('#save-bar') && w.raw() === before, 'no retry on a timer (decided: a change, a hide and freed room each retry)');
+  await p.click('#tabbar [data-view="settings"]'); await p.click('[data-action="aside-del-confirm"]'); await p.click('[data-action="aside-del"]');
+  expect(!w.local.has(KEY + '.unreadable') && !p.$('#save-bar') && w.stored().sessions.length === 1, 'the copy removed: the skipped day is stored at once and the bar goes', { bar: !!p.$('#save-bar'), n: w.stored().sessions.length });
+});
+test('A19-P11-03: a copy that fails names Save backup file only where that button exists (not on the claude.ai copy)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await p.click('#tabbar [data-view="settings"]'); await p.click('[data-action="export"]');
+  expect(!!p.$('[data-action="share-backup"]') && p.toasted('Copy failed. Use Save backup file instead.'), 'the phone app: the button is there and the message names it', p.toasts);
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const q = await w2.tab('A', { claude: accountOf(new Map(), []) }).open(); await q.click('#tabbar [data-view="settings"]'); await q.click('[data-action="export"]');
+  expect(!q.$('#main [data-action="share-backup"]') && q.toasted('Copy failed. Try again.') && !q.toasts.some(t => /Save backup file/.test(t)), 'the claude.ai copy: no such button, and the message does not send you to it', q.toasts);
+});
+test('A19-P11-04: framed, the page blanks itself, except where the host provides the account store (the claude.ai copy)', async () => {
+  const run = (claude) => { const html = { innerHTML: 'page' }, g = { document: { documentElement: html } }; g.window = g; g.self = g; g.top = {}; if (claude) g.claude = claude; vm.createContext(g); let threw = false; try { CODE[3].runInContext(g); } catch (e) { threw = true; } return { blank: html.innerHTML === '', threw }; };
+  const plain = run(null), fake = run({ use: 'not a function' }), hosted = run({ use() {} });
+  expect(plain.blank && !plain.threw, 'in another site\'s frame: blank, and nothing else runs', plain);
+  expect(fake.blank && !fake.threw, 'a window.claude without the store call does not count', fake);
+  expect(!hosted.blank, 'framed by the host that provides the account store: the page is kept', hosted);
+});
+test('A19-P11-05: two different buttons worked from the keyboard one after the other both act; the same one twice still acts once', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open();
+  const key = async (sel, after) => { await w.advance(after); p.fire(p.el(sel), 'click', { isTrusted: true, detail: 0, clientX: 0, clientY: 0, timeStamp: w.perf }); await w.settle(); }; // Enter or Space on a focused button
+  const on = (sel) => p.el(sel).getAttribute('aria-pressed') === 'true';
+  await p.click('[data-action="checkin"]');
+  const s2 = '[data-action="ci"][data-k="sleep"][data-v="2"]', e4 = '[data-action="ci"][data-k="energy"][data-v="4"]';
+  await key(s2, 500); await key(e4, 150);
+  expect(on(s2) && on(e4), 'a second answer 150 ms after the first is taken (it was dropped as a double tap: a keyboard click is always at 0, 0)', { s2: on(s2), e4: on(e4) });
+  await p.click('[data-action="ci-cancel"]');
+  await key('[data-action="skip-session"]', 500); await key('[data-action="skip-session"]', 100);
+  expect(w.stored().sessions.length === 0 && !!p.$('[data-action="skip-session"]'), 'the same button twice within the guard (a held key) acts once: the two-tap skip is not confirmed', w.stored().sessions.length);
+  await key('[data-action="skip-session"]', 500);
+  expect(w.stored().sessions.length === 1 && w.stored().sessions[0].skipped === true, 'and a deliberate second press confirms it', w.stored().sessions.length);
+  const bare = async (sel) => { await w.advance(600); p.fire(p.el(sel), 'click', { isTrusted: true, detail: 0, clientX: 0, clientY: 0, timeStamp: 0 }); await w.settle(); }; // an event that carries no time: the page's clock is read
+  await bare('[data-action="skip-session"]'); await bare('[data-action="skip-session"]');
+  expect(w.stored().sessions.length === 2, 'two presses 600 ms apart with no time on the event are still two presses', w.stored().sessions.length);
+});
+test('A19-P11-06: Tab stays inside an open sheet (C1P6-04)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 1, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const s1 = workIdx(cur(w).exercises[0])[0]; await p.click(doneBtn(0, s1));
+  const sheet = p.sheet(), btns = sheet.querySelectorAll('button'), first = btns[0], last = btns[btns.length - 1];
+  const tab = (shift) => p.fire(p.active, 'keydown', { key: 'Tab', shiftKey: !!shift });
+  last.focus(); let ev = tab(false);
+  expect(ev.defaultPrevented && p.active === first, 'Tab on the last button goes to the first, not to the page behind', p.active.dataset && p.active.dataset.action);
+  ev = tab(true);
+  expect(ev.defaultPrevented && p.active === last, 'Shift+Tab on the first goes to the last');
+  first.focus(); ev = tab(false);
+  expect(!ev.defaultPrevented && p.active === first, 'Tab on the first is left to the browser');
+  btns[1].focus(); ev = tab(false);
+  expect(!ev.defaultPrevented && p.active === btns[1], 'between them Tab is left to the browser');
+  await p.click('#overlay [data-action="rpe-pick"][data-v="skip"]'); ev = p.fire(p.el(doneBtn(0, s1)), 'keydown', { key: 'Tab' });
+  expect(!p.sheet() && !ev.defaultPrevented, 'with no sheet open Tab is left alone');
+});
+// ---------- Audit 19, package 14: gaps the mutation run over this audit's changes found (dev/mutate.js) ----------
+test('A19-P14-M1: card titles are second-level headings: the folding cards, the past-session form and the layoff card', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
+  const A = w.tab('A'), p = await A.open();
+  const heads = p.$$('#main .fold-top .fold-h').map(h => h.tagName);
+  expect(heads.length > 0 && heads.every(t => t === 'H2'), 'each folding card on Today is headed by an h2', heads);
+  await p.click('[data-action="backfill-open"]');
+  expect(p.$$('#main h2.card-h').map(txtOf).includes('Log a past session'), 'the past-session form too', p.$$('#main h2.card-h').map(txtOf));
+  await p.click('[data-action="backfill-cancel"]');
+  await start(p, 'green'); await finish(p, 2); w.now += 8 * 864e5; A.reload(); await w.settle();
+  const lay = A.page.$$('#main h2.card-h').map(txtOf);
+  expect(lay.some(t => /days since your last session/.test(t)), 'and the layoff card', lay);
+});
+test('A19-P14-M2: a red check-in while a deload suggestion waits, or while pushing on, offers trimmed as the other choice; an easy week is previewed as planned', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, pendingDeload: true });
+  const p = await w.tab('A').open(); await checkin(p, 'red');
+  const t = txtOf(p.$('#main')), b = p.$('[data-action="ci-choice"][data-v="trim"]');
+  expect(/A deload suggestion is waiting, so the alternative is trimmed, not full\./.test(t) && !/Runs trimmed/.test(t), 'the red day\'s text names the waiting suggestion (it is not the green day\'s "Runs trimmed")', t.slice(0, 500));
+  expect(!!b && /^Trimmed/.test(txtOf(b)) && b.getAttribute('aria-pressed') === 'false' && !p.$('[data-action="ci-choice"][data-v="full"]'), 'the other choice is Trimmed, not pressed; As planned is not offered', b && [txtOf(b), b.getAttribute('aria-pressed')]);
+  if (b) await p.click(b);
+  const b2 = p.$('[data-action="ci-choice"][data-v="trim"]'), go = p.$('[data-action="start-session"]');
+  expect(!!b2 && b2.getAttribute('aria-pressed') === 'true' && !!go && go.dataset.mode === 'trim', 'picked: it is the pressed one, and the session would start trimmed', go && go.dataset.mode);
+  const v = new World(); seed(v, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, pushOn: true });
+  const q = await v.tab('A').open(); await checkin(q, 'red');
+  expect(/Pushing on this week, so the alternative is trimmed, not full\./.test(txtOf(q.$('#main'))) && !!q.$('[data-action="ci-choice"][data-v="trim"]'), 'pushing on: the same choice, with its own reason');
+  const u = new World(); seed(u, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, pendingDeload: true, special: { type: 'rest', weeksLeft: 1, resumeDayIdx: 0 } });
+  const r = await u.tab('A').open(), pv = r.$('.pv-time');
+  expect(!!pv && !/Trimmed|Light/.test(pv.textContent), 'an easy week with a suggestion still waiting is previewed as planned', pv && pv.textContent);
+});
+test('A19-P14-M3: the charts: a scale of four steps for any range, weekly readiness dots, shaded weeks fainter than a test week and none off the chart, a session dot sized by its evidence', async () => {
+  const hist = async (mod, spy) => { const undo = chartSpy(spy); try { const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, {}, {}, mod); const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]'); } finally { undo(); } };
+  for (const wt of [280, 290, 300, 310, 320, 330]) {
+    const ticks = []; await hist((st) => weeklySquat(st, 1, wt), { fillText: (t, x) => { if (x === 4) ticks.push(Number(t)); } });
+    expect(ticks.length === 5 && ticks.every(t => t % 5 === 0), `one session of triples at ${wt}: five labels, each a multiple of 5`, ticks);
+  }
+  const radii = async (ready) => { const rs = []; await hist((st) => { weeklySquat(st, 3, 300); st.sessions.forEach((s, i) => { s.week = i + 1; if (ready) s.readiness = { score: 60 + i, color: 'green' }; }); }, { arc: (x, y, r) => { rs.push(r); } }); return rs; };
+  const r0 = await radii(false), r1 = await radii(true), big = (rs) => rs.filter(r => r === 3.5).length;
+  expect(big(r1) - big(r0) === 3, 'three weeks of check-ins add three weekly dots to the readiness chart', { without: big(r0), with: big(r1) });
+  expect(r0.some(r => r > 2.5 && r < 3.5 && r !== 3) || r0.some(r => r > 3.5), 'a session dot of three rated sets is drawn larger than the smallest dot', r0);
+  const shade = async (mod) => { const a = []; await hist(mod, { fillRect() { a.push(CTX2D.globalAlpha); } }); return a; };
+  const a = await shade(kindsOfWeek);
+  expect(a.length === 11 && a.filter(x => x === 0.55).length === 6, 'the two deloads and the easy week are shaded at 0.55 on both charts; the test week and the bands are solid', a);
+  const late = await shade((st) => { kindsOfWeek(st); const s = clone(st.sessions[1]); delete s.readiness; Object.assign(s, { id: 's_late', ts: T0 - 3600e3, date: iso(T0 - 3600e3) }); Object.assign(s.exercises[0], { ex: 'comp_bench', lift: 'bench', name: 'Competition Bench', slotKey: 'bench_primary' }); st.sessions.push(s); });
+  expect(late.length - a.length <= 1, 'a deload week after the last squat session and the last check-in is not shaded on their charts (at most once, on the bench chart)', { before: a.length, after: late.length });
+});
+// ---------- Audit 19, cycle 2 package 1: the chart's last label beside a ring, and a layoff inside a week ----------
+test('A19-C2P1: the last value\'s label sits just under its point when it cannot sit above it, whatever ring is on the chart\'s edge below (C1P14-05)', async () => {
+  const labels = [], dots = [], rings = []; let arc = null;
+  const undo = chartSpy({ fillText: (t, x, y) => { if (x !== 4 && /^\d+$/.test(String(t))) labels.push([x, y]); }, beginPath: () => { arc = null; }, arc: (x, y, r) => { arc = [x, y, r]; }, fill: () => { if (arc && arc[2] === 3.5) dots.push(arc); arc = null; }, stroke: () => { if (arc) rings.push(arc); arc = null; } });
+  try { // ten weeks of hard triples from 345 to 525 (the last the highest, over the 1RM of 600), then only an easy triple at 135 the Monday after
+    const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, {}, { lifts: { squat: { oneRM: 600 }, bench: { oneRM: 255 }, deadlift: { oneRM: 425 } } }, (st) => { weeklySquat(st, 11, 0); st.sessions.forEach((s, i) => s.exercises[0].sets.forEach(x => { x.w = i < 10 ? 345 + 20 * i : 135; if (i === 10) x.rpe = 5; })); });
+    const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
+  } finally { undo(); }
+  const last = dots[dots.length - 1], label = labels[0], ring = rings[0];
+  expect(dots.length === 10 && rings.length === 1 && labels.length === 1, 'ten weekly dots, one ring (the easy triple) and one label', { dots: dots.length, rings: rings.length, labels });
+  if (!last || !label || !ring) return;
+  expect(last[1] < 26 && dots.every(d => d[1] >= last[1]), 'the last weekly dot is the highest and too near the top for a label above it', last);
+  expect(ring[1] > Math.max(...dots.map(d => d[1])) && ring[0] >= label[0] - 6 && ring[0] <= label[0] + 16, 'the ring is on the bottom edge, within the label\'s width', { ring, label });
+  expect(label[1] === last[1] + 16, 'the label is drawn 16 px under its point, not at the foot of the chart under the ring', { label, last });
+});
+test('A19-C2P1: a week started again after a layoff is two points on the readiness chart, as its review read it; a week carried on, or six days apart, is one week still (R1-01)', async () => {
+  // o: week, before (sessions before the gap, 2), act (the layoff card's button: ease or skip), skipDay (the first day after the gap skipped)
+  const run = async (gap, o) => { o = o || {}; const w = new World(); seed(w, { blockIdx: 0, week: o.week || 3, dayIdx: 0, macroPos: 0 }); const A = w.tab('A'); await A.open();
+    const day = async (color, days) => { await start(A.page, color); await finish(A.page, 2); w.now += days * 864e5; A.reload(); await w.settle(); };
+    for (let i = 1; i < (o.before || 2); i++) await day('green', 1);
+    await day('green', gap);
+    if (o.act) await A.page.click(`[data-action="layoff-${o.act}"]`);
+    if (o.skipDay) { await skipDay(A.page); w.now += 864e5; A.reload(); await w.settle(); }
+    await day('red', 1); await day('red', 1);
+    const dots = []; let rects = 0; const undo = chartSpy({ arc: (x, y, r) => { if (r === 3.5) dots.push(y); }, fillRect: () => { rects++; } });
+    try { await A.page.click('#tabbar [data-view="history"]'); } finally { undo(); }
+    const S = w.stored().sessions;
+    return { dots, rects, weeks: S.map(s => s.week).join(), days: S.map(s => s.dayIdx + (s.skipped ? 's' : '')).join(), dayIdx: w.stored().program.dayIdx }; };
+  const a = await run(9, { act: 'ease' });
+  expect(a.weeks === '3,3,3,3' && a.dayIdx === 2, 'nine days off, Ease back in: week 3 starts again (two sessions before, two after, all week 3)', a);
+  expect(a.dots.length === 2 && a.dots[0] < a.dots[1], 'two weekly dots: the green check-ins before the gap, the red ones after', a.dots);
+  const b = await run(6);
+  expect(b.weeks === '3,3,3,3' && b.dots.length === 1, 'six days apart is no layoff: the four check-ins of week 3 are one dot', b);
+  const c = await run(9, { act: 'skip' });
+  expect(c.weeks === '3,3,3,3' && c.days === '0,1,2,3' && c.dayIdx === 0, 'nine days off, Carry on as planned: the week goes on with its third day', c);
+  expect(c.dots.length === 1, 'a week carried on is one dot: its review read the check-ins on both sides of the gap', c.dots);
+  const d = await run(15, { week: 1, act: 'ease' });
+  expect(d.weeks === '1,1,1,1' && d.days === '0,1,0,1', 'fifteen days off in week 1, Ease back in: the block restarts at week 1, the same week again', d);
+  expect(d.dots.length === 2 && d.dots[0] < d.dots[1], 'two weekly dots for the two week 1s', d.dots);
+  const e = await run(9, { act: 'ease', before: 1 });
+  expect(e.days === '0,0,1' && e.dots.length === 2, 'started again after one session (day 1, then day 1 again): two dots', e);
+  const f = await run(9, { act: 'ease', before: 1, skipDay: true });
+  expect(f.days === '0,0s,1,2' && f.dots.length === 2, 'started again after one session with its new day 1 skipped: the skipped day still shows the week began again, two dots', f);
+  const g = await run(9, { week: E.BLOCKS[0].weeks + 1 }), h = await run(2, { week: E.BLOCKS[0].weeks + 1 });
+  expect(g.days === '0,1,2,3' && g.dots.length === 1 && g.rects === h.rects, 'nine days apart inside a deload week (no layoff card): one week still, shaded once on each chart as with two days apart', [g, h]);
+});
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });
 // A test whose promise never settles empties the event loop: node then exits 0 with the later tests never run (C1P5-04).
 let finished = false;
-process.on('exit', () => { if (!finished) { console.log(`FAIL the run stopped inside "${current}": it never settled, and the tests after it did not run`); process.exitCode = 1; } });
+// A rejection nobody handled can arrive after the summary line: the exit code still says the run failed (C1P14-01).
+process.on('exit', () => { if (!finished) { console.log(`FAIL the run stopped inside "${current}": it never settled, and the tests after it did not run`); process.exitCode = 1; } else if (fails) process.exitCode = 1; });
 (async () => {
+  let ran = 0;
   for (const t of TESTS) {
     if (process.env.ONLY && !t.name.includes(process.env.ONLY)) continue;
-    current = t.name; WORLDS = [];
+    current = t.name; WORLDS = []; ran++;
     try { await t.fn(); } catch (e) { fails++; checks++; console.log('FAIL', t.name + ': threw', e && e.stack); }
     const errs = []; for (const w of WORLDS) for (const pg of w.pages) { for (const x of pg.errors) errs.push(`${pg.name}: ${x && x.stack ? x.stack.split('\n').slice(0, 3).join(' | ') : x}`); }
     expect(!errs.length, 'no uncaught error in the app', errs);
   }
+  if (process.env.ONLY && !ran) { fails++; checks++; console.log(`FAIL ONLY=${process.env.ONLY} matches no test's name: nothing ran (C1P14-02)`); }
   finished = true;
   console.log(`${checks} checks, ${fails} failures`);
   process.exitCode = fails ? 1 : 0;

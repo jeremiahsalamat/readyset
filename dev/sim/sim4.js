@@ -2,7 +2,8 @@
 // Fatigue F per lift accrues from each set (reps * (w/true)^3 / 40 * costMult), decays tau 8 d. True max =
 // base * (1 + gains) - lossPerF * F; gains accrue 0.3%/wk only while F < cap. Felt RPE = table RPE + rpePerF * F
 // + noise; reported RPE = felt + bias. Readiness answers, soreness and the post-session rating are driven by F.
-// Usage: node sim4.js <engine.js> <normal|fragile|sturdy|overreach> <variant> [bias] [verbose]
+// Usage: node sim4.js <engine.js> <normal|fragile|sturdy|overreach> <variant> [bias] [verbose] [applyTune preset]
+if (!process.argv[2]) { console.log('Usage: node sim4.js <engine.js> [normal|fragile|sturdy|overreach] [app|wired|yellowLoad|stop|trend|autoLight|upSlow|allowRiseOnly|all] [bias] [verbose] [applyTune preset]'); process.exit(2); }
 require(require('path').resolve(process.argv[2])); const E = globalThis.Engine;
 const profile = process.argv[3] || 'normal', variant = process.argv[4] || 'app', bias = Number(process.argv[5] || 0), verbose = process.argv[6] === 'verbose';
 let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -18,7 +19,7 @@ const PF = {
   overreach: { rpePerF: 1.6, lossPerF: 0.10, gain: 0.003, cap: 0.6, costMult: 2.5 },
 };
 const pf = PF[profile] || PF.normal;
-// Variants. 'app' = engine as app.js wires it today (no mesoSessions, dial not applied, week filter keeps deload
+// Variants. 'app' = the engine as app.js wired it when this model was in use (no mesoSessions, dial not applied, week filter keeps deload
 // sessions). 'wired' = engine fully wired (mesoSessions passed, dial applied, week filter drops deload sessions and
 // sessions before an inserted deload). Others are proposals on top of 'wired'.
 const V = {

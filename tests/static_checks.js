@@ -38,6 +38,11 @@ expect(/\(\$\('#dock'\) \|\| \$\('#app'\) \|\| document\.body\)\.appendChild\(el
 expect(/\(\$\('#app'\) \|\| document\.body\)\.appendChild\(t\)/.test(appCode), 'the toast is added to #app');
 expect(/el\.id = 'timer'/.test(appCode) && /data-action="timer-add"/.test(appCode) && /data-action="timer-stop"/.test(appCode) && appCode.includes("const FAST = '#tabbar button, #timer button';"), 'the rest bar keeps its id and buttons (fast tap, flash)');
 expect(/window\.addEventListener\('scroll', resyncPage/.test(app) && /visualViewport\.addEventListener\('resize'/.test(app), 'a page left panned is put back');
+// A19 C1P6-01: Chromium's own scroll anchoring fought the warm-up fold spacer (#foldpad): it moved scrollTop when the spacer went,
+// the page snapped to the top and the next tap landed a row off. The app holds the tapped row itself (holdAnchor).
+expect(/overflow-anchor:\s*none/.test(rule('#scroller')), '#scroller turns the browser\'s scroll anchoring off (A19 C1P6-01)');
+// A19 C1P6-02: "Remove sets" is drawn last in its footer, after Swap, and "Done" keeps its width, so it does not move sideways.
+expect(/<span class="foot-tools">.*data-action="swap".*data-action="edit-sets"/.test(appCode) && /\.foot-tools \[data-action="edit-sets"\] \{ min-width: [\d.]+em; \}/.test(css), 'Remove sets is the footer\'s last control and keeps its width as Done (A19 C1P6-02)');
 expect(/function resyncPage\(\) \{\s*try \{\s*if \(fieldFocused\(\)\) return;/.test(app), 'the resync never fights a focused field');
 expect((app.match(/setProperty\('--sab'/g) || []).length === 1 && app.includes("setProperty('--sab', '8px')"), 'the only size the script sets is the 8px home-bar gap (it only removes padding)');
 
@@ -81,8 +86,8 @@ expect(!app.includes("writeText(raw).catch(() => {}); toast('Copied');") && app.
 expect(app.includes("(s.skippedSlots || []).includes(e.slotKey) ? 'skipped' : 'not done'") && !app.includes(".join(', ') || '<span class=\"muted\">skipped</span>'"), 'History tells a skipped slot from an exercise not done');
 // The layoff card names the block a restart goes back to (in an easy or deload week "this block" was unclear).
 expect(app.includes("`restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter`") && !app.includes("'restart this block at week 1"), 'the layoff card names the block it restarts');
-// Log a past session starts in the mode Today previews (renderToday's planMode): light in a two-red week, trimmed while pushing on.
-expect(app.includes("ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full' };") && app.includes("return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full';") && app.includes('const planMode = planModeNow(pos);'), 'Log a past session defaults to the mode Today previews');
+// Log a past session starts in the mode Today previews (renderToday's planMode): light in a two-red week, trimmed while pushing on or with a deload suggestion unanswered (A19 C1P5-D02).
+expect(app.includes("ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : pushingOn() ? 'trim' : 'full' };") && app.includes("return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : pushingOn() ? 'trim' : 'full';") && app.includes('function pushingOn() { const P = state.program; return !!(P.pushOn || P.pendingDeload); }') && app.includes('const planMode = planModeNow(pos);'), 'Log a past session defaults to the mode Today previews');
 
 // ---------- The display name ----------
 const NAME_FILES = ['src/app.js', 'src/appcore.js', 'src/engine.js', 'src/sanitize.js', 'src/body.html', 'build.py', 'README.md', 'PROGRAM_GUIDE.md'];
@@ -204,6 +209,29 @@ expect(/(^|\n)details\.session-item \{[^}]*content-visibility:\s*auto;[^}]*conta
   && /main\.classList\.add\('cv-all'\);[\s\S]{0,300}scrollToY\([\s\S]{0,200}requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => main\.classList\.remove\('cv-all'\)\)\)/.test(app),
   'History rows use content-visibility (44px held), and a jump to a row lays them all out for two frames');
 
+// ---------- Audit 19, package 9 ----------
+// C1P9-01: a placeholder takes the muted token; the browser's own grey read 3.75:1 on a dark field ("e.g. 315", the notes box).
+expect(/(^|\n)input::placeholder, textarea::placeholder \{ color: var\(--muted\); opacity: 1; \}/.test(css), 'placeholders use the muted token in both themes');
+// C1P9-02: a field's outline is 3:1 against every background a field sits on, in both themes (it was 2.98:1 on a logged row).
+{
+  const lum = (h) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const themes = [(/(^|\n):root \{([\s\S]*?)\n\}/.exec(css) || [])[2] || '', (/(^|\n):root\[data-theme="dark"\] \{([\s\S]*?)\n\}/.exec(css) || [])[2] || ''];
+  const tok = (blk, n) => (new RegExp('--' + n + ': *(#[0-9a-f]{6})').exec(blk) || [])[1];
+  const weak = []; themes.forEach((blk, i) => { for (const n of ['surface', 'surface-2', 'bg']) { const f = tok(blk, 'field-line'), b = tok(blk, n); if (!f || !b || ratio(f, b) < 3) weak.push((i ? 'dark ' : 'light ') + n); } });
+  expect(weak.length === 0, 'field outlines are at least 3:1 on the card, a logged row and the page' + (weak.length ? ': under on ' + weak.join(', ') : ''));
+}
+// C1P9-03: nothing moves or pulses outside the prefers-reduced-motion: no-preference blocks (the swipe slide, the chevron turn and
+// the rest bar's pulse ran with Reduce Motion on).
+{
+  const calm = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  const moving = calm.match(/\b(transition|animation):(?!\s*none)[^;}]*/g) || [];
+  expect(calm.length < css.length && moving.length === 0, 'every transition and animation sits under prefers-reduced-motion: no-preference' + (moving.length ? ': ' + moving.join(' | ') : ''));
+}
+// C1P9-04: a card's title is an h2 (Program, History and Settings began at h3, and Today went from h1 to h3); it keeps the h3 look.
+expect(app.includes("foldHead(id, title, closed, o.sum, 'h2')") && !/<h3>(Deload suggested|\$\{gap\} days since|Log a past session)/.test(app) && (app.match(/<h2 class="card-h">/g) || []).length === 3
+  && /(^|\n)h3, h2\.fold-h, h2\.card-h \{ font-size: 1\.15rem;/.test(css), 'card titles are h2 with the h3 look, so no view skips a heading level');
+
 // Pairs of scripts in, for each pair whether the two have the same syntax tree out (acorn inside Node, see below).
 const TREE = "const a=require('internal/deps/acorn/acorn/dist/acorn');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const t=JSON.parse(s).map(c=>JSON.stringify(a.parse(c,{ecmaVersion:'latest',sourceType:'script'}),(k,v)=>k==='start'||k==='end'?undefined:v));process.stdout.write(JSON.stringify(t.map((x,i)=>i%2?null:x===t[i+1])))});";
 
@@ -255,6 +283,22 @@ if (has('docs/index.html') && has('docs/manifest.webmanifest') && has('readyset.
   const inline = [...idx.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   expect(inline.length >= 5 && inline.every((c, i) => parses(c, 'docs/index.html script ' + (i + 1))), 'every inline script of the built page parses');
   expect(parses(sw, 'docs/sw.js'), 'the built service worker parses');
+  // A19 C1P12-02: only build.py itself checked the page's script hashes, and nothing checked that the files the worker
+  // stores, the manifest names and the page links are built: a wrong hash is a blank app, a missing file a worker that never installs.
+  { const cspT = (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(idx) || [])[1] || '';
+    const hashes = inline.map(c => "'sha256-" + require('crypto').createHash('sha256').update(c, 'utf8').digest('base64') + "'");
+    expect(hashes.length > 0 && hashes.every(h => cspT.includes(h)) && (cspT.match(/'sha256-/g) || []).length === hashes.length && !/<script\s/.test(idx) && !/script-src[^;]*'unsafe/.test(cspT),
+      "every inline script of the built page has its hash in the page's CSP, which allows no other script");
+    const pngSize = (f) => { try { const b = fs.readFileSync(path.join(ROOT, 'docs', f)); return b.slice(0, 8).toString('hex') === '89504e470d0a1a0a' && b.slice(12, 16).toString('latin1') === 'IHDR' ? b.readUInt32BE(16) + 'x' + b.readUInt32BE(20) : ''; } catch (e) { return ''; } };
+    const assets = ((/ASSETS = \[([^\]]*)\]/.exec(sw) || [])[1] || '').split(',').map(a => a.trim().replace(/^'\.\/|'$/g, '')).filter(Boolean);
+    const linked = [...idx.matchAll(/<link rel="(?:manifest|apple-touch-icon|icon)" href="\.\/([^"]+)"/g)].map(m => m[1]);
+    const icons = man && Array.isArray(man.icons) ? man.icons : [];
+    const named = [...new Set([...assets, ...linked, ...icons.map(i => i.src)])];
+    const missing = named.filter(f => !has('docs/' + f));
+    const wrong = named.filter(f => /\.png$/.test(f) && !missing.includes(f)).filter(f => { const n = (/icon-(\d+)\.png$/.exec(f) || [])[1], ic = icons.find(i => i.src === f); return pngSize(f) !== n + 'x' + n || (ic && ic.sizes !== pngSize(f)); });
+    expect(assets.length === 4 && linked.length === 3 && icons.length === 2 && missing.length === 0 && wrong.length === 0,
+      'every file the worker stores, the manifest names and the page links is built, each icon a PNG of its stated size' + (missing.length || wrong.length ? ': ' + missing.concat(wrong).join(', ') : ''));
+  }
   // The build leaves out comments, indentation and blank lines (build.py strip_js, strip_css): each built script
   // must have its source's syntax tree, template text included, and the built style its source's rules. The
   // parser is the one inside Node (acorn, reached with --expose-internals); a Node without it skips with a note.

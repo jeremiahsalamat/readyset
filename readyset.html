@@ -17,7 +17,7 @@
 --warn: #8a6400; --warn-soft: #fbf0cc;
 --bad: #c73a32;  --bad-soft: #fbe0de; --bad-ink: #ad2f28;
 --on-good: #ffffff; --on-bad: #ffffff;
---field-line: #87909d;
+--field-line: #808996;
 --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
 --body: "Barlow", "Helvetica Neue", Arial, system-ui, sans-serif;
 --radius: 10px;
@@ -48,8 +48,10 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.4; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button, .tabbar, .pill, .set .n, .timer, .seg, .chips { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, select, textarea { font-size: max(16px, 1em); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: .01em; }
-h1 { font-size: 2rem; } h2 { font-size: 1.45rem; } h3 { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+h1 { font-size: 2rem; } h2 { font-size: 1.45rem; }
+h3, h2.fold-h, h2.card-h { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
 p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -59,7 +61,7 @@ button { cursor: pointer; }
 .small { font-size: .875rem; }
 .tiny { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
 #app { height: 100%; display: flex; flex-direction: column; overflow: hidden; padding-top: env(safe-area-inset-top, 0px); background: var(--bg); position: relative; }
-#scroller { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; display: flex; flex-direction: column; }
+#scroller { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; display: flex; flex-direction: column; }
 .topbar { flex: none; padding-top: 10px; padding-bottom: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; max-width: 680px; width: 100%; margin: 0 auto; }
 .topbar .brand { font-family: var(--display); font-weight: 700; font-size: 1.35rem; letter-spacing: .02em; }
 .topbar .brand span { color: var(--accent); }
@@ -108,7 +110,7 @@ select.btn.sm { min-height: 44px; }
 .btnrow .btn { flex: 1; }
 [data-action="setup-finish"] { white-space: nowrap; }
 .seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 4px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 2px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.1; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .seg button[aria-pressed="true"] small { color: var(--accent-fg); }
@@ -123,6 +125,8 @@ select.btn.sm { min-height: 44px; }
 .pill.red { background: var(--bad-soft); color: var(--bad-ink); border-color: transparent; }
 .pill.accent { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.sq { border-radius: 2px; }
+.chart-key { gap: 6px 14px; }
 .ex { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .ex-head { padding: 12px 14px 8px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ex-head .name { font-family: var(--display); font-size: 1.3rem; font-weight: 700; line-height: 1.1; }
@@ -130,9 +134,9 @@ select.btn.sm { min-height: 44px; }
 .ex-note { padding: 0 14px 8px; font-size: .9rem; color: var(--muted); }
 .sets { display: flex; flex-direction: column; }
 .set { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 60px 46px; align-items: center; gap: 6px; padding: 7px 10px 7px 12px; border-top: 1px solid var(--line); min-height: 52px; position: relative; overflow: hidden; touch-action: pan-y; }
-.set > *:not(.swipe-del) { transform: translateX(var(--sx, 0px)); transition: transform .18s ease; }
+.set > *:not(.swipe-del) { transform: translateX(var(--sx, 0px)); }
 .set.swiping > *:not(.swipe-del) { transition: none; }
-.set .swipe-del { position: absolute; top: 0; bottom: 0; right: calc(-84px - var(--sx, 0px)); width: 84px; border: 0; background: var(--bad); color: var(--on-bad); font-family: var(--display); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; justify-content: center; transition: right .18s ease; }
+.set .swipe-del { position: absolute; top: 0; bottom: 0; right: calc(-84px - var(--sx, 0px)); width: 84px; border: 0; background: var(--bad); color: var(--on-bad); font-family: var(--display); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; justify-content: center; }
 .set.swiping .swipe-del { transition: none; }
 .set .swipe-del:active { filter: brightness(.9); }
 .set.is-warm { min-height: 46px; padding-block: 4px; }
@@ -156,6 +160,7 @@ select.btn.sm { min-height: 44px; }
 .session-tools { margin: -4px 0 -2px; flex-wrap: nowrap; }
 .session-tools .small { min-width: 0; }
 .foot-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.foot-tools [data-action="edit-sets"] { min-width: 7.6em; }
 .set .del { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--bad); background: var(--bad-soft); color: var(--bad); display: inline-flex; align-items: center; justify-content: center; }
 .set .del svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; }
 .set .del:active { opacity: .7; }
@@ -188,7 +193,7 @@ select.btn.sm { min-height: 44px; }
 .warm span { background: var(--surface-2); border-radius: 6px; padding: 2px 8px; }
 details > summary::-webkit-details-marker { display: none; }
 details > summary { cursor: pointer; list-style: none; position: relative; padding-right: 26px; }
-details > summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; }
+details > summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 .sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; overscroll-behavior: contain; touch-action: none; }
 .sheet { background: var(--surface); width: 100%; max-width: 680px; border-radius: 16px 16px 0 0; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 12px; max-height: 85%; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
@@ -203,7 +208,6 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 .timer .t-sub { font-family: var(--body); font-size: .7rem; font-weight: 600; opacity: .85; overflow: hidden; text-overflow: ellipsis; }
 .timer .t-btns { display: flex; gap: 6px; flex: none; }
 .timer button { background: transparent; border: 1px solid currentColor; color: inherit; border-radius: 999px; padding: 8px 11px; min-height: 44px; font-size: .88rem; font-family: var(--body); font-weight: 600; }
-.timer.flash { animation: timer-flash .45s ease-in-out 6; }
 @keyframes timer-flash { 50% { box-shadow: 0 0 0 6px var(--good-soft), var(--shadow); } }
 td input[type=number] { font-size: 1rem; min-height: 44px; }
 .timer.over { background: var(--good); color: var(--on-good); }
@@ -264,6 +268,10 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .pt-pos { display: inline-block; text-align: center; }
 .pt-pos::after { content: attr(data-w); display: block; height: 0; overflow: hidden; visibility: hidden; }
 .empty { text-align: center; color: var(--muted); padding: 20px 10px; }
+.post-est { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 10px; align-items: center; margin: 10px 0 2px; }
+.post-est .cap { grid-column: 1 / -1; }
+.post-est b { font-family: var(--display); font-size: 1.15rem; }
+.post-est .pill { justify-content: center; }
 .callout { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: .92rem; }
 .callout.good { border-color: var(--good); } .callout.warn { border-color: var(--warn); } .callout.bad { border-color: var(--bad); }
 .update-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px max(var(--gutter), env(safe-area-inset-right, 0px)) 8px max(var(--gutter), env(safe-area-inset-left, 0px)); background: var(--accent-soft); color: var(--fg); font-size: .9rem; border-bottom: 1px solid var(--line); }
@@ -273,7 +281,13 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .steps { display: flex; gap: 6px; }
 .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
 .steps i.on { background: var(--accent); }
-@media (prefers-reduced-motion: no-preference) { .set, .btn, .seg button { transition: background-color .15s ease, color .15s ease, opacity .1s ease; } }
+@media (prefers-reduced-motion: no-preference) {
+.set, .btn, .seg button { transition: background-color .15s ease, color .15s ease, opacity .1s ease; }
+.set > *:not(.swipe-del) { transition: transform .18s ease; }
+.set .swipe-del { transition: right .18s ease; }
+details > summary::after { transition: transform .15s ease; }
+.timer.flash { animation: timer-flash .45s ease-in-out 6; }
+}
 @media (max-width: 359px) {
 :root { --gutter: 10px; }
 .card { padding: 12px; }
@@ -284,7 +298,7 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .warm-sum { grid-template-columns: 22px 1fr auto; padding-left: 8px; }
 .ex-head, .ex-note, .ex-foot { padding-left: 10px; padding-right: 10px; }
 .topbar .pos { font-size: .85rem; }
-.seg button small { font-size: .6875rem; letter-spacing: .02em; }
+.seg button small { font-size: .6875rem; letter-spacing: 0; }
 .hist-row { grid-template-columns: minmax(0, 1fr) 40px 86px; gap: 6px; }
 .hist-row .pill { font-size: .6875rem; letter-spacing: .02em; }
 .session-tools .small { display: none; }
@@ -617,7 +631,7 @@ r = r || {};
 const s = (v) => { const n = Number(v); return (Number.isFinite(n) ? Math.min(5, Math.max(1, n)) - 1 : 2) / 4; };
 const score = 100 * (0.30 * s(r.sleep) + 0.25 * s(r.energy) + 0.25 * (1 - s(r.soreness)) + 0.20 * s(r.motivation));
 const color = score >= TUNE.readiness.green ? 'green' : score >= TUNE.readiness.yellow ? 'yellow' : 'red';
-return { score: Math.round(score), color };
+return { score: Math.round(score + 1e-9), color }; // + 1e-9: an exact x.5 rounds up whatever the float sum made of it (57.5 read 57 from some answers, 58 from others)
 }
 function sorenessFromGroups(g) {
 const m = Math.max(g.legs || 1, g.push || 1, g.hinge || 1);
@@ -683,7 +697,7 @@ const exId = resolveExercise(state, slot, block, rest);
 const ex = EX[exId];
 const lift = ex.tm ? (slot.tm || ex.tm) : null;
 const schemeRole = slot.role === 'accessory' && ex.tm ? 'secondary' : slot.role;
-const heavyBlock = block.id !== 'build' && !rest; // heavy triples and singles earn +60 s on the main lift
+const heavyBlock = block.id !== 'build' && !rest && !isDeload && (isTest || mode !== 'light'); // heavy triples and singles earn +60 s on the main lift; a deload week's and a light session's sets are not heavy
 const item = { slotKey: slot.key, ex: exId, name: exerciseName(state, exId), role: slot.role, lift, load: ex.load, optional: !!slot.optional, cue: ex.cue || null, sets: [],
 rest: slot.role === 'primary' ? S.restPrimary + (heavyBlock ? 60 : 0) : slot.role === 'secondary' ? S.restSecondary : S.restAccessory };
 if (isTest && slot.role === 'primary') {
@@ -734,9 +748,11 @@ const w = barRound(intended, bar, inc, S.plates);
 const oneRM = state.lifts[lift].oneRM * ex.mult;
 const pct1rm = oneRM > 0 ? w / oneRM : 1;
 let reps = base.reps;
-if (w > intended * 1.1 && oneRM > 0) { const want = Math.max(8, plannedRPE(Math.min(1, intended / oneRM), base.reps)); while (reps > 3 && plannedRPE(pct1rm, reps) > want) reps--; }
+const planRpe = oneRM > 0 ? plannedRPE(Math.min(1, intended / oneRM), base.reps) : 10, nearFail = (r) => r >= 9.5 && r >= planRpe + 1;
+if (w > intended && oneRM > 0 && (w > intended * 1.1 || nearFail(plannedRPE(pct1rm, reps)))) { const want = Math.max(8, planRpe); while (reps > 3 && plannedRPE(pct1rm, reps) > want) reps--; }
 const rpe = plannedRPE(pct1rm, reps);
 if (rpe >= 9.5 && w === bar && w > intended) item.note = 'The empty bar is near your max here: keep two reps in reserve, or pin a dumbbell variation in Program.';
+else if (w > intended && nearFail(rpe)) item.note = 'The nearest weight your plates make is heavy for this plan: keep two reps in reserve.';
 const plusOk = mode === 'full' && !isDeload && !isTest && !rest && block.plus > 0 && slot.role === 'primary';
 const dl = lift === 'deadlift'; // at most one bonus rep, with a rep held back: 6s were chosen over 8s because the erectors pay for reps
 const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, block.plus) : block.plus, Math.floor(expectedRIR(pct1rm, reps) - (dl ? 1 : 0)) - 1)) : 0;
@@ -907,7 +923,7 @@ if (!lb) { if (sessionEstimate(sess, lift, cur, { minRpe: 4, clamp: [0.5, 1.5] }
 const over = lb.est > cur * K.upFastAt;
 L.lbHits = over ? (L.lbKey === sess.date ? (L.lbHits || 1) : (L.lbHits || 0) + 1) : 0; L.lbKey = sess.date;
 if (over && L.lbHits >= 2 && !crushed && L.upKey !== weekKey) {
-const next = Math.max(minMax(state), capRound(Math.min(lb.est, cur * K.upMax), cur, cur * K.upMax, cur));
+const next = Math.max(minMax(state), capRound(lb.est, cur, cur * K.upMax, cur)); // capRound holds the rise to the cap, or to one step for a light max
 if (next > cur) { applyTM(state, lift, next); L.upKey = weekKey; L.lbHits = 0; log.push(`${names[lift]} 1RM ${cur} -> ${next} (easy sets, but they show at least ${Math.round(lb.est)}).`); continue; }
 }
 if (L.easyKey !== sess.date) { L.easyRun = (L.easyRun || 0) + 1; L.easyKey = sess.date; }
@@ -929,7 +945,7 @@ if (raw < cur * K.downAt && sureDown && (r.conf >= 1 || L.est < cur * K.downAt))
 next = Math.max(r.conf >= 1 ? raw : L.est, cur * K.downMax, floor);
 how = `today's sets read about ${Math.round(raw)}; heavier sets re-check it`;
 } else if (!crushed && !missed && L.upKey !== weekKey && ((L.est > cur * K.upAt && r.conf >= 1 && r.n >= 2) || (est > cur * K.upFastAt && r.conf >= 1.5 && r.confHigh > 0))) {
-next = Math.min(Math.max(L.est, est > cur * K.upFastAt ? est : 0), cur * K.upMax);
+next = Math.max(L.est, est > cur * K.upFastAt ? est : 0); // capRound below holds it to the cap, or to one step when 2.5% of the max is under half a step (a max of 50 lb or less never moved)
 how = `your sets estimate about ${Math.round(Math.max(L.est, est))}`;
 }
 next = how ? Math.max(minMax(state), capRound(next, cur, cur * K.upMax, Math.max(cur * K.downMax, floor))) : cur; // a max typed off the 2.5 grid is not 'changed' by rounding alone
@@ -961,13 +977,14 @@ if (s.post && s.post.difficulty === 4) crushed++;
 for (const e of s.exercises) {
 if (!e.lift || e.role === 'accessory' || !EX[e.ex] || EX[e.ex].mult < 0.8) continue; // RDL, OHP and the like do not speak for the lift
 const work = e.sets.filter(x => x.kind === 'work' && x.done);
-if (!work.length) continue;
+const opMiss = e.sets.filter(x => x.kind === 'single' && x.done && missedSet(x)).length; // a missed opener is missed reps too; the fatigue stop then leaves no working set to read
+if (!work.length && !opMiss) continue;
 const missed = work.filter(missedSet).length;
 const deltas = work.filter(x => Number.isFinite(x.rpe) && x.rpeTarget != null && !((x.actualReps != null ? x.actualReps : x.reps) > x.reps + 8) && !(x.manualW && x.actualW != null && x.w > 0 && x.actualW < x.w * 0.97))
 .map(x => { const got = x.actualReps != null ? x.actualReps : x.reps; return x.rpe + (missedSet(x) ? 0 : Math.max(0, Math.min(10 - x.rpe, x.reps - got))) - Math.min(Math.max(0, got - x.reps), Math.max(x.plus || 0, 2)) - x.rpeTarget; });
 const rpeDelta = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : 0;
 const g = EX[e.ex].group === 'push' ? 'push' : EX[e.ex].group === 'legs' ? 'legs' : 'hinge';
-per[e.lift].push({ role: e.role, missed, rpeDelta, rated: deltas.length, difficulty: s.post ? s.post.difficulty : 2, soreness: s.soreness ? s.soreness[g] : null, light: s.mode === 'light' });
+per[e.lift].push({ role: e.role, missed: missed + opMiss, rpeDelta, rated: deltas.length, difficulty: s.post ? s.post.difficulty : 2, soreness: s.soreness ? s.soreness[g] : null, light: s.mode === 'light' });
 }
 }
 const names = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
@@ -998,9 +1015,8 @@ if (score >= TUNE.review.add && !lastWeek) {
 const ceil = (P.runCeil && P.runCeil[lift] != null) ? P.runCeil[lift] : 2;
 const soft = why.includes('main sets on target') && !why.includes('session rated easy') && !why.includes('felt easier than planned');
 const addedLastWeek = P.lastAddWeek && P.lastAddWeek[lift] === P.week - 1;
-const hypo = { setAdj: setAdj[lift] + 1, week: P.week + 1 };
 const all = Object.assign({}, setAdj, { [lift]: setAdj[lift] + 1 });
-const underCeil = setAdj[lift] < ceil, underCap = weeklySetsWith(state, lift, hypo) <= cap;
+const underCeil = setAdj[lift] < ceil, underCap = blockMaxSets(state, lift, setAdj[lift] + 1, P.week + 1) <= cap; // every week left in the block, not only the next (C1P3-01)
 let inTime = blockMaxMinutesWith(state, setAdj, all) <= TUNE.sessionCapMin;
 let accBack = false;
 if (!inTime && setAdj.acc > 0 && underCeil && underCap && !(soft && addedLastWeek)) { const noAcc = Object.assign({}, all, { acc: setAdj.acc - 1 }); if (blockMaxMinutesWith(state, setAdj, noAcc) <= TUNE.sessionCapMin) { inTime = true; accBack = true; } }
@@ -1117,6 +1133,11 @@ for (const e of s.exercises) if (e.lift === lift && EX[e.ex].mult >= 0.8) n += e
 }
 return n;
 }
+function blockMaxSets(state, lift, adj, fromWeek) {
+const weeks = BLOCKS[state.program.blockIdx].weeks; let m = 0;
+for (let w = Math.min(fromWeek, weeks); w <= weeks; w++) m = Math.max(m, weeklySetsWith(state, lift, { setAdj: adj, week: w, noSpecial: true }));
+return m;
+}
 function mesoReview(state, mesoSessions, isTestBlock) {
 const log = [], upd = {};
 const names = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
@@ -1127,9 +1148,10 @@ return { oneRM: upd, log };
 for (const lift of ['squat', 'bench', 'deadlift']) {
 let best = 0, clean = true, anyData = false, failW = Infinity, topW = 0, topMade = 0, topEasy = 0;
 for (const s of mesoSessions) {
+if (s && s.skipped && !s.isDeload && !s.isRest && DAYS[s.dayIdx] && DAYS[s.dayIdx].slots.some(q => q.role === 'primary' && q.tm === lift)) clean = false; // a skipped main-lift day is planned reps not done
 if (!s || s.skipped || s.isDeload || s.isRest || (s.mode === 'light' && !(isTestBlock && s.isTest))) continue;
 for (const e of s.exercises) {
-if (e.lift !== lift || EX[e.ex].mult !== 1 || e.role !== 'primary') continue;
+if (e.lift !== lift || !EX[e.ex] || EX[e.ex].mult !== 1 || e.role !== 'primary') continue; // an exercise id this version does not know is not read (it used to throw)
 if (e.cut > 0 || (e.sets || []).some(x => x.kind === 'work' && !x.done)) clean = false; // a set cut or left undone is a planned rep not done (guide: Training Max)
 for (const x of e.sets || []) {
 if (!x.done || x.kind === 'warm') continue;
@@ -1161,9 +1183,9 @@ if (isTestBlock && best > 0) best = Math.max(best, topMade);
 else if (isTestBlock && topMade > cur) best = topMade; // singles with no RPE prove a floor: they can raise the max, not lower it
 if (isTestBlock && topEasy > topW && best < cur && failW === Infinity) best = cur; // a heavier single felt easy: a lighter line cannot lower the max
 if (isTestBlock && best > 0) { next = Math.min(cur * capUp, Math.max(cur * 0.95, best)); bounds = [cur * capUp, cur * 0.95]; how = next >= cur ? (fromMiss ? (best > cur * capUp ? 'capped at +12%, under the single that did not go up' : 'just under the single that did not go up') : 'from your test single') : fromMiss ? (best < cur * 0.95 ? 'a missed test single, at most 5% down' : 'a missed test single') : 'test came in under the old max'; } // the reason names the miss only when the miss set the number
+else if (flagged && !(isTestBlock && state.settings.autoCalibrate !== false)) { next = cur * 0.975; how = 'flagged twice, easing off'; } // a calibration-off rule: with calibration on, the Peak weeks' flags already lowered the max. Ahead of the rise: the best single reading of a block that ended flagged twice is no reason to add weight
 else if (best >= cur * 1.01) { next = Math.min(best, cur * capUp); bounds = [cur * capUp, cur]; how = 'estimated from your logged sets'; }
 else if (clean && !flagged && !isTestBlock) { next = cur + (lift === 'bench' ? 2.5 : 5); how = 'clean block, small bump'; }
-else if (flagged && !(isTestBlock && state.settings.autoCalibrate !== false)) { next = cur * 0.975; how = 'flagged twice, easing off'; } // a calibration-off rule: with calibration on, the Peak weeks' flags already lowered the max
 next = how ? Math.max(minMax(state), bounds ? capRound(next, cur, bounds[0], bounds[1]) : roundTo(next, 2.5)) : cur;
 if (isTestBlock && failW < Infinity && failW > topMade && next > cur && next >= failW) { next = Math.max(cur, floorTo(failW - 1e-6, 2.5)); how = 'just under the single that did not go up'; } // a rise never reaches a single that did not go up (rounding a reading just under the miss would land on it, and the one-step rise puts a max under 50 lb on it)
 if (isTestBlock && how && next < topMade) { next = topMade; if (next > cur) how = 'from your test single'; } // a rise is then the made single's; a drop it only softened keeps its own reason
@@ -1188,7 +1210,9 @@ function nextBlockIdx(state) {
 const P = state.program;
 if (P.nextBlockOverride != null) {
 const i = P.nextBlockOverride; P.nextBlockOverride = null;
-if (BLOCKS[i]) { P.variantSet = 'A'; const mp = MACRO.findIndex(m => m.block === BLOCKS[i].id); if (mp >= 0) P.macroPos = mp; return i; }
+if (BLOCKS[i]) { // the block just run, chosen again, takes its other variation set (variations rotate once per block)
+P.variantSet = (i === P.blockIdx && P.variantSet === 'A' && BLOCKS[i].variationB) ? 'B' : 'A';
+const mp = MACRO.findIndex(m => m.block === BLOCKS[i].id && m.variant === P.variantSet); if (mp >= 0) P.macroPos = mp; return i; }
 }
 let pos = (Number.isInteger(P.macroPos) ? P.macroPos : -1) + 1;
 const endMacro = () => { const rough = (P.macroRough || 0) >= 2 || (P.stallRest || 0) >= 2; P.special = { type: 'rest', weeksLeft: rough ? 2 : 1, resumeDayIdx: 0, macroEnd: true }; P.macroRough = 0; P.stallRest = 0; };
@@ -1239,6 +1263,7 @@ for (const k of ['squat', 'bench', 'deadlift']) state.lifts[k].floorRM = state.l
 markReplayBase(state);
 const nb = BLOCKS[P.blockIdx], start = nb.test ? {} : ((state.learned[nb.id]) || {});
 P.setAdj = { squat: start.squat || 0, bench: start.bench || 0, deadlift: start.deadlift || 0, acc: 0 };
+if (!nb.test) for (const k of ['squat', 'bench', 'deadlift']) while (P.setAdj[k] > 0 && blockMaxSets(state, k, P.setAdj[k], 1) > capFor(state, k)) P.setAdj[k] -= 1; // a remembered count never starts a block past its phase ceiling
 const zero = { squat: 0, bench: 0, deadlift: 0, acc: 0 };
 for (let guard = 0; guard < 9 && blockMaxMinutesWith(state, zero, P.setAdj, 1) > TUNE.sessionCapMin; guard++) { const k = ['squat', 'bench', 'deadlift'].filter(x => P.setAdj[x] > 0).sort((a, b) => P.setAdj[b] - P.setAdj[a])[0]; if (!k) break; P.setAdj[k] -= 1; }
 if (!nb.test) for (const k of ['squat', 'bench', 'deadlift']) if (P.setAdj[k]) {
@@ -1314,12 +1339,13 @@ if (BLOCKS[P.blockIdx].test) { P.blockIdx = blockIndex('strength'); P.macroPos =
 P.week = 1; P.dayIdx = 0; P.setAdj = { squat: 0, bench: 0, deadlift: 0, acc: 0 }; P.flags = { squat: 0, bench: 0, deadlift: 0 }; P.layoffPct = -0.05; cut(0.05);
 lines.push(`${days} days off: the ${BLOCKS[P.blockIdx].name} block restarts at week 1, maxes 5% lower and the first week 5% lighter.`);
 } else {
-P.week = 1; P.dayIdx = 0; P.macroPos = 0; P.variantSet = 'A'; P.blockIdx = blockIndex('build'); P.setAdj = { squat: 0, bench: 0, deadlift: 0, acc: 0 }; P.flags = { squat: 0, bench: 0, deadlift: 0 }; P.layoffPct = 0; cut(0.10);
+P.week = 1; P.dayIdx = 0; P.macroPos = 0; P.variantSet = 'A'; P.blockIdx = blockIndex('build'); P.setAdj = { squat: 0, bench: 0, deadlift: 0, acc: 0 }; P.flags = { squat: 0, bench: 0, deadlift: 0 }; P.layoffPct = 0; P.macroRough = 0; P.stallRest = 0; cut(0.10); // a new macro: the abandoned one's rough blocks and stall break do not carry over
 lines.push(`${days} days off: starting again from Build week 1 with maxes 10% lower (sets this easy read them back slowly: raise them by hand if the weights feel light).`);
 }
 if (days >= 14) {
 const b = BLOCKS[P.blockIdx], start = b.test ? {} : ((state.learned || {})[b.id] || {});
-P.runCeil = {}; for (const k of ['squat', 'bench', 'deadlift']) { P.runCeil[k] = b.test ? 0 : Math.min(3, (start[k] || 0) + 1); state.lifts[k].macroEst = null; state.lifts[k].stallRun = 0; }
+P.runCeil = {}; for (const k of ['squat', 'bench', 'deadlift']) { P.runCeil[k] = b.test ? 0 : Math.min(3, (start[k] || 0) + 1); P.setAdj[k] = Math.min(0, start[k] || 0); state.lifts[k].macroEst = null; state.lifts[k].stallRun = 0; } // a restart drops the earned sets, never a remembered cut
+P.loadAdj = { squat: 0, bench: 0, deadlift: 0 }; // as at any block start (calibration off: an earned jump would cancel the lighter first week)
 P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {};
 }
 markReplayBase(state);
@@ -1328,7 +1354,7 @@ return lines;
 function applyTune(name) {
 const presets = {
 strictDeload: { deload: { redsBlock: 3, lightsBlock: 3, calibDropsLift: 2, readinessLow: 50 } },
-laxDeload: { deload: { redsBlock: 99, lightsBlock: 99, calibDropsLift: 99, calibDropPct: 9, readinessLow: 0 } },
+laxDeload: { deload: { redsBlock: 99, lightsBlock: 99, calibDropsLift: 99, calibDropPct: 9, readinessLow: 0, readinessAbs: 0, readinessVeryLow: 0 } }, // the readiness signal is the level under readinessAbs / readinessVeryLow now: readinessLow alone no longer switched it off
 gentleCorrection: { correction: { firstSetWeight: 0.35, firstSetHardWeight: 0.35, floor: 0.88 } },
 fullCorrection: { correction: { firstSetWeight: 1.0 } },
 noStop: { correction: { stopOver: 99 } },
@@ -1392,7 +1418,7 @@ const prev = exItem.prevW, confirmed = done.some(x => x.okW === w) || exItem.pre
 if (prev > 0 && !confirmed && Math.abs(w - prev) > 20 && (w > prev * 2 || w < prev / 2)) return { weight: prev, msg: 'kept', suspect: w };
 const top = exItem.repRange[1], bottom = exItem.repRange[0];
 const reps = done.filter(x => x.w === w).map(x => (x.actualReps != null ? x.actualReps : x.reps)); // only the sets at the weight progressed: a heavier set falling short says nothing about it
-const inc = exItem.load === 'db' ? state.settings.dbIncrement : 5;
+const inc = exItem.load === 'db' ? (state.settings.dbIncrement > 0 ? state.settings.dbIncrement : 5) : 5;
 const planned = exItem.sets.filter(x => x.kind !== 'warm').length + (exItem.cut || 0); // a set left undone or cut is a set not made at the top
 if (done.filter(x => x.kind !== 'warm').length >= planned && reps.every(r => r >= top)) return { weight: w + inc, msg: `+${inc}` };
 if (reps.some(r => r < bottom)) return { weight: Math.max(inc, w - inc), msg: `-${inc}` };
@@ -1469,12 +1495,12 @@ if (!slotKey) return null;
 const sets = (Array.isArray(get(e, 'sets')) ? get(e, 'sets') : []).slice(0, 40).map(sanitizeSet).filter(Boolean);
 const role = oneOf(get(e, 'role'), ['primary', 'secondary', 'accessory'], 'accessory');
 const lift = oneOf(get(e, 'lift'), LIFTS, null);
-const rr = get(e, 'repRange');
+const rr = get(e, 'repRange'), rrLo = Array.isArray(rr) ? int(rr[0], 1, 50, 10) : 0; // the lift is the catalog's own for that exercise; a rep range never runs backwards
 const out = {
-slotKey, ex: exId, name: (stored && knownName(exId, get(e, 'name'))) || E.exerciseName(state, exId), role, lift: ex.tm ? lift : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
+slotKey, ex: exId, name: (stored && knownName(exId, get(e, 'name'))) || E.exerciseName(state, exId), role, lift: ex.tm && lift ? ex.tm : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
 rest: int(get(e, 'rest'), 15, 900, 90), pctTM: numOrNull(get(e, 'pctTM'), 0, 2), rpeTarget: numOrNull(get(e, 'rpeTarget'), 1, 10), plannedW: numOrNull(get(e, 'plannedW'), 0, 2000),
 target: numOrNull(get(e, 'target'), 0, 2000), est: numOrNull(get(e, 'est'), 0, 3000), hitFloor: bool(get(e, 'hitFloor')), cut: int(get(e, 'cut'), 0, 20, 0), autoCut: int(get(e, 'autoCut'), 0, 20, 0),
-repRange: Array.isArray(rr) && rr.length === 2 ? [int(rr[0], 1, 50, 10), int(rr[1], 1, 50, 13)] : null,
+repRange: Array.isArray(rr) && rr.length === 2 ? [rrLo, Math.max(rrLo, int(rr[1], 1, 50, 13))] : null,
 needsWeight: bool(get(e, 'needsWeight')), startHint: ex.startHint || null, adjNote: str(get(e, 'adjNote'), 240, null) || null, note: str(get(e, 'note'), 240, null) || null,
 autoStopped: bool(get(e, 'autoStopped')), fold: oneOf(get(e, 'fold'), ['open', 'closed'], undefined),
 };
@@ -1528,7 +1554,8 @@ const phase = oneOf(get(s, 'phase'), ['lift', 'post', 'cardio', 'edit'], null);
 if (!phase && get(s, 'pk') === 1) for (const e of out.exercises) for (const x of e.sets) if (x.done) { if (x.actualW == null) x.actualW = x.w; if (x.actualReps == null) x.actualReps = x.reps; }
 if (!phase) for (const e of out.exercises) for (const x of e.sets) { x.autoW = false; if (!e.repRange) x.autoReps = false; } // only unticking in an open session reads these; an edit re-derives reps on rep-range sets
 if (phase) {
-out.phase = phase; out.startedAt = num(get(s, 'startedAt'), 0, 4e12, Date.now()); out.finishedAt = numOrNull(get(s, 'finishedAt'), 0, 4e12);
+out.phase = phase; if (phase !== 'edit') out.startedAt = num(get(s, 'startedAt'), 0, 4e12, Date.now()); // an edit has no clock: a start time made up on every load would differ from the bytes stored
+out.finishedAt = numOrNull(get(s, 'finishedAt'), 0, 4e12);
 out.cardioMin = int(get(s, 'cardioMin'), 0, 600, 0); out.estMinutes = int(get(s, 'estMinutes'), 0, 600, 0);
 out.setLightRest = bool(get(s, 'setLightRest'));
 out.lastEi = int(get(s, 'lastEi'), 0, 11, null);
@@ -1602,7 +1629,7 @@ const SP = get(P, 'special');
 p.special = isObj(SP) && (get(SP, 'type') === 'rest' || get(SP, 'type') === 'deload') ? Object.assign({ type: get(SP, 'type'), weeksLeft: int(get(SP, 'weeksLeft'), 1, 4, 1), resumeDayIdx: int(get(SP, 'resumeDayIdx'), 0, 3, 0) }, get(SP, 'macroEnd') === true ? { macroEnd: true } : {}) : null;
 const nbo = get(P, 'nextBlockOverride'); p.nextBlockOverride = nbo == null ? null : int(nbo, 0, E.BLOCKS.length - 1, null);
 p.pendingDeload = bool(get(P, 'pendingDeload')); p.lightRestOfWeek = bool(get(P, 'lightRestOfWeek')); p.pushOn = bool(get(P, 'pushOn'));
-p.volumeDial = int(get(P, 'volumeDial'), -2, 2, 0); p.blockClean = get(P, 'blockClean') !== false; p.readinessBase = numOrNull(get(P, 'readinessBase'), 0, 100);
+p.volumeDial = int(get(P, 'volumeDial'), E.TUNE.dial.min, E.TUNE.dial.max, 0); p.blockClean = get(P, 'blockClean') !== false; p.readinessBase = numOrNull(get(P, 'readinessBase'), 0, 100);
 const CD = isObj(get(P, 'calibDrops')) ? get(P, 'calibDrops') : {};
 p.calibDrops = {}; for (const k of LIFTS) { const n = int(get(CD, k), 0, 50, 0); if (n) p.calibDrops[k] = n; }
 const FB = get(P, 'fatigueBase'); p.fatigueBase = {};
@@ -1662,7 +1689,7 @@ if (d.lastReport) d.lastReport.lines = d.lastReport.lines.map(l => { const k = r
 const U = trusted ? get(raw, 'undo') : null;
 if (isObj(U) && typeof get(U, 'snap') === 'string' && get(U, 'snap').length < 400000) {
 let ok = false; try { const sn = JSON.parse(get(U, 'snap')); ok = isObj(sn) && isObj(get(sn, 'program')); } catch (e) { ok = false; }
-d.undo = ok ? { label: str(get(U, 'label'), 100, 'Undo'), snap: get(U, 'snap'), removeSessionId: idStr(get(U, 'removeSessionId'), null), restoreSession: sanitizeSession(get(U, 'restoreSession'), d) } : null;
+d.undo = ok ? { label: str(get(U, 'label'), 100, 'Undo') || 'Undo', snap: get(U, 'snap'), removeSessionId: idStr(get(U, 'removeSessionId'), null), restoreSession: sanitizeSession(get(U, 'restoreSession'), d) } : null;
 if (d.undo && !d.undo.removeSessionId) delete d.undo.removeSessionId;
 if (d.undo && !d.undo.restoreSession) delete d.undo.restoreSession;
 } else d.undo = null;
@@ -1845,7 +1872,8 @@ root.AppCore = { compactSession, packer, pack, packState, touchSession, isoOf, n
 <script>
 (function () {
 'use strict';
-try { if (window.top !== window.self) { document.documentElement.innerHTML = ''; return; } } catch (e) { document.documentElement.innerHTML = ''; return; }
+const hosted = (() => { try { return !!(window.claude && typeof window.claude.use === 'function'); } catch (e) { return false; } })();
+try { if (window.top !== window.self && !hosted) { document.documentElement.innerHTML = ''; return; } } catch (e) { document.documentElement.innerHTML = ''; return; }
 const E = window.Engine;
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2267,7 +2295,7 @@ return `<${tag} class="fold-h"><button class="fold-head" data-action="card-fold"
 }
 function foldCard(id, title, body, o) {
 o = o || {}; const closed = isFolded(id, o.closed);
-return `<section class="card fold${closed ? ' closed' : ''}" data-fold="${id}"${o.dom ? ` id="${o.dom}"` : ''}><div class="fold-top">${foldHead(id, title, closed, o.sum, 'h3')}${o.tools || ''}</div><div class="fold-body"${closed ? ' inert' : ''}><div class="fold-inner">${body}</div></div></section>`;
+return `<section class="card fold${closed ? ' closed' : ''}" data-fold="${id}"${o.dom ? ` id="${o.dom}"` : ''}><div class="fold-top">${foldHead(id, title, closed, o.sum, 'h2')}${o.tools || ''}</div><div class="fold-body"${closed ? ' inert' : ''}><div class="fold-inner">${body}</div></div></section>`;
 }
 function setCardFold(sec, closed) {
 sec.classList.toggle('closed', closed); folds[sec.dataset.fold] = closed;
@@ -2304,9 +2332,17 @@ if (sc.scrollTop + dy <= -1) { const p = document.createElement('div'); p.id = '
 if (Math.abs(dy) >= 1) sc.scrollTop += dy;
 }
 { const sc = document.getElementById('scroller'); if (sc) sc.addEventListener('scroll', () => { const p = document.getElementById('foldpad'); if (!p || !p.nextElementSibling) return; const n = p.nextElementSibling, t = n.getBoundingClientRect().top; p.remove(); const h = t - n.getBoundingClientRect().top; if (sc.scrollTop >= h) sc.scrollTop -= h; else $('#main').prepend(p); }, { passive: true }); } // the spacer goes, unseen, once you have scrolled past it (its height comes off the scroll: the first card's margin moves with it); the next redraw rebuilds #main without it
+const KEY_ATTRS = ['action', 'ei', 'si', 'k', 'v', 'id', 'lift', 'stop', 'edit', 'dir', 'calc', 'p', 'd', 'cardio', 'backfill', 'w', 'mode', 'i', 'sure', 'view'];
+function focusKey(el) {
+if (!el || el.tagName !== 'BUTTON' || !el.getAttribute('data-action')) return null;
+let sel = 'button';
+for (const n of KEY_ATTRS) { const v = el.getAttribute('data-' + n); if (v == null) sel += `:not([data-${n}])`; else if (/["\\\n\]]/.test(v)) return null; else sel += `[data-${n}="${v}"]`; }
+return { sel, text: el.textContent };
+}
 function render() {
 const main = $('#main');
 const lostField = fieldFocused() && main.contains(document.activeElement); // the rebuild removes it: no focusout follows
+const refocus = main.contains(document.activeElement) ? focusKey(document.activeElement) : null;
 if (lostField) resyncSoon();
 if (!state.setupDone) { showChrome(false); $('#pos').textContent = 'Setup'; main.innerHTML = renderSetup(); return; }
 showChrome(true);
@@ -2319,6 +2355,7 @@ main.innerHTML = (view === 'today' && !state.current ? renderStorageWarn() : '')
 if (view === 'history') drawCharts(); // before the anchor below: an undrawn canvas has a different height
 syncFoldAll(); syncUpdateBar();
 if (anchor) { holdAnchor(); anchor = null; }
+if (refocus && !ui.sheet && document.activeElement === document.body) { const l = main.querySelectorAll(refocus.sel); if (l.length === 1 && l[0].textContent === refocus.text && !l[0].disabled) try { l[0].focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
 if (view === 'today' && state.current && state.current.phase === 'cardio' && state.current.cardioRun) tickCardio(); // self-schedules; no animation frame needed, so it also starts while the page is hidden
 }
 function draft() {
@@ -2358,7 +2395,7 @@ if (step === 1) return `
       ${LIFTS.map(l => `
         <div class="stack">
           <div class="row between"><span class="label" style="font-weight:600">${LIFTNAME[l]} 1RM</span><button class="btn sm quiet" data-action="setup-calc" data-lift="${l}" aria-label="${LIFTNAME[l]} 1RM: ${d.calc[l] ? 'hide the set' : 'work it out from a set'}">${d.calc[l] ? 'hide' : 'from a set'}</button></div>
-          <div class="row"><label class="f" style="flex:1"><span class="tiny">lb</span><input id="d-${l}" type="number" inputmode="decimal" aria-label="${LIFTNAME[l]} 1RM in lb" data-draft="${l}" value="${esc(d[l])}" placeholder="e.g. 315"></label></div>
+          <div class="row"><label class="f" style="flex:1"><span class="tiny">lb</span><input id="d-${l}" type="number" inputmode="decimal" aria-label="${LIFTNAME[l]} 1RM in lb" data-draft="${l}" value="${esc(d[l])}" placeholder="e.g. ${{ squat: 315, bench: 225, deadlift: 365 }[l]}"></label></div>
           ${d.calc[l] ? `<div class="row small" style="align-items:flex-end">
             <label class="f" style="flex:1">Weight<input id="c-w-${l}" type="number" inputmode="decimal" data-calc="${l}:w" value="${esc(d.calc[l].w || '')}"></label>
             <label class="f" style="flex:1">Reps<input id="c-r-${l}" type="number" inputmode="numeric" data-calc="${l}:r" value="${esc(d.calc[l].r || '')}"></label>
@@ -2425,7 +2462,10 @@ if (!b.deload) return ask ? 'Peak has no deload week: take an easy week (half se
 const next = P.week >= b.weeks;
 return ask ? `Deload this week? ${next ? 'The next block follows.' : 'The block resumes afterwards.'}` : `Best to deload now; ${next ? 'the next block follows' : 'the block resumes afterwards'}.`;
 }
-function planModeNow(pos) { const P = state.program; return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full'; }
+function planModeNow(pos) { const P = state.program; return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : pushingOn() ? 'trim' : 'full'; }
+function pushingOn() { const P = state.program; return !!(P.pushOn || P.pendingDeload); }
+function pushWhy() { return state.program.pushOn ? 'while you push on past a deload suggestion' : 'while a deload suggestion waits for your answer'; }
+function deloadWhy() { const l = state.log.find(x => x && /^Fatigue is stacking up \(/.test(x.msg)), m = l && /^Fatigue is stacking up \((.+)\)\. /.exec(l.msg); return m ? `Fatigue is stacking up: ${esc(m[1])}.` : 'Fatigue stacked up in your weekly review (see Program).'; }
 function renderToday() {
 if (state.current) {
 if (state.current.phase === 'lift' || state.current.phase === 'edit') return renderSession();
@@ -2440,13 +2480,13 @@ const planMode = planModeNow(pos);
 const plan = E.buildSession(state, planMode);
 const last = lastSession();
 let html = '';
-if (P.pendingDeload && !lightWk) html += `<div class="card"><h3>Deload suggested</h3><p>Fatigue stacked up in your weekly review (see Program). ${deloadEffect(false)}${state.lastReport && state.lastReport.lines.some(l => /^Volume dial [-+]?\d/.test(l)) ? ' The volume dial has stepped down either way.' : ''}</p><div class="btnrow"><button class="btn primary" data-action="deload-now">Deload this week</button><button class="btn" data-action="deload-later">Push on</button></div></div>`;
+if (P.pendingDeload && !lightWk) html += `<div class="card"><h2 class="card-h">Deload suggested</h2><p>${deloadWhy()} ${deloadEffect(false)} Until you choose, sessions run trimmed, as Push on runs them.${state.lastReport && state.lastReport.lines.some(l => /^Volume dial [-+]?\d/.test(l)) ? ' The volume dial has stepped down either way.' : ''}</p><div class="btnrow"><button class="btn primary" data-action="deload-now">${E.BLOCKS[P.blockIdx].deload ? 'Deload this week' : 'Easy week now'}</button><button class="btn" data-action="deload-later">Push on</button></div></div>`;
 if (P.lightRestOfWeek) html += `<div class="callout warn">The rest of this week runs light after two red check-ins. It still counts.</div>`;
 else if (P.pushOn && !lightWk) html += `<div class="callout warn">Pushing on past a deload suggestion: no bonus reps or earned sets, loads 2.5% down. Still heavy? "Deload now" is in Program.</div>`;
 const newest = newestSessionDate(), gap = newest ? daysBetween(newest, todayISO()) : 0;
 if (window.AppCore.layoffOffer(gap, layoffHandled(newest).tier, pos)) {
-const what = gap < 14 ? (pos.isTest ? 'one more heavy week 5% lighter, then the test' : 'repeat this week 5% lighter, earned sets cleared') : gap < 21 ? `restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter` : gap < 42 ? `restart ${E.BLOCKS[P.blockIdx].test ? 'the last Strength block' : `the ${E.BLOCKS[P.blockIdx].name} block`} at week 1, maxes 5% lower, first week 5% lighter` : 'restart at Build week 1, maxes 10% lower (raise them by hand if the weights feel light)';
-html += `<div class="card"><h3>${gap} days since your last session</h3><p>Old loads after a layoff are how people get hurt. The rule for this gap: ${what}.</p>
+const what = gap < 14 ? (pos.isTest ? 'one more heavy week 5% lighter, then the test' : `${P.dayIdx > 0 ? 'this week starts again' : 'the coming week runs'} 5% lighter, earned sets cleared`) /* as layoffAdjust words it: on day 1 nothing is repeated (A19 C1P7-01) */ : gap < 21 ? `restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter` : gap < 42 ? `restart ${E.BLOCKS[P.blockIdx].test ? 'the last Strength block' : `the ${E.BLOCKS[P.blockIdx].name} block`} at week 1, maxes 5% lower, first week 5% lighter` : 'restart at Build week 1, maxes 10% lower (raise them by hand if the weights feel light)';
+html += `<div class="card"><h2 class="card-h">${gap} days since your last session</h2><p>Old loads after a layoff are how people get hurt. The rule for this gap: ${what}.</p>
         <div class="btnrow"><button class="btn primary" data-action="layoff-ease">Ease back in</button><button class="btn" data-action="layoff-skip">Carry on as planned</button></div></div>`;
 }
 if (state.backupOffer && !Store.db && state.settings.backupOffer) html += `<div class="callout row between offer-bar"><span>Back up this session? <span class="muted small">(${backupSizeText()})</span></span><span class="row nowrap" style="gap:6px"><button class="btn sm primary" data-action="share-backup">Save backup</button><button class="btn sm quiet icon" data-action="offer-dismiss" aria-label="Not now">✕</button></span></div>`;
@@ -2475,7 +2515,9 @@ return html;
 }
 function renderReport() {
 if (!state.lastReport) return '';
-const repKey = state.lastReport.title + '|' + state.lastReport.lines.length, lines = mergeHolds(state.lastReport.lines), many = lines.length > 3 && ui.reportAll !== repKey;
+const HOLD = /: holding\b|, holding\.|holding to let it settle|recovering well, holding|1RM held\b|: peaking, sets stay|^Maxes calibrate every session, so no reset/;
+const merged = mergeHolds(state.lastReport.lines), lines = merged.filter(l => !HOLD.test(l)).concat(merged.filter(l => HOLD.test(l)));
+const repKey = state.lastReport.title + '|' + state.lastReport.lines.length, many = lines.length > 3 && ui.reportAll !== repKey;
 const foldKey = state.lastReport.title + '|' + state.lastReport.lines.join('\n');
 if (folds._report !== foldKey) { folds._report = foldKey; delete folds['today-report']; saveFolds(); } // a new report always opens
 const cls = (l) => l.includes('-1 set') || l.includes('easing') || /^Fatigue is stacking up|: flagged \(|^Volume dial -\d|Training Max drops|already at the fewest sets|did not move for two macros/.test(l) || /(\d+(?:\.\d+)?) -> (\d+(?:\.\d+)?)/.test(l) && Number(RegExp.$2) < Number(RegExp.$1) ? 'warn' : l.includes('+1 set') || l.includes('->') || /^A clean block|^Volume dial (back )?up/.test(l) ? 'good' : '';
@@ -2486,7 +2528,7 @@ function renderBackfill(plan) {
 const b = ui.backfill;
 if (!b) return '';
 const fixed = backfillFixed();
-return `<div class="card"><h3>Log a past session</h3>
+return `<div class="card"><h2 class="card-h">Log a past session</h2>
       <p class="small muted">Logs <b>${esc(plan.dayName)}</b>, the next planned session, on the date you pick. It counts like any other.</p>
       <div class="${fixed ? 'stack' : 'grid2'}"><label class="f">Date<input id="bf-date" type="date" value="${esc(b.date)}" max="${todayISO()}" min="${backfillMin()}" data-backfill="date"></label>
       ${fixed ? `<p class="small muted">Logged as planned: ${fixed === 'easy week' ? 'an' : 'a'} ${fixed} runs as written.</p>` : `<label class="f">How it was run<select id="bf-mode" data-backfill="mode">${['full', 'trim', 'light'].map(m => `<option value="${m}" ${b.mode === m ? 'selected' : ''}>${E.MODES[m].label}</option>`).join('')}</select></label>`}</div>
@@ -2559,17 +2601,17 @@ const plan = E.buildSession(state, c.choice || r.mode);
 const explain = pos.isTest ? `Test week: a test stays as planned; readiness is just recorded.${r.color === 'red' ? ' On a red day, testing another day is the better call.' : ''}`
 : lightWeek ? `${pos.isRest ? 'Easy week' : 'Deload week'}: already as light as it gets, so readiness is just recorded.${r.color === 'red' ? ' If you feel wrecked, rest today and keep this session.' : ''}`
 : state.program.lightRestOfWeek ? 'Runs light: the rest of this week is light after two red check-ins.'
-: state.program.pushOn && r.color !== 'red' ? 'Runs trimmed while you push on past a deload suggestion: no bonus reps or earned sets, loads 2.5% down.'
+: pushingOn() && r.color !== 'red' ? `Runs trimmed ${pushWhy()}: no bonus reps or earned sets, loads 2.5% down.`
 : r.color === 'green' ? `Loads and sets as planned.${plan.exercises.some(e => e.sets.some(x => x.plus > 0)) ? ' A + on the first set means bonus reps if it moves well.' : ''}`
 : r.color === 'yellow' ? 'Trimmed: loads 2.5% down, no bonus reps or earned sets. Same reps, same planned sets.'
-: `A light session (fewer sets, lighter loads) clears fatigue better than a day off or grinding through.${state.program.pushOn ? ' Pushing on this week, so the alternative is trimmed, not full.' : ''}`;
+: `A light session (fewer sets, lighter loads) clears fatigue better than a day off or grinding through.${pushingOn() ? `${state.program.pushOn ? ' Pushing on this week' : ' A deload suggestion is waiting'}, so the alternative is trimmed, not full.` : ''}`;
 return `<div class="card">
         <div class="row between"><h2>Readiness ${r.score}</h2><span class="pill ${r.color}">${r.color === 'green' ? 'Good to go' : r.color === 'yellow' ? 'So-so' : 'Rough day'}</span></div>
         <p>${explain}</p>
         ${r.color === 'red' && lightWeek ? `<button class="btn block" data-action="ci-rest">Rest today, keep this session for next time</button>` : ''}
         ${r.color === 'red' && !lightWeek ? `<div class="seg wrap">
             <button data-action="ci-choice" data-v="light" aria-pressed="${c.choice === 'light'}">Light session<small>recommended</small></button>
-            ${state.program.lightRestOfWeek ? '' : `<button data-action="ci-choice" data-v="${state.program.pushOn ? 'trim' : 'full'}" aria-pressed="${c.choice === (state.program.pushOn ? 'trim' : 'full')}">${state.program.pushOn ? 'Trimmed' : 'As planned'}<small>if it's not fatigue</small></button>`}
+            ${state.program.lightRestOfWeek ? '' : `<button data-action="ci-choice" data-v="${pushingOn() ? 'trim' : 'full'}" aria-pressed="${c.choice === (pushingOn() ? 'trim' : 'full')}">${pushingOn() ? 'Trimmed' : 'As planned'}<small>if it's not fatigue</small></button>`}
           </div>
           <button class="btn block" data-action="ci-rest">Rest today, keep this session for next time</button>` : ''}
         <h3>${esc(plan.dayName)}</h3>${previewTime(plan, c.choice || r.mode)}${previewPlan(plan)}
@@ -2593,7 +2635,7 @@ if (!c.sleep || !c.energy || !c.motivation || !c.groups.legs || (c.askGroups && 
 const soreness = E.sorenessFromGroups(c.groups);
 const r = E.readinessScore({ sleep: c.sleep, energy: c.energy, soreness, motivation: c.motivation });
 r.answers = { sleep: c.sleep, energy: c.energy, motivation: c.motivation, groups: Object.assign({}, c.groups) };
-r.mode = state.program.lightRestOfWeek ? 'light' : r.color === 'green' ? (state.program.pushOn ? 'trim' : 'full') : r.color === 'yellow' ? 'trim' : 'light';
+r.mode = state.program.lightRestOfWeek ? 'light' : r.color === 'green' ? (pushingOn() ? 'trim' : 'full') : r.color === 'yellow' ? 'trim' : 'light';
 const pos = E.positionLabel(state);
 const lightWeek = pos.isDeload || pos.isRest || pos.isTest;
 if (lightWeek) r.mode = 'full';
@@ -2656,6 +2698,25 @@ addLog(`Skipped ${pos.day.name}.`);
 afterSession(s.id);
 save(); render();
 }
+function modeWhy(s) {
+if (s.phase === 'edit' || s.isDeload || s.isRest || s.isTest) return '';
+const col = s.readiness && s.readiness.color;
+if (s.mode === 'light') return (s.forcedLight ? 'Light today: the rest of this week runs light after two red check-ins.' : `Light today${col === 'red' ? ' after a rough check-in' : ''}: fewer sets, lighter loads. It clears fatigue better than a day off or grinding through.`) + (s.setLightRest ? ' A second red check-in this week, so the rest of the week runs light too.' : '');
+if (s.mode === 'trim') return `Trimmed today${pushingOn() && col !== 'red' ? ' ' + pushWhy() : col === 'yellow' ? ' after a so-so check-in' : col === 'red' ? ' by your choice on a rough day' : ''}: loads 2.5% down, no bonus reps or earned sets. Same reps, same planned sets.`;
+return '';
+}
+function lastTime(s, e) {
+for (let i = state.sessions.length - 1; i >= 0; i--) {
+const p = state.sessions[i]; if (p.skipped || p.isDeload || p.isRest || p.id === s.id) continue;
+const pe = (p.exercises || []).find(x => x.ex === e.ex && !(p.skippedSlots || []).includes(x.slotKey));
+const sets = pe ? (pe.sets || []).filter(x => x.done && x.kind !== 'warm') : [];
+if (!sets.length) continue;
+const groups = [];
+for (const x of sets) { const w = x.actualW != null ? x.actualW : x.w, r = x.actualReps != null ? x.actualReps : x.reps, g = groups[groups.length - 1]; if (g && g.w === w) g.reps.push(r); else groups.push({ w, reps: [r] }); }
+return `Last time, ${fmtDate(p.date)}${p.mode === 'light' ? ' (light)' : ''}: ${groups.map(g => `${g.w != null ? g.w + '\u00a0×\u00a0' : ''}${g.reps.join(', ')}`).join(' · ')}`;
+}
+return '';
+}
 function renderSession() {
 const s = state.current;
 const doneSets = s.exercises.reduce((n, e) => n + (s.skippedSlots.includes(e.slotKey) ? 0 : e.sets.filter(x => x.done && x.kind !== 'warm').length), 0);
@@ -2668,7 +2729,7 @@ if (editing) html += `<div class="card"><label class="f">Date<input id="edit-dat
       <label class="f"><span>Watts <span class="opt">(optional)</span></span><input id="edit-watts" type="number" inputmode="numeric" value="${s.cardio && s.cardio.watts ? s.cardio.watts : ''}" placeholder="${esc(state.settings.cardioWatts)}" data-edit="watts"></label></div>
       <div class="q"><span class="label">Overall, that session was</span><div class="seg wrap">${[1, 2, 3, 4].map(v => `<button data-action="post-diff" data-v="${v}" aria-pressed="${!!s.post && s.post.difficulty === v}">${DIFF[v]}</button>`).join('')}</div></div>
       <p class="small muted">Retype, tick or untick any set. Saving re-reads the block's maxes if this session is in the current block.</p></div>`;
-for (const n of (Array.isArray(s.planNotes) ? s.planNotes : [])) html += `<div class="callout">${esc(n)}</div>`;
+for (const n of (Array.isArray(s.planNotes) ? s.planNotes : []).concat(modeWhy(s) || [])) html += `<div class="callout">${esc(n)}</div>`;
 const live = (e) => !s.skippedSlots.includes(e.slotKey) && e.sets.some(x => !x.done);
 const lastEi = ui.lastEi != null ? ui.lastEi : (Number.isInteger(s.lastEi) ? s.lastEi : null);
 const cur = lastEi != null && s.exercises[lastEi] && live(s.exercises[lastEi]) ? lastEi : s.exercises.findIndex(live);
@@ -2697,7 +2758,7 @@ const nextW = nextSet ? (nextSet.actualW != null ? nextSet.actualW : nextSet.w) 
 const swaps = editing ? [] : E.swapOptions(state, e.slotKey).filter(x => x !== e.ex);
 html += `<section class="ex" data-ei="${ei}">
         <div class="ex-head"><div><div class="name">${esc(e.name)}</div>
-          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${e.repRange[0]}–${e.repRange[1]} reps; all at ${e.repRange[1]} adds weight` : ''}</div></div>
+          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${e.repRange[0]}–${e.repRange[1]} reps; all at ${e.repRange[1]} adds weight` : ''}</div>${(lt => lt ? `<div class="meta num">${esc(lt)}</div>` : '')(editing ? '' : lastTime(s, e))}</div>
           <div class="ex-tools">${skipped ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Undo skip: ${esc(e.name)}">Undo skip</button>` : ''}${skipped ? '' : `<button class="fold-btn" data-action="ex-fold" data-ei="${ei}" data-v="closed" aria-expanded="true" aria-label="Fold ${esc(e.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`}</div></div>
         ${e.cue ? `<div class="ex-note">${esc(e.cue)}</div>` : ''}${e.note ? `<div class="ex-note">${esc(e.note)}</div>` : ''}
         ${e.adjNote && !editing ? `<div class="ex-note adj">${esc(e.adjNote)}</div>` : ''}
@@ -2706,7 +2767,7 @@ html += `<section class="ex" data-ei="${ei}">
         ${skipped ? '' : renderSets(e, ei, ei === cur && !editing ? e.sets.findIndex(x => !x.done) : -1)}
         ${skipped ? '' : `<div class="ex-foot">
           ${e.load === 'bar' && nextW ? `<span class="plates">Next work set <b>${nextW}</b> = ${esc(plateText(nextW))}</span>` : e.load === 'bar' && first && first.w ? `<span class="plates">All work sets done</span>` : e.needsWeight ? `<span class="small muted">${esc(e.startHint || 'Enter a working weight')}</span>` : '<span></span>'}
-          <span class="foot-tools">${ui.lastDeleted && ui.lastDeleted.sid === s.id && ui.lastDeleted.ei === ei ? `<button class="btn sm primary" data-action="undo-del" data-ei="${ei}" aria-label="Undo delete: ${esc(e.name)}">Undo delete</button>` : ''}${e.optional && !(ui.editSets && ui.editSets[ei]) ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Skip ${esc(e.name)}">Skip</button>` : ''}<button class="btn sm ${ui.editSets && ui.editSets[ei] ? 'primary' : ''}" data-action="edit-sets" data-ei="${ei}" aria-label="${ui.editSets && ui.editSets[ei] ? 'Done removing sets' : 'Remove sets'}: ${esc(e.name)}">${ui.editSets && ui.editSets[ei] ? 'Done' : 'Remove sets'}</button>${swaps.length && !(ui.editSets && ui.editSets[ei]) ? `<select class="btn sm" data-action="swap" data-ei="${ei}" aria-label="Swap ${esc(e.name)}"><option value="">Swap…</option>${swaps.map(x => `<option value="${x}">${esc(E.exerciseName(state, x))}</option>`).join('')}</select>` : ''}</span>
+          <span class="foot-tools">${ui.lastDeleted && ui.lastDeleted.sid === s.id && ui.lastDeleted.ei === ei ? `<button class="btn sm primary" data-action="undo-del" data-ei="${ei}" aria-label="Undo delete: ${esc(e.name)}">Undo delete</button>` : ''}${e.optional && !(ui.editSets && ui.editSets[ei]) ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Skip ${esc(e.name)}">Skip</button>` : ''}${swaps.length && !(ui.editSets && ui.editSets[ei]) ? `<select class="btn sm" data-action="swap" data-ei="${ei}" aria-label="Swap ${esc(e.name)}"><option value="">Swap…</option>${swaps.map(x => `<option value="${x}">${esc(E.exerciseName(state, x))}</option>`).join('')}</select>` : ''}<button class="btn sm ${ui.editSets && ui.editSets[ei] ? 'primary' : ''}" data-action="edit-sets" data-ei="${ei}" aria-label="${ui.editSets && ui.editSets[ei] ? 'Done removing sets' : 'Remove sets'}: ${esc(e.name)}">${ui.editSets && ui.editSets[ei] ? 'Done' : 'Remove sets'}</button></span>
         </div>`}
         ${!skipped && e.load === 'bar' && first && first.w && !s.isTest && e.role !== 'accessory' && !e.sets.some(x => x.kind === 'warm') ? `<details class="warm"><summary class="tiny" aria-label="Warm-up ramp: ${esc(e.name)}">Warm-up ramp</summary>${rampSteps(e, first)}</details>` : ''}
       </section>`;
@@ -2906,6 +2967,10 @@ if (changed && !quiet && target !== before) toast(`${e.name}: remaining sets ${t
 return changed;
 }
 function adjNoteFor(e, r, target, evidence, missedAny) {
+const note = adjNoteText(e, r, target, evidence, missedAny), bonus = e.sets.reduce((n, x) => n + (x.done && x.plus > 0 && x.actualReps > x.reps ? x.actualReps - x.reps : 0), 0); // reps over the plan on a "+" set
+return note && bonus ? `${bonus} bonus rep${bonus > 1 ? 's' : ''} taken. ${note}` : note;
+}
+function adjNoteText(e, r, target, evidence, missedAny) {
 if (!r) return null;
 const estTxt = evidence.some(x => x.rpe >= 6.5); // sets further from failure than that cannot say what a max is
 const est = estTxt ? `Estimate ~${e.est}` : '', d = target / e.plannedW - 1, pct = `${d > 0 ? '+' : ''}${(d * 100).toFixed(1)}%`;
@@ -3015,6 +3080,14 @@ sheetBack = { el: a && a.tagName === 'BUTTON' && !a.closest('#overlay') ? a : nu
 const sheet = document.querySelector('#overlay .sheet');
 focusQuiet(sheet && (sheet.querySelector('.btn.primary') || sheet.querySelector('.rpegrid [aria-pressed="true"]') || sheet.querySelector('.rpegrid .target') || sheet.querySelector('.rpegrid button')));
 }
+document.addEventListener('keydown', (ev) => {
+if (ev.key !== 'Tab') return;
+const sheet = document.querySelector('#overlay .sheet'); if (!sheet) return;
+const f = [...sheet.querySelectorAll('button, input, select, textarea')].filter(x => !x.disabled); if (!f.length) return;
+const a = document.activeElement, first = f[0], last = f[f.length - 1];
+const to = !sheet.contains(a) ? (ev.shiftKey ? last : first) : ev.shiftKey && a === first ? last : !ev.shiftKey && a === last ? first : null;
+if (to) { ev.preventDefault(); focusQuiet(to); }
+});
 function sheetClosed() {
 const back = sheetBack; sheetBack = null; if (!back) return;
 queueMicrotask(() => { // after the handler that closed it has drawn the screen again
@@ -3091,10 +3164,12 @@ save(); render(); scrollToY(0);
 }
 function renderPost() {
 const s = state.current;
-const est = bestE1rm(s);
+const unread = s.isDeload || s.isRest, rows = bestE1rm(s).map(x => { const max = state.lifts[x.lift].oneRM, p = Math.round((x.e1rm / max - 1) * 1000) / 10;
+return `<span>${LIFTNAME[x.lift]}</span><b class="num">~${Math.round(x.e1rm)}</b>${max > 0 ? `<span class="small muted num">max ${max}</span><span class="pill num ${unread ? '' : p >= 0 ? 'green' : x.e1rm < max * E.TUNE.calibrate.downAt ? 'yellow' : ''}">${p === 0 ? 'level' : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`}</span>` : '<span></span><span></span>'}`; }).join('');
 return `<div class="card">
       <h2>How did that go?</h2>
-      <div class="small muted">${s.backfill ? `Logged for ${fmtDate(s.date)}` : `${s.durationMin} min of lifting`}${est.length ? ` · today's estimate: ${est.map(x => `${LIFTNAME[x.lift].toLowerCase()} ~${Math.round(x.e1rm)}`).join(', ')}` : ''}</div>
+      <div class="small muted">${s.backfill ? `Logged for ${fmtDate(s.date)}` : `${s.durationMin} min of lifting`}</div>
+      ${rows ? `<div class="post-est" role="group" aria-label="Today's estimate against your max"><span class="small muted cap">Today's estimate against your max${unread ? `. ${s.isRest ? 'An easy' : 'A deload'} week leaves your maxes alone.` : ''}</span>${rows}</div>` : ''}
       <div class="q"><span class="label">Overall, that session was</span>
         <div class="seg wrap">${[1, 2, 3, 4].map(v => `<button data-action="post-diff" data-v="${v}" aria-pressed="${s.post.difficulty === v}">${DIFF[v]}<small>${['', 'plenty left', 'hard, felt right', 'barely got through', 'should have gone light'][v]}</small></button>`).join('')}</div></div>
       <p class="small muted">This, your RPEs and your next soreness set next week's sets.</p>
@@ -3307,26 +3382,51 @@ return FOLD_ALL + foldCard('prog-macro', `${macroWeeks}-week macro`, `<div class
 }
 function histBody(s) {
 return `<div class="tablewrap" style="margin-top:8px"><table>${s.exercises.map(e => `<tr><td>${esc(e.name)}</td><td class="small num">${e.sets.filter(x => x.done && x.kind !== 'warm').map(x =>`${x.actualW != null ? x.actualW : (x.w != null ? x.w : 'bw')}×${x.actualReps != null ? x.actualReps : x.reps}${x.rpe != null ? '@' + x.rpe : ''}`).join(', ') || `<span class="muted">${(s.skippedSlots || []).includes(e.slotKey) ? 'skipped' : 'not done'}</span>`}</td></tr>`).join('')}</table></div>
-          <div class="small muted" style="margin-top:6px">${s.durationMin ? s.durationMin + ' min' : ''}${s.cardio && s.cardio.min ? ` · bike ${s.cardio.min} min` : ''}${s.backfill ? ' · logged after the fact' : ''}${s.edited ? ' · edited' : ''}${s.notes ? ' · ' + esc(s.notes) : ''}</div>
+          <div class="small muted" style="margin-top:6px">${[s.durationMin ? s.durationMin + ' min' : '', s.cardio && s.cardio.min ? `bike ${s.cardio.min} min` : '', s.backfill ? 'logged after the fact' : '', s.edited ? 'edited' : '', s.notes ? esc(s.notes) : ''].filter(Boolean).join(' · ')}</div>
           <div class="btnrow" style="margin-top:6px">${ui.confirmDel === s.id ? `<span class="small">Delete this session for good?</span><button class="btn sm danger-fill" data-action="delete-session" data-id="${s.id}" data-sure="1">Yes, delete</button><button class="btn sm" data-action="delete-cancel">Keep</button>` : `<button class="btn sm" data-action="edit-session" data-id="${s.id}">Edit</button><button class="btn sm quiet" data-action="delete-session" data-id="${s.id}" style="color:var(--bad)">Delete</button>`}</div>`;
 }
 function weekName(s) { const b = s.blockName || ''; return s.isRest ? 'Easy week' : s.isDeload ? `${b} deload` : s.isTest ? 'Test week' : `${b} wk ${s.week}`; }
+function histDate(iso, long) { return (long ? fmtDateLong(iso) : fmtDate(iso)) + (iso.slice(0, 4) !== todayISO().slice(0, 4) ? ', ' + iso.slice(0, 4) : ''); }
+function weekRuns() {
+const runs = []; let g = null;
+for (const s of state.sessions) {
+const kind = s.isRest || s.isDeload ? 'off' : s.isTest ? 'test' : '', k = [s.mesoCount, s.blockIdx, s.week, kind].join('|');
+if (g && g.k === k && s.dayIdx <= g.di) g.again = true;
+if (g && g.k === k) g.di = s.dayIdx;
+if (s.skipped) continue;
+const layoff = !!g && g.again && window.AppCore.layoffOffer(daysBetween(g.d1, s.date), 0, {});
+if (!g || g.k !== k || layoff) runs.push(g = { k, kind, x0: s.ts, x1: s.ts, sum: 0, sx: 0, n: 0 });
+g.x1 = s.ts; g.d1 = s.date; g.di = s.dayIdx; g.again = false; if (s.readiness) { g.sum += s.readiness.score; g.sx += s.ts; g.n++; }
+}
+return runs;
+}
+function weekKey() {
+const has = (f) => state.sessions.some(s => !s.skipped && f(s));
+return (has(s => s.isDeload || s.isRest) ? '<span><span class="dot sq" style="background:var(--line)"></span> deload or easy week</span>' : '') + (has(s => s.isTest && !s.isDeload && !s.isRest) ? '<span><span class="dot sq" style="background:var(--accent-soft)"></span> test week</span>' : '');
+}
 function fillHistBody(el) {
 const b = el && el.querySelector(':scope > .hist-body'); if (!b || b.firstChild) return;
 const s = state.sessions.find(x => x.id === el.dataset.id); if (s) b.innerHTML = histBody(s);
 }
 function trendCard() {
 const thisWeek = weekStart(Date.now()); // the week before a week is weekStart(k - 1): across a clock change a week is 167 or 169 hours, not 7 x 24 (C1P7-01)
-const latest = {};
-const trend = LIFTS.map(l => { const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0; const label = lastWk === thisWeek ? 'this week' : lastWk === weekStart(thisWeek - 1) ? 'last week' : last ? `week of ${fmtDate(tsISO(lastWk))}` : ''; const adjacent = prev && weekStart(prev.x) === weekStart(lastWk - 1); if (last) latest[l] = Math.round(last.y); return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}${last ? ` · ${label} ~${Math.round(last.y)}${adjacent ? ` (${last.y >= prev.y ? '+' : ''}${Math.round(last.y - prev.y)})` : ''}` : ''}</span></div><canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`; }).join('');
-return foldCard('hist-trend', 'Estimated 1RM, week by week', `${trend}<div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM over time</span></div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it; a week with only those gets no average.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
+const latest = {}, gain = [];
+const trend = LIFTS.map(l => {
+const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0;
+const label = lastWk === thisWeek ? 'This week' : lastWk === weekStart(thisWeek - 1) ? 'Last week' : last ? `Week of ${histDate(tsISO(lastWk))}` : '';
+const adjacent = prev && weekStart(prev.x) === weekStart(lastWk - 1), d = adjacent ? Math.round(last.y - prev.y) : 0;
+if (last) latest[l] = Math.round(last.y);
+if (w.length >= 8) { const avg = (a) => a.reduce((n, p) => n + p.y, 0) / a.length, g = Math.round(avg(w.slice(-4)) - avg(w.slice(0, 4))); gain.push(`${LIFTNAME[l]} ${g ? (g > 0 ? '+' : '') + g : 'level'}`); }
+return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}</span></div>${last ? `<div class="small muted num trend-wk">${label} ~${Math.round(last.y)}${adjacent ? (d ? `, ${Math.abs(d)} ${d > 0 ? 'over' : 'under'} the week before` : ', level with the week before') : ''}</div>` : ''}<canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`;
+}).join('');
+return foldCard('hist-trend', 'Estimated 1RM, week by week', `${gain.length ? `<p class="small trend-gain"><b>Latest 4 weeks against the first 4:</b> ${gain.join(' · ')}</p>` : ''}${trend}<div class="row small muted chart-key"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM over time</span>${weekKey()}</div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it; a week with only those gets no average, and a session of only those that reads off the scale is a ring on the chart's edge.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
 }
 function renderHistory() {
 const done = state.sessions.filter(s => !s.skipped).slice().reverse();
 return FOLD_ALL + trendCard()
-+ foldCard('hist-ready', 'Readiness', `<canvas id="c-ready" height="140" style="height:140px" role="img" aria-label="Readiness by session, 0 to 100: green from ${E.TUNE.readiness.green}, yellow from ${E.TUNE.readiness.yellow}."></canvas><div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span></div>`, { sum: (() => { const r = done.find(s => s.readiness); return r ? `Latest ${r.readiness.score}` : 'No check-ins yet'; })() })
-+ foldCard('hist-sessions', 'Sessions', `${done.length ? (ui.histAll ? done : done.slice(0, 60)).map((s, i) => `<details class="session-item" style="display:block" data-id="${s.id}" ${ui.histOpen && ui.histOpen[s.id] ? 'open' : ''}><summary class="hist-row"><span class="hist-main"><b>${esc(s.dayName)}</b><span class="muted small">${fmtDate(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></span><span class="hist-ready">${s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '<span class="muted small" aria-label="No check-in">–</span>'}</span><span class="hist-diff">${s.post && s.post.difficulty ? `<span class="pill">${DIFF[s.post.difficulty]}</span>` : ''}</span></summary><div class="hist-body">${ui.histOpen && ui.histOpen[s.id] ? histBody(s) : ''}</div></details>`).join('') : '<p class="empty">No sessions yet. Your first check-in is on Today.</p>'}
-        ${done.length > 60 && !ui.histAll ? `<button class="btn sm" data-action="hist-all">Show all ${done.length}</button>` : ''}`, { sum: done.length ? `${done.length} logged, latest ${fmtDate(done[0].date)}` : 'None yet' });
++ foldCard('hist-ready', 'Readiness', `<canvas id="c-ready" height="140" style="height:140px" role="img" aria-label="Readiness by session, 0 to 100: green from ${E.TUNE.readiness.green}, yellow from ${E.TUNE.readiness.yellow}."></canvas><div class="row small muted chart-key"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span>${weekKey()}</div>`, { sum: (() => { const r = done.find(s => s.readiness); return r ? `Latest ${r.readiness.score}` : 'No check-ins yet'; })() })
++ foldCard('hist-sessions', 'Sessions', `${done.length ? (ui.histAll ? done : done.slice(0, 60)).map((s, i) => `<details class="session-item" style="display:block" data-id="${s.id}" ${ui.histOpen && ui.histOpen[s.id] ? 'open' : ''}><summary class="hist-row"><span class="hist-main"><b>${esc(s.dayName)}</b><span class="muted small">${histDate(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></span><span class="hist-ready">${s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '<span class="muted small" aria-label="No check-in">–</span>'}</span><span class="hist-diff">${s.post && s.post.difficulty ? `<span class="pill">${DIFF[s.post.difficulty]}</span>` : ''}</span></summary><div class="hist-body">${ui.histOpen && ui.histOpen[s.id] ? histBody(s) : ''}</div></details>`).join('') : '<p class="empty">No sessions yet. Your first check-in is on Today.</p>'}
+        ${done.length > 60 && !ui.histAll ? `<button class="btn sm" data-action="hist-all">Show all ${done.length}</button>` : ''}`, { sum: done.length ? `${done.length} logged, latest ${histDate(done[0].date)}` : 'None yet' });
 }
 function startEdit(id) {
 if (state.current) { toast('Finish or discard the open session first'); return; }
@@ -3491,18 +3591,18 @@ return pts;
 }
 function drawCharts(trendOnly) {
 cssCache = null;
-const ready = [], rw = {};
-for (const s of state.sessions) if (!s.skipped && s.readiness) { ready.push({ x: s.ts, y: s.readiness.score, c: s.readiness.color }); const k = weekStart(s.ts); rw[k] = rw[k] || [0, 0]; rw[k][0] += s.readiness.score; rw[k][1]++; }
-const readyWk = Object.keys(rw).map(Number).sort((a, b) => a - b).map(k => ({ x: k + 3.5 * 864e5, y: rw[k][0] / rw[k][1] })); // the week's average, as the review reads it
+const ready = [], runs = weekRuns(), marks = runs.filter(g => g.kind); // deload, easy and test weeks, shaded on every chart (C1P8-D01)
+for (const s of state.sessions) if (!s.skipped && s.readiness) ready.push({ x: s.ts, y: s.readiness.score });
+const readyWk = runs.filter(g => g.n).map(g => ({ x: g.sx / g.n, y: g.sum / g.n }));
 for (const l of LIFTS) {
 const sess = sessionEsts(l), weekly = weeklyEst(l);
 const sel = ui.chartSel && ui.chartSel.lift === l ? sess.find(p => p.id === ui.chartSel.id) || null : null;
 const selWk = sel ? weekly.find(w => w.wk === weekStart(sel.x)) || null : null;
 const steps = sess.length ? maxSteps(l, sess[sess.length - 1].x) : null;
-const m = lineChart($('#c-' + l), [{ pts: sess, color: cssVar('--muted'), dots: true, noline: true, faint: true, sized: true }, { pts: weekly, color: cssVar('--accent'), dots: true }].concat(steps ? [{ pts: steps, color: cssVar('--fg'), step: true, nodots: true, nolabel: true }] : []), { hline: steps ? null : state.lifts[l].oneRM, hlineColor: cssVar('--fg'), sel, selWk, selColor: cssVar('--accent') });
+const m = lineChart($('#c-' + l), [{ pts: sess, color: cssVar('--muted'), dots: true, noline: true, faint: true, sized: true }, { pts: weekly, color: cssVar('--accent'), dots: weekly.length <= 52 }].concat(steps ? [{ pts: steps, color: cssVar('--fg'), step: true, nodots: true, nolabel: true }] : []), { hline: steps ? null : state.lifts[l].oneRM, hlineColor: cssVar('--fg'), sel, selWk, selColor: cssVar('--accent'), marks }); // past a year the weekly dots ran into one thick band: the line alone (C1P8-D04)
 chartHits[l] = m ? sess.map(p => ({ id: p.id, px: m.X(p.x), py: m.Y(p.y) })) : [];
 }
-if (!trendOnly) lineChart($('#c-ready'), [{ pts: ready, color: cssVar('--muted'), dots: true, noline: true, faint: true }, { pts: readyWk, color: cssVar('--accent'), dots: readyWk.length <= 26 }], { min: 0, max: 100, bands: [[0, E.TUNE.readiness.yellow, cssVar('--bad-soft')], [E.TUNE.readiness.yellow, E.TUNE.readiness.green, cssVar('--warn-soft')], [E.TUNE.readiness.green, 100, cssVar('--good-soft')]] });
+if (!trendOnly) lineChart($('#c-ready'), [{ pts: ready, color: cssVar('--muted'), dots: true, noline: true, faint: true }, { pts: readyWk, color: cssVar('--accent'), dots: readyWk.length <= 26 }], { min: 0, max: 100, marks, bands: [[0, E.TUNE.readiness.yellow, cssVar('--bad-soft')], [E.TUNE.readiness.yellow, E.TUNE.readiness.green, cssVar('--warn-soft')], [E.TUNE.readiness.green, 100, cssVar('--good-soft')]] });
 }
 function lineChart(cv, series, opt) {
 if (!cv) return;
@@ -3513,12 +3613,18 @@ const all = series.flatMap(s => s.pts);
 const padL = 40, padR = 10, padT = 10, padB = 22;
 ctx.font = '11px ' + cssVar('--body'); ctx.fillStyle = cssVar('--muted'); ctx.strokeStyle = cssVar('--line');
 if (!all.length) { ctx.fillText(opt.hline ? `No logged sets yet. Current 1RM ${opt.hline}.` : 'No data yet', padL, H / 2); return null; }
-let xs = all.map(p => p.x), ys = all.map(p => p.y).concat(opt.hline ? [opt.hline] : []);
+const scaled = all.filter(p => p.firm !== false);
+let xs = all.map(p => p.x), ys = (scaled.length ? scaled : all).map(p => p.y).concat(opt.hline ? [opt.hline] : []);
 let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x1 === x0) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
 let y0 = opt.min != null ? opt.min : Math.min(...ys), y1 = opt.max != null ? opt.max : Math.max(...ys);
-if (opt.min == null) { const r = Math.max(10, (y1 - y0) * 0.15); y0 = Math.floor((y0 - r) / 10) * 10; y1 = Math.ceil((y1 + r) / 10) * 10; }
-const X = x => padL + (x - x0) / (x1 - x0) * (W - padL - padR), Y = y => padT + (1 - (y - y0) / (y1 - y0)) * (H - padT - padB);
+if (opt.min == null) { const r = Math.max(10, (y1 - y0) * 0.15); y0 = Math.floor((y0 - r) / 10) * 10; y1 = Math.ceil((y1 + r) / 10) * 10; if ((y1 - y0) % 20) y1 += 10; } // four steps of a multiple of 5: the labels read 308 and 423 (C1P8-02)
+const X = x => padL + (x - x0) / (x1 - x0) * (W - padL - padR), Yr = y => padT + (1 - (y - y0) / (y1 - y0)) * (H - padT - padB), Y = y => Math.max(padT, Math.min(H - padB, Yr(y)));
 if (opt.bands) for (const [a, b, c] of opt.bands) { ctx.fillStyle = c; ctx.fillRect(padL, Y(b), W - padL - padR, Y(a) - Y(b)); }
+if (opt.marks) for (const m of opt.marks) { // half a day each side of the week's sessions, at least 2 px wide
+const ra = X(m.x0 - 432e5), rb = X(m.x1 + 432e5); if (rb < padL || ra > W - padR) continue;
+const a = Math.max(padL, Math.min(W - padR - 2, ra));
+ctx.globalAlpha = m.kind === 'test' ? 1 : 0.55; ctx.fillStyle = cssVar(m.kind === 'test' ? '--accent-soft' : '--line'); ctx.fillRect(a, padT, Math.max(2, Math.min(W - padR, rb) - a), H - padT - padB); ctx.globalAlpha = 1;
+}
 ctx.fillStyle = cssVar('--muted');
 const ticks = 4;
 for (let i = 0; i <= ticks; i++) { const y = y0 + (y1 - y0) * i / ticks; ctx.beginPath(); ctx.moveTo(padL, Y(y)); ctx.lineTo(W - padR, Y(y)); ctx.stroke(); ctx.fillText(Math.round(y), 4, Y(y) + 4); }
@@ -3531,13 +3637,15 @@ ctx.globalAlpha = s.faint ? 0.45 : 1;
 if (s.step) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = s.color; ctx.lineWidth = 1; ctx.beginPath(); s.pts.forEach((p, i) => { if (i) ctx.lineTo(X(p.x), Y(s.pts[i - 1].y)); else ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x), Y(p.y)); }); ctx.stroke(); ctx.restore(); }
 else if (!s.noline) { ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath(); s.pts.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke(); }
 ctx.fillStyle = s.color;
-if (!s.nodots) s.pts.forEach((p, i) => { if (s.dots || i === s.pts.length - 1) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), s.sized ? 2.5 + Math.min(2.5, (p.conf || 0) * 0.6) : s.faint ? 2.5 : 3.5, 0, Math.PI * 2); ctx.fill(); } });
+if (!s.nodots) s.pts.forEach((p, i) => { if (s.dots || i === s.pts.length - 1) {
+const off = Math.abs(Yr(p.y) - Y(p.y)) > 0.5; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), off ? 3 : s.sized ? 2.5 + Math.min(2.5, (p.conf || 0) * 0.6) : s.faint ? 2.5 : 3.5, 0, Math.PI * 2);
+if (off) { ctx.globalAlpha = 0.9; ctx.strokeStyle = s.color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = s.faint ? 0.45 : 1; } else ctx.fill(); } });
 ctx.globalAlpha = 1;
 }
 if (!opt.sel) for (const s of series) {
 if (s.faint || s.nolabel || !s.pts.length) continue;
 const last = s.pts[s.pts.length - 1], txt = String(Math.round(last.y)), tw = ctx.measureText(txt).width, tx = Math.min(W - padR - tw, X(last.x) + 6);
-const under = all.filter(p => X(p.x) >= tx - 6 && X(p.x) <= tx + tw + 6).map(p => Y(p.y));
+const under = all.filter(p => X(p.x) >= tx - 6 && X(p.x) <= tx + tw + 6 && Math.abs(Yr(p.y) - Y(p.y)) <= 0.5).map(p => Y(p.y)); // a ring on the edge is not in its way
 const top = Math.min(Y(last.y), ...under), bottom = Math.max(Y(last.y), ...under);
 const ty = top - 7 >= padT + 9 ? top - 7 : Math.min(H - padB - 2, bottom + 16);
 ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = cssVar('--surface'); ctx.strokeText(txt, tx, ty); ctx.fillStyle = s.color; ctx.fillText(txt, tx, ty); ctx.restore();
@@ -3575,14 +3683,14 @@ const skipBy = {}; notCounted.forEach(x => { skipBy[x.skip] = (skipBy[x.skip] ||
 const skipText = Object.keys(skipBy).map(k => `${skipBy[k]} ${skipBy[k] === 1 ? 'set' : 'sets'} ${k === 'no RPE' ? 'without an RPE' : k === 'too easy' ? 'under RPE 4' : k === 'too many reps' ? 'over 20 reps' : k === 'reps far over plan' ? 'far over the planned reps' : k === 'looks like a typo' ? 'far from the planned weight (likely typos)' : 'without a weight'}`).join(', ');
 const weekly = weeklyEst(lift), wk = weekStart(s.ts), wi = weekly.findIndex(w => w.wk === wk), w = weekly[wi], pw = wi > 0 ? weekly[wi - 1] : null;
 const adj = w && pw && pw.wk === weekStart(wk - 1), wd = adj ? Math.round(w.y - pw.y) : 0;
-const weekLine = w ? `Week of ${fmtDate(tsISO(wk))}: average ~${Math.round(w.y)} from ${w.count} session${w.count === 1 ? '' : 's'}${adj ? ` (${wd >= 0 ? '+' : ''}${wd} vs the week before)` : ''}.` : '';
+const weekLine = w ? `Week of ${histDate(tsISO(wk))}: average ~${Math.round(w.y)} from ${w.count} session${w.count === 1 ? '' : 's'}${adj ? ` (${wd >= 0 ? '+' : ''}${wd} vs the week before)` : ''}.` : '';
 const calLine = (s.calibLines || []).find(x => x.startsWith(LIFTNAME[lift]));
 const calText = s.isTest ? 'Test day: the max is set from the test at the end of the week.'
 : cb ? (cb[0] !== cb[1] ? `1RM ${cb[0]} → ${cb[1]} after this session.` : `1RM held at ${cb[0]} after this session.`) + (calLine && cb[0] === cb[1] ? ` ${calLine.replace(/^[A-Za-z]+:\s*/, '').replace(/^./, c => c.toUpperCase())}` : '')
 : '';
 const pill = s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '';
 return `<div class="pt-card" role="region" aria-label="${LIFTNAME[lift]} session details">
-      <div class="pt-head"><div class="pt-title"><b>${esc(s.dayName)}</b><span class="small muted">${fmtDateLong(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></div>${pill}<button class="btn icon sm quiet" data-action="chart-close" data-lift="${lift}" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="pt-head"><div class="pt-title"><b>${esc(s.dayName)}</b><span class="small muted">${histDate(s.date, true)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></div>${pill}<button class="btn icon sm quiet" data-action="chart-close" data-lift="${lift}" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="pt-big"><span class="pt-num num">~${est}</span><span class="small muted">estimated ${LIFTNAME[lift].toLowerCase()} max from this session, ${vs}</span></div>
       <div class="small"><b>${read}</b> <span class="muted">(${readWhy}): ${counted.length} rated set${counted.length === 1 ? '' : 's'}${s.post && s.post.difficulty ? `, felt ${FELT[s.post.difficulty]}` : ''}.</span></div>
       ${groups.map(g => `<div class="pt-ex"><div class="tiny">${esc(g.name)}</div>${g.sets.map(setRow).join('')}</div>`).join('')}
@@ -3653,7 +3761,9 @@ E.applyTM(state, l, v); state.lifts[l].est = null; markCalibBase(); addLog(`${LI
 }
 else if (key === 'tmPct') { if ([0.85, 0.875, 0.9, 0.925].includes(n)) { state.undo = null; s.tmPct = n; s.tmPctChosen = n; LIFTS.forEach(l => E.applyTM(state, l, state.lifts[l].oneRM)); addLog(`Training Max set to ${Math.round(n * 1000) / 10}% by hand.`); rebaseSession(`Remaining sets rebased to the Training Max at ${Math.round(n * 1000) / 10}%`); } }
 else if (key === 'autoCalibrate') { s.autoCalibrate = !!val; if (val) { state.undo = null; markCalibBase(); } }
-else if (key.startsWith('acc:')) { const k = key.split(':')[1]; if (Object.prototype.hasOwnProperty.call(E.EX, k) && n >= 0 && n <= 2000) state.acc[k] = { weight: n, updated: null }; }
+else if (key.startsWith('acc:')) { const k = key.split(':')[1]; if (!Object.prototype.hasOwnProperty.call(E.EX, k)) return;
+if (!(n >= 0 && n <= 2000)) { if (Number.isFinite(n)) toast('A weight from 0 to 2000 lb'); return 'reset'; } // said, and the field shows what was kept (A19 C1P7-03)
+state.acc[k] = { weight: n, updated: null }; }
 else if (key === 'includePeak') s.includePeak = !!val;
 else if (key === 'warmupSets') s.warmupSets = !!val;
 else if (key === 'notify') { if (val) enableNotify(); else { s.notify = false; postSw({ type: 'rest-cancel' }); } }
@@ -3669,7 +3779,7 @@ if (v !== n) toast(`Kept to ${v} (allowed ${lo}–${hi})`);
 s[key] = v;
 const cur = state.current;
 if (cur && /^rest/.test(key)) { // the open session uses the new rests from its next set
-const heavy = E.BLOCKS[cur.blockIdx] && E.BLOCKS[cur.blockIdx].id !== 'build' && !cur.isRest;
+const heavy = E.BLOCKS[cur.blockIdx] && E.BLOCKS[cur.blockIdx].id !== 'build' && !cur.isRest && !cur.isDeload && (cur.isTest || cur.mode !== 'light'); // as the engine sets it: +60 s for heavy sets only
 cur.exercises.forEach(e => { e.rest = e.role === 'primary' ? s.restPrimary + (heavy ? 60 : 0) : e.role === 'secondary' ? s.restSecondary : s.restAccessory; });
 }
 if (cur && key === 'cardioMin' && cur.phase !== 'edit') cur.cardioMin = cur.mode === 'light' ? Math.round(v * 0.5) : v;
@@ -3696,9 +3806,10 @@ const a = t.dataset.action, d = t.dataset;
 if (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return;
 if (ev.isTrusted && performance.now() < (ui.quietUntil || 0)) return; // the screen just changed under the finger
 if (ev.isTrusted && t.tagName !== 'INPUT') {
-const now = ev.timeStamp || performance.now(), near = Math.abs(ev.clientX - lastTap.x) < 32 && Math.abs(ev.clientY - lastTap.y) < 32;
+const now = ev.timeStamp || performance.now(), byKey = ev.detail === 0 && !ev.clientX && !ev.clientY, id = [a, d.k, d.v, d.ei, d.si, d.id].join('|');
+const near = byKey ? id === lastTap.id : Math.abs(ev.clientX - lastTap.x) < 32 && Math.abs(ev.clientY - lastTap.y) < 32;
 if (now - lastTap.t < 380 && near && !(a === lastTap.a && REPEATABLE.has(a))) return;
-lastTap = { t: now, x: ev.clientX, y: ev.clientY, a };
+lastTap = { t: now, x: ev.clientX, y: ev.clientY, a, id };
 }
 const held = anchorFor(t, a); // measured before the field is left: committing a typed value can add a note above the control (C1P6-07)
 if (heldSlip(a, d)) return; // the check opens and takes this tap; you answer, then tap again (A15-R3-01)
@@ -3807,7 +3918,7 @@ case 'hist-all': ui.histAll = true; render(); break;
 case 'report-all': ui.reportAll = state.lastReport ? state.lastReport.title + '|' + state.lastReport.lines.length : null; render(); break;
 case 'edit-save': saveEdit(); break;
 case 'edit-cancel': cancelEdit(false); break;
-case 'backfill-open': { const y = new Date(); y.setDate(y.getDate() - 1); let dt = todayISO(y); const mn = backfillMin(); if (dt < mn) dt = mn; const P = state.program; ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full' }; /* the session Today previews (renderToday's planMode) */ ui.checkin = null; render(); break; }
+case 'backfill-open': { const y = new Date(); y.setDate(y.getDate() - 1); let dt = todayISO(y); const mn = backfillMin(); if (dt < mn) dt = mn; const P = state.program; ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : pushingOn() ? 'trim' : 'full' }; /* the session Today previews (renderToday's planMode) */ ui.checkin = null; render(); break; }
 case 'backfill-cancel': ui.backfill = null; render(); break;
 case 'backfill-start': startBackfill(); break;
 case 'layoff-ease': { const newest = newestSessionDate(); if (!newest) break; snapshot('Eased back in after a layoff'); ui.checkin = null; const gapNow = daysBetween(newest, todayISO()), had = layoffHandled(newest).cut, lines = E.layoffAdjust(state, gapNow, had); state.program.layoffHandled = `${newest}:${layoffTier(gapNow)}:${Math.max(had, E.layoffCut(gapNow))}`; lines.forEach(addLog); if (lines.length) state.lastReport = { title: 'Back after a layoff', lines }; save(); render(); break; }
@@ -3828,7 +3939,7 @@ case 'apply-update': applyUpdateIfSafe(true); break;
 case 'check-update': { lastUpdateCheck = 0; checkForUpdate(true).then(r => { if (r === 'latest') toast('You have the latest version'); else if (r === 'guarded') toast('An update is waiting: close the app fully and reopen it'); else if (r === 'failed') toast('Could not reach the server. Try again with a connection'); }); break; }
 case 'deload-now-confirm': if (state.current) { toast('Finish or discard the open session first'); break; } ui.confirm = 'deload'; render(); break;
 case 'rest-now-confirm': if (state.current) { toast('Finish or discard the open session first'); break; } ui.confirm = 'rest'; render(); break;
-case 'deload-now': { if (state.current) { toast('Finish or discard the open session first'); break; } snapshot('Deload started early'); const ok = E.startDeloadNow(state); ui.confirm = null; ui.checkin = null; if (ok) addLog('Deload started early.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
+case 'deload-now': { if (state.current) { toast('Finish or discard the open session first'); break; } const easy = !E.BLOCKS[state.program.blockIdx].deload; /* Peak: an easy week stands in, and is named as one (A19 C1P7-02) */ snapshot(easy ? 'Easy week inserted' : 'Deload started early'); const ok = E.startDeloadNow(state); ui.confirm = null; ui.checkin = null; if (ok) addLog(easy ? 'Easy week inserted: Peak has no deload week.' : 'Deload started early.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
 case 'deload-later': snapshot('Deload suggestion dismissed'); state.program.pendingDeload = false; state.program.pushOn = true; addLog('Deload suggestion declined; this week runs trimmed (no bonus reps or earned sets, loads 2.5% down).'); save(); render(); break;
 case 'rest-now': { if (state.current) { toast('Finish or discard the open session first'); break; } snapshot('Easy week inserted'); const ok = E.startActiveRest(state, 1); ui.confirm = null; ui.checkin = null; if (ok) addLog('Easy week inserted.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
 case 'set-plate': { const s = state.settings, p = Number(d.p); if (s.plates.includes(p) && s.plates.length === 1) { toast('Keep at least one plate size'); break; } s.plates = (s.plates.includes(p) ? s.plates.filter(x => x !== p) : s.plates.concat(p)).sort((a, b) => b - a); s.increment = Math.min(10, E.loadStep(s.plates)); LIFTS.forEach(l => E.applyTM(state, l, state.lifts[l].oneRM)); rebaseSession('Remaining sets re-rounded to your bar and plates'); save(); render(); break; }
@@ -3845,7 +3956,7 @@ case 'setup-restore': ui.setupRestore = !ui.setupRestore; render(); break;
 case 'recover-aside': { const a = asideData(); if (!restoreFromText(a, true) && !state.setupDone) recoveryCard(new Error('This copy cannot be read by this version. Copy it somewhere safe; a later update may read it.'), a); break; }
 case 'aside-copy': { const a = asideData(); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a).then(() => toast('Copied'), () => toast('Could not copy')); else toast('Could not copy'); break; }
 case 'aside-del-confirm': ui.confirm = 'aside'; render(); break;
-case 'aside-del': try { localStorage.removeItem(Store.key + '.unreadable'); } catch (e) { /* ignore */ } ui.confirm = null; render(); toast('Removed'); break;
+case 'aside-del': try { localStorage.removeItem(Store.key + '.unreadable'); } catch (e) { /* ignore */ } ui.confirm = null; if (Store.lastError) Store.saveLocal(state); render(); toast('Removed'); break; // the room it took may be what a refused save was waiting for
 case 'reset-confirm': ui.confirm = 'reset'; render(); break;
 case 'reset': { stopTimer(); releaseAwake(); const gone = state.sessions.map(s => s.id); state = E.defaultState(); for (const id of gone) Store.deleteSession(id); ui.confirm = null; ui.setupStep = 0; ui.draft = null; ui.checkin = null; ui.sheet = null; ui.pendingRestore = null; ui.backfill = null; ui.showImport = false; ui.editSets = {}; ui.lastDeleted = null; ui.lastEi = null; renderSheet(); save(); render(); break; }
 case 'delete-cancel': ui.confirmDel = null; render(); break;
@@ -3918,7 +4029,7 @@ r.readAsText(f);
 function filePick(label, extraClass) {
 return `<label class="btn file-pick ${extraClass || ''}">${label}<input type="file" accept=".json,application/json,text/json,text/plain" data-action="import-file" aria-label="${label}"></label>`;
 }
-function fallbackCopy(txt) { const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;opacity:0'; document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, txt.length); } catch (e) { /* iOS needs the explicit range for a read-only field */ } let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); if (ok) { noteBackup('clipboard'); toast('Backup copied. Paste it into Notes.'); render(); } else toast('Copy failed. Use Save backup file instead.'); }
+function fallbackCopy(txt) { const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;opacity:0'; document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, txt.length); } catch (e) { /* iOS needs the explicit range for a read-only field */ } let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); if (ok) { noteBackup('clipboard'); toast('Backup copied. Paste it into Notes.'); render(); } else toast(Store.db ? 'Copy failed. Try again.' : 'Copy failed. Use Save backup file instead.'); } // the claude.ai copy has no Save backup file button
 function heldSlip(a, d) {
 const s = state && state.current, f = document.activeElement;
 if (!s || ui.sheet || a === 'timer-add' || a === 'timer-stop') return false;
@@ -3979,7 +4090,7 @@ const hadPending = !!ui.pendingMax;
 const r = applySetting(t.dataset.setting, t.type === 'checkbox' ? t.checked : t.value);
 if (t.tagName === 'SELECT' || t.type === 'checkbox' || r === 'confirm' || (hadPending && !ui.pendingMax)) render();
 else {
-if (r === 'reset') { const k = t.dataset.setting; t.value = k.startsWith('1rm:') ? state.lifts[k.split(':')[1]].oneRM : state.settings[k]; }
+if (r === 'reset') { const k = t.dataset.setting; t.value = k.startsWith('1rm:') ? state.lifts[k.split(':')[1]].oneRM : k.startsWith('acc:') ? (state.acc[k.slice(4)] || { weight: '' }).weight : state.settings[k]; }
 const el = $('#tm-line'); if (el) el.textContent = tmLine();
 if (view === 'settings') syncFoldSums(renderSettings());
 }
@@ -3992,7 +4103,7 @@ if (t.dataset.action === 'swap') { swapExercise(Number(t.dataset.ei), t.value); 
 if (t.dataset.action === 'notes') { state.current.notes = t.value.slice(0, 1000); save(); return; }
 if (['next-block', 'dial', 'pin-swap'].includes(t.dataset.action)) state.undo = null;
 if (t.dataset.action === 'next-block') { state.program.nextBlockOverride = t.value === '' ? null : Number(t.value); save(); render(); return; } // a select, like the dial: the Undo it cleared goes too
-if (t.dataset.action === 'dial') { const v = Math.max(-2, Math.min(2, Math.round(Number(t.value)) || 0)); if (v !== (state.program.volumeDial || 0)) { state.program.volumeDial = v; addLog(`Volume dial set to ${v > 0 ? '+' : ''}${v} by hand.`); save(); render(); } return; }
+if (t.dataset.action === 'dial') { const v = Math.max(E.TUNE.dial.min, Math.min(E.TUNE.dial.max, Math.round(Number(t.value)) || 0)); if (v !== (state.program.volumeDial || 0)) { state.program.volumeDial = v; addLog(`Volume dial set to ${v > 0 ? '+' : ''}${v} by hand.`); save(); render(); } return; }
 if (t.dataset.action === 'pin-swap') { if (t.value === '') delete state.program.swaps[t.dataset.k]; else state.program.swaps[t.dataset.k] = t.value; save(); render(); return; }
 });
 const SWIPE_W = 84;

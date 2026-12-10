@@ -1,4 +1,4 @@
-// node run3.js <profile> [lens: legacy|A|B|F] [weeks] [seed]   (the old "baseline" is the legacy lens)
+// node run3.js <profile> [lens: legacy|A|B|F|M] [weeks] [seed]   (the old "baseline" is the legacy lens)
 const path = require('path');
 const { execFileSync } = require('child_process');
 const [, , profile = 'normal', ln = 'A', weeks = '36', seed = '7'] = process.argv;

@@ -14,7 +14,7 @@
   --warn: #8a6400; --warn-soft: #fbf0cc;
   --bad: #c73a32;  --bad-soft: #fbe0de; --bad-ink: #ad2f28;
   --on-good: #ffffff; --on-bad: #ffffff;
-  --field-line: #87909d;    /* input outlines: 3:1 against the card (3.2:1 on white) */
+  --field-line: #808996;    /* input outlines: at least 3:1 on every background a field sits on (3.5:1 on white, 3.3:1 on a logged row) */
   --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Barlow", "Helvetica Neue", Arial, system-ui, sans-serif;
   --radius: 10px;
@@ -52,8 +52,11 @@ button, .tabbar, .pill, .set .n, .timer, .seg, .chips { -webkit-user-select: non
 /* iOS zooms the page into any form control whose text is under 16px, and often stays zoomed,
    which is what makes scrolling drift sideways. No control here goes below 16px. */
 input, select, textarea { font-size: max(16px, 1em); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; } /* the browser's own grey read 3.75:1 on a dark field */
 h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: .01em; }
-h1 { font-size: 2rem; } h2 { font-size: 1.45rem; } h3 { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+h1 { font-size: 2rem; } h2 { font-size: 1.45rem; }
+/* A card's title is the page's second level (h2.fold-h, h2.card-h) and reads as h3 does. */
+h3, h2.fold-h, h2.card-h { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
 p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -70,7 +73,7 @@ button { cursor: pointer; }
    drawn whatever height or offset iOS gives the fixed layer (position: relative only names the
    frame; it does not move or size #app). */
 #app { height: 100%; display: flex; flex-direction: column; overflow: hidden; padding-top: env(safe-area-inset-top, 0px); background: var(--bg); position: relative; }
-#scroller { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; display: flex; flex-direction: column; }
+#scroller { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; display: flex; flex-direction: column; }
 .topbar { flex: none; padding-top: 10px; padding-bottom: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; max-width: 680px; width: 100%; margin: 0 auto; }
 .topbar .brand { font-family: var(--display); font-weight: 700; font-size: 1.35rem; letter-spacing: .02em; }
 .topbar .brand span { color: var(--accent); }
@@ -136,7 +139,7 @@ select.btn.sm { min-height: 44px; }
 
 /* Segmented choice (1-5 scales, options) */
 .seg { display: grid; gap: 6px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* columns share the width even when a word is wider (large text): it wraps, the row never runs off the screen (C1P9-01) */
-.seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 4px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.seg button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 10px 2px; min-height: 48px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.1; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .seg button[aria-pressed="true"] small { color: var(--accent-fg); }
@@ -153,6 +156,8 @@ select.btn.sm { min-height: 44px; }
 .pill.red { background: var(--bad-soft); color: var(--bad-ink); border-color: transparent; }
 .pill.accent { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.sq { border-radius: 2px; } /* a shaded week in a chart's key */
+.chart-key { gap: 6px 14px; }
 
 /* Exercise block in a session */
 .ex { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
@@ -163,9 +168,9 @@ select.btn.sm { min-height: 44px; }
 .sets { display: flex; flex-direction: column; }
 .set { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 60px 46px; align-items: center; gap: 6px; padding: 7px 10px 7px 12px; border-top: 1px solid var(--line); min-height: 52px; position: relative; overflow: hidden; touch-action: pan-y; }
 /* Swipe to delete: the row's cells slide left by --sx and the Delete button follows them in. */
-.set > *:not(.swipe-del) { transform: translateX(var(--sx, 0px)); transition: transform .18s ease; }
+.set > *:not(.swipe-del) { transform: translateX(var(--sx, 0px)); }
 .set.swiping > *:not(.swipe-del) { transition: none; }
-.set .swipe-del { position: absolute; top: 0; bottom: 0; right: calc(-84px - var(--sx, 0px)); width: 84px; border: 0; background: var(--bad); color: var(--on-bad); font-family: var(--display); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; justify-content: center; transition: right .18s ease; }
+.set .swipe-del { position: absolute; top: 0; bottom: 0; right: calc(-84px - var(--sx, 0px)); width: 84px; border: 0; background: var(--bad); color: var(--on-bad); font-family: var(--display); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; justify-content: center; }
 .set.swiping .swipe-del { transition: none; }
 .set .swipe-del:active { filter: brightness(.9); }
 .set.is-warm { min-height: 46px; padding-block: 4px; }
@@ -190,6 +195,7 @@ select.btn.sm { min-height: 44px; }
 .session-tools { margin: -4px 0 -2px; flex-wrap: nowrap; }
 .session-tools .small { min-width: 0; }
 .foot-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.foot-tools [data-action="edit-sets"] { min-width: 7.6em; } /* "Done" covers the place "Remove sets" was tapped: it is drawn last, at the right edge, in both states */
 .set .del { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--bad); background: var(--bad-soft); color: var(--bad); display: inline-flex; align-items: center; justify-content: center; }
 .set .del svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; }
 .set .del:active { opacity: .7; }
@@ -225,7 +231,7 @@ select.btn.sm { min-height: 44px; }
 details > summary::-webkit-details-marker { display: none; }
 /* A chevron says a row opens; it turns when it does. */
 details > summary { cursor: pointer; list-style: none; position: relative; padding-right: 26px; }
-details > summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; }
+details > summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 
 /* RPE picker sheet */
@@ -244,7 +250,6 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 .timer .t-sub { font-family: var(--body); font-size: .7rem; font-weight: 600; opacity: .85; overflow: hidden; text-overflow: ellipsis; }
 .timer .t-btns { display: flex; gap: 6px; flex: none; }
 .timer button { background: transparent; border: 1px solid currentColor; color: inherit; border-radius: 999px; padding: 8px 11px; min-height: 44px; font-size: .88rem; font-family: var(--body); font-weight: 600; }
-.timer.flash { animation: timer-flash .45s ease-in-out 6; }
 @keyframes timer-flash { 50% { box-shadow: 0 0 0 6px var(--good-soft), var(--shadow); } }
 td input[type=number] { font-size: 1rem; min-height: 44px; }
 .timer.over { background: var(--good); color: var(--on-good); }
@@ -317,6 +322,10 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .pt-pos { display: inline-block; text-align: center; }
 .pt-pos::after { content: attr(data-w); display: block; height: 0; overflow: hidden; visibility: hidden; }
 .empty { text-align: center; color: var(--muted); padding: 20px 10px; }
+.post-est { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 10px; align-items: center; margin: 10px 0 2px; }
+.post-est .cap { grid-column: 1 / -1; }
+.post-est b { font-family: var(--display); font-size: 1.15rem; }
+.post-est .pill { justify-content: center; }
 .callout { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: .92rem; }
 .callout.good { border-color: var(--good); } .callout.warn { border-color: var(--warn); } .callout.bad { border-color: var(--bad); }
 .update-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px max(var(--gutter), env(safe-area-inset-right, 0px)) 8px max(var(--gutter), env(safe-area-inset-left, 0px)); background: var(--accent-soft); color: var(--fg); font-size: .9rem; border-bottom: 1px solid var(--line); }
@@ -327,7 +336,15 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .steps { display: flex; gap: 6px; }
 .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
 .steps i.on { background: var(--accent); }
-@media (prefers-reduced-motion: no-preference) { .set, .btn, .seg button { transition: background-color .15s ease, color .15s ease, opacity .1s ease; } }
+/* Everything that moves or pulses is here: with Reduce Motion on, a swiped row, a chevron and a card change at once, and the
+   rest bar turns green without pulsing. */
+@media (prefers-reduced-motion: no-preference) {
+  .set, .btn, .seg button { transition: background-color .15s ease, color .15s ease, opacity .1s ease; }
+  .set > *:not(.swipe-del) { transition: transform .18s ease; }
+  .set .swipe-del { transition: right .18s ease; }
+  details > summary::after { transition: transform .15s ease; }
+  .timer.flash { animation: timer-flash .45s ease-in-out 6; }
+}
 
 /* Screen sizes. The layout is one fluid column; these only tune spacing at the extremes. */
 /* Small phones (iPhone SE 1st gen, compact Androids, or any phone with large text): tighter
@@ -342,7 +359,7 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
   .warm-sum { grid-template-columns: 22px 1fr auto; padding-left: 8px; }
   .ex-head, .ex-note, .ex-foot { padding-left: 10px; padding-right: 10px; }
   .topbar .pos { font-size: .85rem; }
-  .seg button small { font-size: .6875rem; letter-spacing: .02em; }
+  .seg button small { font-size: .6875rem; letter-spacing: 0; } /* with the 2 px side padding above, "Drained" fits its fifth of the row from 320 px up instead of breaking mid-word */
   .hist-row { grid-template-columns: minmax(0, 1fr) 40px 86px; gap: 6px; }
   .hist-row .pill { font-size: .6875rem; letter-spacing: .02em; }
   .session-tools .small { display: none; }

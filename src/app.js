@@ -1,8 +1,10 @@
 /* ReadySet UI. Vanilla JS, one render() per view, event delegation on data-action. */
 (function () {
   'use strict';
-  // Never run inside another site's frame (meta CSP cannot set frame-ancestors).
-  try { if (window.top !== window.self) { document.documentElement.innerHTML = ''; return; } } catch (e) { document.documentElement.innerHTML = ''; return; }
+  // Never run inside another site's frame (meta CSP cannot set frame-ancestors). The claude.ai copy is the one page
+  // a host frames on purpose: only there is window.claude provided, and a site framing the phone app cannot put it in.
+  const hosted = (() => { try { return !!(window.claude && typeof window.claude.use === 'function'); } catch (e) { return false; } })();
+  try { if (window.top !== window.self && !hosted) { document.documentElement.innerHTML = ''; return; } } catch (e) { document.documentElement.innerHTML = ''; return; }
   const E = window.Engine;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -538,7 +540,7 @@
   // o.closed: folded until you choose otherwise. o.sum: one line shown while folded. o.tools: controls beside the title.
   function foldCard(id, title, body, o) {
     o = o || {}; const closed = isFolded(id, o.closed);
-    return `<section class="card fold${closed ? ' closed' : ''}" data-fold="${id}"${o.dom ? ` id="${o.dom}"` : ''}><div class="fold-top">${foldHead(id, title, closed, o.sum, 'h3')}${o.tools || ''}</div><div class="fold-body"${closed ? ' inert' : ''}><div class="fold-inner">${body}</div></div></section>`;
+    return `<section class="card fold${closed ? ' closed' : ''}" data-fold="${id}"${o.dom ? ` id="${o.dom}"` : ''}><div class="fold-top">${foldHead(id, title, closed, o.sum, 'h2')}${o.tools || ''}</div><div class="fold-body"${closed ? ' inert' : ''}><div class="fold-inner">${body}</div></div></section>`;
   }
   function setCardFold(sec, closed) {
     sec.classList.toggle('closed', closed); folds[sec.dataset.fold] = closed;
@@ -581,9 +583,21 @@
     if (Math.abs(dy) >= 1) sc.scrollTop += dy;
   }
   { const sc = document.getElementById('scroller'); if (sc) sc.addEventListener('scroll', () => { const p = document.getElementById('foldpad'); if (!p || !p.nextElementSibling) return; const n = p.nextElementSibling, t = n.getBoundingClientRect().top; p.remove(); const h = t - n.getBoundingClientRect().top; if (sc.scrollTop >= h) sc.scrollTop -= h; else $('#main').prepend(p); }, { passive: true }); } // the spacer goes, unseen, once you have scrolled past it (its height comes off the scroll: the first card's margin moves with it); the next redraw rebuilds #main without it
+  // A button worked from a keyboard (or switch control) is rebuilt with #main, and the focus would fall to the page, so
+  // the next Tab started from the top (C1P6-03). It goes back to the same control: a button only (a field would raise
+  // the iPhone keyboard), the only one with those data attributes and still saying the same, so never to a
+  // "tap again" or "Yes, delete" that took its place. A tap on the iPhone focuses no button: nothing changes there.
+  const KEY_ATTRS = ['action', 'ei', 'si', 'k', 'v', 'id', 'lift', 'stop', 'edit', 'dir', 'calc', 'p', 'd', 'cardio', 'backfill', 'w', 'mode', 'i', 'sure', 'view'];
+  function focusKey(el) {
+    if (!el || el.tagName !== 'BUTTON' || !el.getAttribute('data-action')) return null;
+    let sel = 'button';
+    for (const n of KEY_ATTRS) { const v = el.getAttribute('data-' + n); if (v == null) sel += `:not([data-${n}])`; else if (/["\\\n\]]/.test(v)) return null; else sel += `[data-${n}="${v}"]`; }
+    return { sel, text: el.textContent };
+  }
   function render() {
     const main = $('#main');
     const lostField = fieldFocused() && main.contains(document.activeElement); // the rebuild removes it: no focusout follows
+    const refocus = main.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     if (lostField) resyncSoon();
     if (!state.setupDone) { showChrome(false); $('#pos').textContent = 'Setup'; main.innerHTML = renderSetup(); return; }
     showChrome(true);
@@ -598,6 +612,7 @@
     // Keep whatever you just tapped exactly where it was on screen, even when text above it grew,
     // shrank or folded away (iOS Safari has no scroll anchoring of its own).
     if (anchor) { holdAnchor(); anchor = null; }
+    if (refocus && !ui.sheet && document.activeElement === document.body) { const l = main.querySelectorAll(refocus.sel); if (l.length === 1 && l[0].textContent === refocus.text && !l[0].disabled) try { l[0].focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     if (view === 'today' && state.current && state.current.phase === 'cardio' && state.current.cardioRun) tickCardio(); // self-schedules; no animation frame needed, so it also starts while the page is hidden
   }
 
@@ -643,7 +658,7 @@
       ${LIFTS.map(l => `
         <div class="stack">
           <div class="row between"><span class="label" style="font-weight:600">${LIFTNAME[l]} 1RM</span><button class="btn sm quiet" data-action="setup-calc" data-lift="${l}" aria-label="${LIFTNAME[l]} 1RM: ${d.calc[l] ? 'hide the set' : 'work it out from a set'}">${d.calc[l] ? 'hide' : 'from a set'}</button></div>
-          <div class="row"><label class="f" style="flex:1"><span class="tiny">lb</span><input id="d-${l}" type="number" inputmode="decimal" aria-label="${LIFTNAME[l]} 1RM in lb" data-draft="${l}" value="${esc(d[l])}" placeholder="e.g. 315"></label></div>
+          <div class="row"><label class="f" style="flex:1"><span class="tiny">lb</span><input id="d-${l}" type="number" inputmode="decimal" aria-label="${LIFTNAME[l]} 1RM in lb" data-draft="${l}" value="${esc(d[l])}" placeholder="e.g. ${{ squat: 315, bench: 225, deadlift: 365 }[l]}"></label></div>
           ${d.calc[l] ? `<div class="row small" style="align-items:flex-end">
             <label class="f" style="flex:1">Weight<input id="c-w-${l}" type="number" inputmode="decimal" data-calc="${l}:w" value="${esc(d.calc[l].w || '')}"></label>
             <label class="f" style="flex:1">Reps<input id="c-r-${l}" type="number" inputmode="numeric" data-calc="${l}:r" value="${esc(d.calc[l].r || '')}"></label>
@@ -718,7 +733,13 @@
 
   // ---------- Today ----------
   // The mode the sessions still to come this week will most likely run in (Today's preview and the Program week plan).
-  function planModeNow(pos) { const P = state.program; return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full'; }
+  function planModeNow(pos) { const P = state.program; return pos.isRest || pos.isDeload || pos.isTest ? 'full' : P.lightRestOfWeek ? 'light' : pushingOn() ? 'trim' : 'full'; }
+  // A deload suggestion still unanswered runs the week trimmed, as "Push on" does (A19 C1P5-D02): the simulator behind
+  // the deload rules runs every suggestion not taken that way, so an unanswered card must not mean a full week.
+  function pushingOn() { const P = state.program; return !!(P.pushOn || P.pendingDeload); }
+  function pushWhy() { return state.program.pushOn ? 'while you push on past a deload suggestion' : 'while a deload suggestion waits for your answer'; }
+  // Why the last review asked for a deload, in its own words: the report may be dismissed by now, the log keeps the line.
+  function deloadWhy() { const l = state.log.find(x => x && /^Fatigue is stacking up \(/.test(x.msg)), m = l && /^Fatigue is stacking up \((.+)\)\. /.exec(l.msg); return m ? `Fatigue is stacking up: ${esc(m[1])}.` : 'Fatigue stacked up in your weekly review (see Program).'; }
   function renderToday() {
     if (state.current) {
       if (state.current.phase === 'lift' || state.current.phase === 'edit') return renderSession();
@@ -736,15 +757,15 @@
     const plan = E.buildSession(state, planMode);
     const last = lastSession();
     let html = '';
-    if (P.pendingDeload && !lightWk) html += `<div class="card"><h3>Deload suggested</h3><p>Fatigue stacked up in your weekly review (see Program). ${deloadEffect(false)}${state.lastReport && state.lastReport.lines.some(l => /^Volume dial [-+]?\d/.test(l)) ? ' The volume dial has stepped down either way.' : ''}</p><div class="btnrow"><button class="btn primary" data-action="deload-now">Deload this week</button><button class="btn" data-action="deload-later">Push on</button></div></div>`;
+    if (P.pendingDeload && !lightWk) html += `<div class="card"><h2 class="card-h">Deload suggested</h2><p>${deloadWhy()} ${deloadEffect(false)} Until you choose, sessions run trimmed, as Push on runs them.${state.lastReport && state.lastReport.lines.some(l => /^Volume dial [-+]?\d/.test(l)) ? ' The volume dial has stepped down either way.' : ''}</p><div class="btnrow"><button class="btn primary" data-action="deload-now">${E.BLOCKS[P.blockIdx].deload ? 'Deload this week' : 'Easy week now'}</button><button class="btn" data-action="deload-later">Push on</button></div></div>`;
     if (P.lightRestOfWeek) html += `<div class="callout warn">The rest of this week runs light after two red check-ins. It still counts.</div>`;
     else if (P.pushOn && !lightWk) html += `<div class="callout warn">Pushing on past a deload suggestion: no bonus reps or earned sets, loads 2.5% down. Still heavy? "Deload now" is in Program.</div>`;
     // Coming back after a gap: offer the layoff rule once per gap (the book: ease back in, do not
     // resume where you left off, p.250).
     const newest = newestSessionDate(), gap = newest ? daysBetween(newest, todayISO()) : 0;
     if (window.AppCore.layoffOffer(gap, layoffHandled(newest).tier, pos)) {
-      const what = gap < 14 ? (pos.isTest ? 'one more heavy week 5% lighter, then the test' : 'repeat this week 5% lighter, earned sets cleared') : gap < 21 ? `restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter` : gap < 42 ? `restart ${E.BLOCKS[P.blockIdx].test ? 'the last Strength block' : `the ${E.BLOCKS[P.blockIdx].name} block`} at week 1, maxes 5% lower, first week 5% lighter` : 'restart at Build week 1, maxes 10% lower (raise them by hand if the weights feel light)';
-      html += `<div class="card"><h3>${gap} days since your last session</h3><p>Old loads after a layoff are how people get hurt. The rule for this gap: ${what}.</p>
+      const what = gap < 14 ? (pos.isTest ? 'one more heavy week 5% lighter, then the test' : `${P.dayIdx > 0 ? 'this week starts again' : 'the coming week runs'} 5% lighter, earned sets cleared`) /* as layoffAdjust words it: on day 1 nothing is repeated (A19 C1P7-01) */ : gap < 21 ? `restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter` : gap < 42 ? `restart ${E.BLOCKS[P.blockIdx].test ? 'the last Strength block' : `the ${E.BLOCKS[P.blockIdx].name} block`} at week 1, maxes 5% lower, first week 5% lighter` : 'restart at Build week 1, maxes 10% lower (raise them by hand if the weights feel light)';
+      html += `<div class="card"><h2 class="card-h">${gap} days since your last session</h2><p>Old loads after a layoff are how people get hurt. The rule for this gap: ${what}.</p>
         <div class="btnrow"><button class="btn primary" data-action="layoff-ease">Ease back in</button><button class="btn" data-action="layoff-skip">Carry on as planned</button></div></div>`;
     }
     if (state.backupOffer && !Store.db && state.settings.backupOffer) html += `<div class="callout row between offer-bar"><span>Back up this session? <span class="muted small">(${backupSizeText()})</span></span><span class="row nowrap" style="gap:6px"><button class="btn sm primary" data-action="share-backup">Save backup</button><button class="btn sm quiet icon" data-action="offer-dismiss" aria-label="Not now">✕</button></span></div>`;
@@ -777,7 +798,11 @@
   // What happened after the last session: three lines, the rest on a tap (a week review can run long).
   function renderReport() {
     if (!state.lastReport) return '';
-    const repKey = state.lastReport.title + '|' + state.lastReport.lines.length, lines = mergeHolds(state.lastReport.lines), many = lines.length > 3 && ui.reportAll !== repKey;
+    // What changed leads: a line that only says a count or a max holds goes last, so the three lines shown before
+    // "Show all" are what was earned or taken back (a quiet week's review is mostly holds; A19 C1P7-D03).
+    const HOLD = /: holding\b|, holding\.|holding to let it settle|recovering well, holding|1RM held\b|: peaking, sets stay|^Maxes calibrate every session, so no reset/;
+    const merged = mergeHolds(state.lastReport.lines), lines = merged.filter(l => !HOLD.test(l)).concat(merged.filter(l => HOLD.test(l)));
+    const repKey = state.lastReport.title + '|' + state.lastReport.lines.length, many = lines.length > 3 && ui.reportAll !== repKey;
     const foldKey = state.lastReport.title + '|' + state.lastReport.lines.join('\n');
     if (folds._report !== foldKey) { folds._report = foldKey; delete folds['today-report']; saveFolds(); } // a new report always opens
     // Amber for what eases off for fatigue (a cut, a lower max, the dial or TM down, a deload asked for, a stall), green for what was earned.
@@ -793,7 +818,7 @@
     const b = ui.backfill;
     if (!b) return '';
     const fixed = backfillFixed();
-    return `<div class="card"><h3>Log a past session</h3>
+    return `<div class="card"><h2 class="card-h">Log a past session</h2>
       <p class="small muted">Logs <b>${esc(plan.dayName)}</b>, the next planned session, on the date you pick. It counts like any other.</p>
       <div class="${fixed ? 'stack' : 'grid2'}"><label class="f">Date<input id="bf-date" type="date" value="${esc(b.date)}" max="${todayISO()}" min="${backfillMin()}" data-backfill="date"></label>
       ${fixed ? `<p class="small muted">Logged as planned: ${fixed === 'easy week' ? 'an' : 'a'} ${fixed} runs as written.</p>` : `<label class="f">How it was run<select id="bf-mode" data-backfill="mode">${['full', 'trim', 'light'].map(m => `<option value="${m}" ${b.mode === m ? 'selected' : ''}>${E.MODES[m].label}</option>`).join('')}</select></label>`}</div>
@@ -885,17 +910,17 @@
       const explain = pos.isTest ? `Test week: a test stays as planned; readiness is just recorded.${r.color === 'red' ? ' On a red day, testing another day is the better call.' : ''}`
         : lightWeek ? `${pos.isRest ? 'Easy week' : 'Deload week'}: already as light as it gets, so readiness is just recorded.${r.color === 'red' ? ' If you feel wrecked, rest today and keep this session.' : ''}`
         : state.program.lightRestOfWeek ? 'Runs light: the rest of this week is light after two red check-ins.'
-        : state.program.pushOn && r.color !== 'red' ? 'Runs trimmed while you push on past a deload suggestion: no bonus reps or earned sets, loads 2.5% down.'
+        : pushingOn() && r.color !== 'red' ? `Runs trimmed ${pushWhy()}: no bonus reps or earned sets, loads 2.5% down.`
         : r.color === 'green' ? `Loads and sets as planned.${plan.exercises.some(e => e.sets.some(x => x.plus > 0)) ? ' A + on the first set means bonus reps if it moves well.' : ''}`
         : r.color === 'yellow' ? 'Trimmed: loads 2.5% down, no bonus reps or earned sets. Same reps, same planned sets.'
-        : `A light session (fewer sets, lighter loads) clears fatigue better than a day off or grinding through.${state.program.pushOn ? ' Pushing on this week, so the alternative is trimmed, not full.' : ''}`;
+        : `A light session (fewer sets, lighter loads) clears fatigue better than a day off or grinding through.${pushingOn() ? `${state.program.pushOn ? ' Pushing on this week' : ' A deload suggestion is waiting'}, so the alternative is trimmed, not full.` : ''}`;
       return `<div class="card">
         <div class="row between"><h2>Readiness ${r.score}</h2><span class="pill ${r.color}">${r.color === 'green' ? 'Good to go' : r.color === 'yellow' ? 'So-so' : 'Rough day'}</span></div>
         <p>${explain}</p>
         ${r.color === 'red' && lightWeek ? `<button class="btn block" data-action="ci-rest">Rest today, keep this session for next time</button>` : ''}
         ${r.color === 'red' && !lightWeek ? `<div class="seg wrap">
             <button data-action="ci-choice" data-v="light" aria-pressed="${c.choice === 'light'}">Light session<small>recommended</small></button>
-            ${state.program.lightRestOfWeek ? '' : `<button data-action="ci-choice" data-v="${state.program.pushOn ? 'trim' : 'full'}" aria-pressed="${c.choice === (state.program.pushOn ? 'trim' : 'full')}">${state.program.pushOn ? 'Trimmed' : 'As planned'}<small>if it's not fatigue</small></button>`}
+            ${state.program.lightRestOfWeek ? '' : `<button data-action="ci-choice" data-v="${pushingOn() ? 'trim' : 'full'}" aria-pressed="${c.choice === (pushingOn() ? 'trim' : 'full')}">${pushingOn() ? 'Trimmed' : 'As planned'}<small>if it's not fatigue</small></button>`}
           </div>
           <button class="btn block" data-action="ci-rest">Rest today, keep this session for next time</button>` : ''}
         <h3>${esc(plan.dayName)}</h3>${previewTime(plan, c.choice || r.mode)}${previewPlan(plan)}
@@ -919,7 +944,7 @@
     const soreness = E.sorenessFromGroups(c.groups);
     const r = E.readinessScore({ sleep: c.sleep, energy: c.energy, soreness, motivation: c.motivation });
     r.answers = { sleep: c.sleep, energy: c.energy, motivation: c.motivation, groups: Object.assign({}, c.groups) };
-    r.mode = state.program.lightRestOfWeek ? 'light' : r.color === 'green' ? (state.program.pushOn ? 'trim' : 'full') : r.color === 'yellow' ? 'trim' : 'light';
+    r.mode = state.program.lightRestOfWeek ? 'light' : r.color === 'green' ? (pushingOn() ? 'trim' : 'full') : r.color === 'yellow' ? 'trim' : 'light';
     const pos = E.positionLabel(state);
     const lightWeek = pos.isDeload || pos.isRest || pos.isTest;
     if (lightWeek) r.mode = 'full';
@@ -991,6 +1016,27 @@
   }
 
   // ---------- Session ----------
+  // Why today runs trimmed or light, said on the session itself: the check-in's result screen is gone once you start.
+  function modeWhy(s) {
+    if (s.phase === 'edit' || s.isDeload || s.isRest || s.isTest) return '';
+    const col = s.readiness && s.readiness.color;
+    if (s.mode === 'light') return (s.forcedLight ? 'Light today: the rest of this week runs light after two red check-ins.' : `Light today${col === 'red' ? ' after a rough check-in' : ''}: fewer sets, lighter loads. It clears fatigue better than a day off or grinding through.`) + (s.setLightRest ? ' A second red check-in this week, so the rest of the week runs light too.' : '');
+    if (s.mode === 'trim') return `Trimmed today${pushingOn() && col !== 'red' ? ' ' + pushWhy() : col === 'yellow' ? ' after a so-so check-in' : col === 'red' ? ' by your choice on a rough day' : ''}: loads 2.5% down, no bonus reps or earned sets. Same reps, same planned sets.`;
+    return '';
+  }
+  // What you did the last time this exercise came up (deload and easy weeks aside): the numbers to match or beat.
+  function lastTime(s, e) {
+    for (let i = state.sessions.length - 1; i >= 0; i--) {
+      const p = state.sessions[i]; if (p.skipped || p.isDeload || p.isRest || p.id === s.id) continue;
+      const pe = (p.exercises || []).find(x => x.ex === e.ex && !(p.skippedSlots || []).includes(x.slotKey));
+      const sets = pe ? (pe.sets || []).filter(x => x.done && x.kind !== 'warm') : [];
+      if (!sets.length) continue;
+      const groups = [];
+      for (const x of sets) { const w = x.actualW != null ? x.actualW : x.w, r = x.actualReps != null ? x.actualReps : x.reps, g = groups[groups.length - 1]; if (g && g.w === w) g.reps.push(r); else groups.push({ w, reps: [r] }); }
+      return `Last time, ${fmtDate(p.date)}${p.mode === 'light' ? ' (light)' : ''}: ${groups.map(g => `${g.w != null ? g.w + '\u00a0×\u00a0' : ''}${g.reps.join(', ')}`).join(' · ')}`;
+    }
+    return '';
+  }
   function renderSession() {
     const s = state.current;
     const doneSets = s.exercises.reduce((n, e) => n + (s.skippedSlots.includes(e.slotKey) ? 0 : e.sets.filter(x => x.done && x.kind !== 'warm').length), 0);
@@ -1003,7 +1049,7 @@
       <label class="f"><span>Watts <span class="opt">(optional)</span></span><input id="edit-watts" type="number" inputmode="numeric" value="${s.cardio && s.cardio.watts ? s.cardio.watts : ''}" placeholder="${esc(state.settings.cardioWatts)}" data-edit="watts"></label></div>
       <div class="q"><span class="label">Overall, that session was</span><div class="seg wrap">${[1, 2, 3, 4].map(v => `<button data-action="post-diff" data-v="${v}" aria-pressed="${!!s.post && s.post.difficulty === v}">${DIFF[v]}</button>`).join('')}</div></div>
       <p class="small muted">Retype, tick or untick any set. Saving re-reads the block's maxes if this session is in the current block.</p></div>`;
-    for (const n of (Array.isArray(s.planNotes) ? s.planNotes : [])) html += `<div class="callout">${esc(n)}</div>`;
+    for (const n of (Array.isArray(s.planNotes) ? s.planNotes : []).concat(modeWhy(s) || [])) html += `<div class="callout">${esc(n)}</div>`;
     // The exercise you are on: the one you last ticked while it has sets left, else the first
     // unfinished one. Its next set is highlighted; finished exercises above fold to one line.
     const live = (e) => !s.skippedSlots.includes(e.slotKey) && e.sets.some(x => !x.done);
@@ -1036,7 +1082,7 @@
       const swaps = editing ? [] : E.swapOptions(state, e.slotKey).filter(x => x !== e.ex);
       html += `<section class="ex" data-ei="${ei}">
         <div class="ex-head"><div><div class="name">${esc(e.name)}</div>
-          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${e.repRange[0]}–${e.repRange[1]} reps; all at ${e.repRange[1]} adds weight` : ''}</div></div>
+          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${e.repRange[0]}–${e.repRange[1]} reps; all at ${e.repRange[1]} adds weight` : ''}</div>${(lt => lt ? `<div class="meta num">${esc(lt)}</div>` : '')(editing ? '' : lastTime(s, e))}</div>
           <div class="ex-tools">${skipped ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Undo skip: ${esc(e.name)}">Undo skip</button>` : ''}${skipped ? '' : `<button class="fold-btn" data-action="ex-fold" data-ei="${ei}" data-v="closed" aria-expanded="true" aria-label="Fold ${esc(e.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`}</div></div>
         ${e.cue ? `<div class="ex-note">${esc(e.cue)}</div>` : ''}${e.note ? `<div class="ex-note">${esc(e.note)}</div>` : ''}
         ${e.adjNote && !editing ? `<div class="ex-note adj">${esc(e.adjNote)}</div>` : ''}
@@ -1045,7 +1091,7 @@
         ${skipped ? '' : renderSets(e, ei, ei === cur && !editing ? e.sets.findIndex(x => !x.done) : -1)}
         ${skipped ? '' : `<div class="ex-foot">
           ${e.load === 'bar' && nextW ? `<span class="plates">Next work set <b>${nextW}</b> = ${esc(plateText(nextW))}</span>` : e.load === 'bar' && first && first.w ? `<span class="plates">All work sets done</span>` : e.needsWeight ? `<span class="small muted">${esc(e.startHint || 'Enter a working weight')}</span>` : '<span></span>'}
-          <span class="foot-tools">${ui.lastDeleted && ui.lastDeleted.sid === s.id && ui.lastDeleted.ei === ei ? `<button class="btn sm primary" data-action="undo-del" data-ei="${ei}" aria-label="Undo delete: ${esc(e.name)}">Undo delete</button>` : ''}${e.optional && !(ui.editSets && ui.editSets[ei]) ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Skip ${esc(e.name)}">Skip</button>` : ''}<button class="btn sm ${ui.editSets && ui.editSets[ei] ? 'primary' : ''}" data-action="edit-sets" data-ei="${ei}" aria-label="${ui.editSets && ui.editSets[ei] ? 'Done removing sets' : 'Remove sets'}: ${esc(e.name)}">${ui.editSets && ui.editSets[ei] ? 'Done' : 'Remove sets'}</button>${swaps.length && !(ui.editSets && ui.editSets[ei]) ? `<select class="btn sm" data-action="swap" data-ei="${ei}" aria-label="Swap ${esc(e.name)}"><option value="">Swap…</option>${swaps.map(x => `<option value="${x}">${esc(E.exerciseName(state, x))}</option>`).join('')}</select>` : ''}</span>
+          <span class="foot-tools">${ui.lastDeleted && ui.lastDeleted.sid === s.id && ui.lastDeleted.ei === ei ? `<button class="btn sm primary" data-action="undo-del" data-ei="${ei}" aria-label="Undo delete: ${esc(e.name)}">Undo delete</button>` : ''}${e.optional && !(ui.editSets && ui.editSets[ei]) ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Skip ${esc(e.name)}">Skip</button>` : ''}${swaps.length && !(ui.editSets && ui.editSets[ei]) ? `<select class="btn sm" data-action="swap" data-ei="${ei}" aria-label="Swap ${esc(e.name)}"><option value="">Swap…</option>${swaps.map(x => `<option value="${x}">${esc(E.exerciseName(state, x))}</option>`).join('')}</select>` : ''}<button class="btn sm ${ui.editSets && ui.editSets[ei] ? 'primary' : ''}" data-action="edit-sets" data-ei="${ei}" aria-label="${ui.editSets && ui.editSets[ei] ? 'Done removing sets' : 'Remove sets'}: ${esc(e.name)}">${ui.editSets && ui.editSets[ei] ? 'Done' : 'Remove sets'}</button></span>
         </div>`}
         ${!skipped && e.load === 'bar' && first && first.w && !s.isTest && e.role !== 'accessory' && !e.sets.some(x => x.kind === 'warm') ? `<details class="warm"><summary class="tiny" aria-label="Warm-up ramp: ${esc(e.name)}">Warm-up ramp</summary>${rampSteps(e, first)}</details>` : ''}
       </section>`;
@@ -1287,6 +1333,10 @@
   // only what is so: no "next sets" once none are left, the reason when the fatigue stop cut them (a cut you made is
   // yours), and a weight you typed staying as typed (audit 17, C1P5).
   function adjNoteFor(e, r, target, evidence, missedAny) {
+    const note = adjNoteText(e, r, target, evidence, missedAny), bonus = e.sets.reduce((n, x) => n + (x.done && x.plus > 0 && x.actualReps > x.reps ? x.actualReps - x.reps : 0), 0); // reps over the plan on a "+" set
+    return note && bonus ? `${bonus} bonus rep${bonus > 1 ? 's' : ''} taken. ${note}` : note;
+  }
+  function adjNoteText(e, r, target, evidence, missedAny) {
     if (!r) return null;
     const estTxt = evidence.some(x => x.rpe >= 6.5); // sets further from failure than that cannot say what a max is
     const est = estTxt ? `Estimate ~${e.est}` : '', d = target / e.plannedW - 1, pct = `${d > 0 ? '+' : ''}${(d * 100).toFixed(1)}%`;
@@ -1410,6 +1460,17 @@
     const sheet = document.querySelector('#overlay .sheet');
     focusQuiet(sheet && (sheet.querySelector('.btn.primary') || sheet.querySelector('.rpegrid [aria-pressed="true"]') || sheet.querySelector('.rpegrid .target') || sheet.querySelector('.rpegrid button')));
   }
+  // While a sheet is open Tab stays inside it: past its last button the focus went to the set fields behind the
+  // backdrop, where Enter or typing acted on a page the sheet covers (C1P6-04). Not `inert` on the page: that would
+  // blur a focused set field and run the leave-field path.
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Tab') return;
+    const sheet = document.querySelector('#overlay .sheet'); if (!sheet) return;
+    const f = [...sheet.querySelectorAll('button, input, select, textarea')].filter(x => !x.disabled); if (!f.length) return;
+    const a = document.activeElement, first = f[0], last = f[f.length - 1];
+    const to = !sheet.contains(a) ? (ev.shiftKey ? last : first) : ev.shiftKey && a === first ? last : !ev.shiftKey && a === last ? first : null;
+    if (to) { ev.preventDefault(); focusQuiet(to); }
+  });
   function sheetClosed() {
     const back = sheetBack; sheetBack = null; if (!back) return;
     queueMicrotask(() => { // after the handler that closed it has drawn the screen again
@@ -1491,10 +1552,14 @@
   // ---------- Post-session ----------
   function renderPost() {
     const s = state.current;
-    const est = bestE1rm(s);
+    // Each lift read today beside its max (A17 C1P6-D03), so progress, or a drop on its way, is read before you save:
+    // green at or over the max, amber under the line where calibration lowers a max. A deload or easy week is not read into the maxes: no colour.
+    const unread = s.isDeload || s.isRest, rows = bestE1rm(s).map(x => { const max = state.lifts[x.lift].oneRM, p = Math.round((x.e1rm / max - 1) * 1000) / 10;
+      return `<span>${LIFTNAME[x.lift]}</span><b class="num">~${Math.round(x.e1rm)}</b>${max > 0 ? `<span class="small muted num">max ${max}</span><span class="pill num ${unread ? '' : p >= 0 ? 'green' : x.e1rm < max * E.TUNE.calibrate.downAt ? 'yellow' : ''}">${p === 0 ? 'level' : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`}</span>` : '<span></span><span></span>'}`; }).join('');
     return `<div class="card">
       <h2>How did that go?</h2>
-      <div class="small muted">${s.backfill ? `Logged for ${fmtDate(s.date)}` : `${s.durationMin} min of lifting`}${est.length ? ` · today's estimate: ${est.map(x => `${LIFTNAME[x.lift].toLowerCase()} ~${Math.round(x.e1rm)}`).join(', ')}` : ''}</div>
+      <div class="small muted">${s.backfill ? `Logged for ${fmtDate(s.date)}` : `${s.durationMin} min of lifting`}</div>
+      ${rows ? `<div class="post-est" role="group" aria-label="Today's estimate against your max"><span class="small muted cap">Today's estimate against your max${unread ? `. ${s.isRest ? 'An easy' : 'A deload'} week leaves your maxes alone.` : ''}</span>${rows}</div>` : ''}
       <div class="q"><span class="label">Overall, that session was</span>
         <div class="seg wrap">${[1, 2, 3, 4].map(v => `<button data-action="post-diff" data-v="${v}" aria-pressed="${s.post.difficulty === v}">${DIFF[v]}<small>${['', 'plenty left', 'hard, felt right', 'barely got through', 'should have gone light'][v]}</small></button>`).join('')}</div></div>
       <p class="small muted">This, your RPEs and your next soreness set next week's sets.</p>
@@ -1727,12 +1792,38 @@
   // tab's time (about 19,000 elements for three years).
   function histBody(s) {
     return `<div class="tablewrap" style="margin-top:8px"><table>${s.exercises.map(e => `<tr><td>${esc(e.name)}</td><td class="small num">${e.sets.filter(x => x.done && x.kind !== 'warm').map(x =>`${x.actualW != null ? x.actualW : (x.w != null ? x.w : 'bw')}×${x.actualReps != null ? x.actualReps : x.reps}${x.rpe != null ? '@' + x.rpe : ''}`).join(', ') || `<span class="muted">${(s.skippedSlots || []).includes(e.slotKey) ? 'skipped' : 'not done'}</span>`}</td></tr>`).join('')}</table></div>
-          <div class="small muted" style="margin-top:6px">${s.durationMin ? s.durationMin + ' min' : ''}${s.cardio && s.cardio.min ? ` · bike ${s.cardio.min} min` : ''}${s.backfill ? ' · logged after the fact' : ''}${s.edited ? ' · edited' : ''}${s.notes ? ' · ' + esc(s.notes) : ''}</div>
+          <div class="small muted" style="margin-top:6px">${[s.durationMin ? s.durationMin + ' min' : '', s.cardio && s.cardio.min ? `bike ${s.cardio.min} min` : '', s.backfill ? 'logged after the fact' : '', s.edited ? 'edited' : '', s.notes ? esc(s.notes) : ''].filter(Boolean).join(' · ')}</div>
           <div class="btnrow" style="margin-top:6px">${ui.confirmDel === s.id ? `<span class="small">Delete this session for good?</span><button class="btn sm danger-fill" data-action="delete-session" data-id="${s.id}" data-sure="1">Yes, delete</button><button class="btn sm" data-action="delete-cancel">Keep</button>` : `<button class="btn sm" data-action="edit-session" data-id="${s.id}">Edit</button><button class="btn sm quiet" data-action="delete-session" data-id="${s.id}" style="color:var(--bad)">Delete</button>`}</div>`;
   }
   // The week a logged session belongs to, in the program's words: a deload (also one taken early, which keeps the
   // week it paused), an easy or a test week is named, not given a week number of its own (C1P7-03).
   function weekName(s) { const b = s.blockName || ''; return s.isRest ? 'Easy week' : s.isDeload ? `${b} deload` : s.isTest ? 'Test week' : `${b} wk ${s.week}`; }
+  // A date in History says its year once that is not this year: three years of rows read "Dec 8" three times (C1P8-04).
+  function histDate(iso, long) { return (long ? fmtDateLong(iso) : fmtDate(iso)) + (iso.slice(0, 4) !== todayISO().slice(0, 4) ? ', ' + iso.slice(0, 4) : ''); }
+  // The log as the program's weeks: each run of sessions of one week (a deload taken early splits the week it paused),
+  // with what kind of week it was and its check-ins' readiness. A week started again after a layoff is two runs: "Ease back
+  // in" starts it again with the same numbers and its review reads only what came after, so one point averaged both
+  // sides of the gap. It shows as two sessions as far apart as the layoff rule's first tier (read from layoffOffer) with
+  // the day not going on between them (a skipped day counts as a day). "Carry on as planned", or a session started with
+  // the card unanswered, goes on with the next day: that is one week still, as its review read it (A19 R1-01).
+  function weekRuns() {
+    const runs = []; let g = null;
+    for (const s of state.sessions) {
+      const kind = s.isRest || s.isDeload ? 'off' : s.isTest ? 'test' : '', k = [s.mesoCount, s.blockIdx, s.week, kind].join('|');
+      if (g && g.k === k && s.dayIdx <= g.di) g.again = true;
+      if (g && g.k === k) g.di = s.dayIdx;
+      if (s.skipped) continue;
+      const layoff = !!g && g.again && window.AppCore.layoffOffer(daysBetween(g.d1, s.date), 0, {});
+      if (!g || g.k !== k || layoff) runs.push(g = { k, kind, x0: s.ts, x1: s.ts, sum: 0, sx: 0, n: 0 });
+      g.x1 = s.ts; g.d1 = s.date; g.di = s.dayIdx; g.again = false; if (s.readiness) { g.sum += s.readiness.score; g.sx += s.ts; g.n++; }
+    }
+    return runs;
+  }
+  // The charts' key for the weeks they shade, with only the kinds the log holds.
+  function weekKey() {
+    const has = (f) => state.sessions.some(s => !s.skipped && f(s));
+    return (has(s => s.isDeload || s.isRest) ? '<span><span class="dot sq" style="background:var(--line)"></span> deload or easy week</span>' : '') + (has(s => s.isTest && !s.isDeload && !s.isRest) ? '<span><span class="dot sq" style="background:var(--accent-soft)"></span> test week</span>' : '');
+  }
   function fillHistBody(el) {
     const b = el && el.querySelector(':scope > .hist-body'); if (!b || b.firstChild) return;
     const s = state.sessions.find(x => x.id === el.dataset.id); if (s) b.innerHTML = histBody(s);
@@ -1740,16 +1831,25 @@
   // The trend card alone: a chart pick or step rebuilds only this, not the 60 session rows under it (C1P9-03).
   function trendCard() {
     const thisWeek = weekStart(Date.now()); // the week before a week is weekStart(k - 1): across a clock change a week is 167 or 169 hours, not 7 x 24 (C1P7-01)
-    const latest = {};
-    const trend = LIFTS.map(l => { const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0; const label = lastWk === thisWeek ? 'this week' : lastWk === weekStart(thisWeek - 1) ? 'last week' : last ? `week of ${fmtDate(tsISO(lastWk))}` : ''; const adjacent = prev && weekStart(prev.x) === weekStart(lastWk - 1); if (last) latest[l] = Math.round(last.y); return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}${last ? ` · ${label} ~${Math.round(last.y)}${adjacent ? ` (${last.y >= prev.y ? '+' : ''}${Math.round(last.y - prev.y)})` : ''}` : ''}</span></div><canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`; }).join('');
-    return foldCard('hist-trend', 'Estimated 1RM, week by week', `${trend}<div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM over time</span></div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it; a week with only those gets no average.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
+    const latest = {}, gain = [];
+    const trend = LIFTS.map(l => {
+      const w = weeklyEst(l); const last = w[w.length - 1], prev = w[w.length - 2]; const lastWk = last ? weekStart(last.x) : 0;
+      const label = lastWk === thisWeek ? 'This week' : lastWk === weekStart(thisWeek - 1) ? 'Last week' : last ? `Week of ${histDate(tsISO(lastWk))}` : '';
+      const adjacent = prev && weekStart(prev.x) === weekStart(lastWk - 1), d = adjacent ? Math.round(last.y - prev.y) : 0;
+      if (last) latest[l] = Math.round(last.y);
+      // Is he getting stronger? One week against the next is mostly noise: the latest four weekly averages against the first four (C1P8-D03).
+      if (w.length >= 8) { const avg = (a) => a.reduce((n, p) => n + p.y, 0) / a.length, g = Math.round(avg(w.slice(-4)) - avg(w.slice(0, 4))); gain.push(`${LIFTNAME[l]} ${g ? (g > 0 ? '+' : '') + g : 'level'}`); }
+      // The week's change is spelled out on a line of its own: "~365 (-3)" beside the 1RM read as 3 under it (C1P8-D02).
+      return `<div class="stack"><div class="row between"><b>${LIFTNAME[l]}</b><span class="small muted num">1RM ${state.lifts[l].oneRM} · TM ${state.lifts[l].tm}</span></div>${last ? `<div class="small muted num trend-wk">${label} ~${Math.round(last.y)}${adjacent ? (d ? `, ${Math.abs(d)} ${d > 0 ? 'over' : 'under'} the week before` : ', level with the week before') : ''}</div>` : ''}<canvas id="c-${l}" height="130" style="height:130px" class="tap-chart" data-action="chart-pick" data-lift="${l}" role="img" aria-label="${LIFTNAME[l]} estimated max by week. Tap a dot for that session's details."></canvas>${chartDetail(l)}</div>`;
+    }).join('');
+    return foldCard('hist-trend', 'Estimated 1RM, week by week', `${gain.length ? `<p class="small trend-gain"><b>Latest 4 weeks against the first 4:</b> ${gain.join(' · ')}</p>` : ''}${trend}<div class="row small muted chart-key"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span><span>dashed: 1RM over time</span>${weekKey()}</div><p class="small"><b>Tap a dot</b> for its session: each set, the max it implies, how much it counted.</p><p class="small muted">Bigger dots carry more weight. Sets under RPE 6.5 count lightly here and rarely move your 1RM, so the line can sit apart from it; a week with only those gets no average, and a session of only those that reads off the scale is a ring on the chart's edge.</p>`, { dom: 'trend-card', sum: LIFTS.filter(l => latest[l]).map(l => `${LIFTNAME[l]} ~${latest[l]}`).join(' · ') || 'No rated heavy sets yet' });
   }
   function renderHistory() {
     const done = state.sessions.filter(s => !s.skipped).slice().reverse();
     return FOLD_ALL + trendCard()
-      + foldCard('hist-ready', 'Readiness', `<canvas id="c-ready" height="140" style="height:140px" role="img" aria-label="Readiness by session, 0 to 100: green from ${E.TUNE.readiness.green}, yellow from ${E.TUNE.readiness.yellow}."></canvas><div class="row small muted" style="gap:14px"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span></div>`, { sum: (() => { const r = done.find(s => s.readiness); return r ? `Latest ${r.readiness.score}` : 'No check-ins yet'; })() })
-      + foldCard('hist-sessions', 'Sessions', `${done.length ? (ui.histAll ? done : done.slice(0, 60)).map((s, i) => `<details class="session-item" style="display:block" data-id="${s.id}" ${ui.histOpen && ui.histOpen[s.id] ? 'open' : ''}><summary class="hist-row"><span class="hist-main"><b>${esc(s.dayName)}</b><span class="muted small">${fmtDate(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></span><span class="hist-ready">${s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '<span class="muted small" aria-label="No check-in">–</span>'}</span><span class="hist-diff">${s.post && s.post.difficulty ? `<span class="pill">${DIFF[s.post.difficulty]}</span>` : ''}</span></summary><div class="hist-body">${ui.histOpen && ui.histOpen[s.id] ? histBody(s) : ''}</div></details>`).join('') : '<p class="empty">No sessions yet. Your first check-in is on Today.</p>'}
-        ${done.length > 60 && !ui.histAll ? `<button class="btn sm" data-action="hist-all">Show all ${done.length}</button>` : ''}`, { sum: done.length ? `${done.length} logged, latest ${fmtDate(done[0].date)}` : 'None yet' });
+      + foldCard('hist-ready', 'Readiness', `<canvas id="c-ready" height="140" style="height:140px" role="img" aria-label="Readiness by session, 0 to 100: green from ${E.TUNE.readiness.green}, yellow from ${E.TUNE.readiness.yellow}."></canvas><div class="row small muted chart-key"><span><span class="dot" style="background:var(--accent)"></span> weekly average</span><span><span class="dot" style="background:var(--muted)"></span> sessions</span>${weekKey()}</div>`, { sum: (() => { const r = done.find(s => s.readiness); return r ? `Latest ${r.readiness.score}` : 'No check-ins yet'; })() })
+      + foldCard('hist-sessions', 'Sessions', `${done.length ? (ui.histAll ? done : done.slice(0, 60)).map((s, i) => `<details class="session-item" style="display:block" data-id="${s.id}" ${ui.histOpen && ui.histOpen[s.id] ? 'open' : ''}><summary class="hist-row"><span class="hist-main"><b>${esc(s.dayName)}</b><span class="muted small">${histDate(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></span><span class="hist-ready">${s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '<span class="muted small" aria-label="No check-in">–</span>'}</span><span class="hist-diff">${s.post && s.post.difficulty ? `<span class="pill">${DIFF[s.post.difficulty]}</span>` : ''}</span></summary><div class="hist-body">${ui.histOpen && ui.histOpen[s.id] ? histBody(s) : ''}</div></details>`).join('') : '<p class="empty">No sessions yet. Your first check-in is on Today.</p>'}
+        ${done.length > 60 && !ui.histAll ? `<button class="btn sm" data-action="hist-all">Show all ${done.length}</button>` : ''}`, { sum: done.length ? `${done.length} logged, latest ${histDate(done[0].date)}` : 'None yet' });
   }
   // ---------- Editing a logged session ----------
   function startEdit(id) {
@@ -1936,18 +2036,20 @@
   }
   function drawCharts(trendOnly) {
     cssCache = null;
-    const ready = [], rw = {};
-    for (const s of state.sessions) if (!s.skipped && s.readiness) { ready.push({ x: s.ts, y: s.readiness.score, c: s.readiness.color }); const k = weekStart(s.ts); rw[k] = rw[k] || [0, 0]; rw[k][0] += s.readiness.score; rw[k][1]++; }
-    const readyWk = Object.keys(rw).map(Number).sort((a, b) => a - b).map(k => ({ x: k + 3.5 * 864e5, y: rw[k][0] / rw[k][1] })); // the week's average, as the review reads it
+    const ready = [], runs = weekRuns(), marks = runs.filter(g => g.kind); // deload, easy and test weeks, shaded on every chart (C1P8-D01)
+    for (const s of state.sessions) if (!s.skipped && s.readiness) ready.push({ x: s.ts, y: s.readiness.score });
+    // Each program week's average, the number its review read. A calendar week is not that: the program's week starts
+    // on whatever day its first session falls, so a Monday-to-Sunday average mixed two of them (C1P8-03).
+    const readyWk = runs.filter(g => g.n).map(g => ({ x: g.sx / g.n, y: g.sum / g.n }));
     for (const l of LIFTS) {
       const sess = sessionEsts(l), weekly = weeklyEst(l);
       const sel = ui.chartSel && ui.chartSel.lift === l ? sess.find(p => p.id === ui.chartSel.id) || null : null;
       const selWk = sel ? weekly.find(w => w.wk === weekStart(sel.x)) || null : null;
       const steps = sess.length ? maxSteps(l, sess[sess.length - 1].x) : null;
-      const m = lineChart($('#c-' + l), [{ pts: sess, color: cssVar('--muted'), dots: true, noline: true, faint: true, sized: true }, { pts: weekly, color: cssVar('--accent'), dots: true }].concat(steps ? [{ pts: steps, color: cssVar('--fg'), step: true, nodots: true, nolabel: true }] : []), { hline: steps ? null : state.lifts[l].oneRM, hlineColor: cssVar('--fg'), sel, selWk, selColor: cssVar('--accent') });
+      const m = lineChart($('#c-' + l), [{ pts: sess, color: cssVar('--muted'), dots: true, noline: true, faint: true, sized: true }, { pts: weekly, color: cssVar('--accent'), dots: weekly.length <= 52 }].concat(steps ? [{ pts: steps, color: cssVar('--fg'), step: true, nodots: true, nolabel: true }] : []), { hline: steps ? null : state.lifts[l].oneRM, hlineColor: cssVar('--fg'), sel, selWk, selColor: cssVar('--accent'), marks }); // past a year the weekly dots ran into one thick band: the line alone (C1P8-D04)
       chartHits[l] = m ? sess.map(p => ({ id: p.id, px: m.X(p.x), py: m.Y(p.y) })) : [];
     }
-    if (!trendOnly) lineChart($('#c-ready'), [{ pts: ready, color: cssVar('--muted'), dots: true, noline: true, faint: true }, { pts: readyWk, color: cssVar('--accent'), dots: readyWk.length <= 26 }], { min: 0, max: 100, bands: [[0, E.TUNE.readiness.yellow, cssVar('--bad-soft')], [E.TUNE.readiness.yellow, E.TUNE.readiness.green, cssVar('--warn-soft')], [E.TUNE.readiness.green, 100, cssVar('--good-soft')]] });
+    if (!trendOnly) lineChart($('#c-ready'), [{ pts: ready, color: cssVar('--muted'), dots: true, noline: true, faint: true }, { pts: readyWk, color: cssVar('--accent'), dots: readyWk.length <= 26 }], { min: 0, max: 100, marks, bands: [[0, E.TUNE.readiness.yellow, cssVar('--bad-soft')], [E.TUNE.readiness.yellow, E.TUNE.readiness.green, cssVar('--warn-soft')], [E.TUNE.readiness.green, 100, cssVar('--good-soft')]] });
   }
   function lineChart(cv, series, opt) {
     if (!cv) return;
@@ -1958,12 +2060,21 @@
     const padL = 40, padR = 10, padT = 10, padB = 22;
     ctx.font = '11px ' + cssVar('--body'); ctx.fillStyle = cssVar('--muted'); ctx.strokeStyle = cssVar('--line');
     if (!all.length) { ctx.fillText(opt.hline ? `No logged sets yet. Current 1RM ${opt.hline}.` : 'No data yet', padL, H / 2); return null; }
-    let xs = all.map(p => p.x), ys = all.map(p => p.y).concat(opt.hline ? [opt.hline] : []);
+    // The scale is set by the lines and by sessions with a set the calibration reads. A session of only easy sets
+    // (firm: false) does not stretch it: a test week's light triple read 150 under the max and flattened every
+    // week after it into a narrow strip. Off the scale, it is drawn as a ring on the chart's edge (C1P8-01).
+    const scaled = all.filter(p => p.firm !== false);
+    let xs = all.map(p => p.x), ys = (scaled.length ? scaled : all).map(p => p.y).concat(opt.hline ? [opt.hline] : []);
     let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x1 === x0) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
     let y0 = opt.min != null ? opt.min : Math.min(...ys), y1 = opt.max != null ? opt.max : Math.max(...ys);
-    if (opt.min == null) { const r = Math.max(10, (y1 - y0) * 0.15); y0 = Math.floor((y0 - r) / 10) * 10; y1 = Math.ceil((y1 + r) / 10) * 10; }
-    const X = x => padL + (x - x0) / (x1 - x0) * (W - padL - padR), Y = y => padT + (1 - (y - y0) / (y1 - y0)) * (H - padT - padB);
+    if (opt.min == null) { const r = Math.max(10, (y1 - y0) * 0.15); y0 = Math.floor((y0 - r) / 10) * 10; y1 = Math.ceil((y1 + r) / 10) * 10; if ((y1 - y0) % 20) y1 += 10; } // four steps of a multiple of 5: the labels read 308 and 423 (C1P8-02)
+    const X = x => padL + (x - x0) / (x1 - x0) * (W - padL - padR), Yr = y => padT + (1 - (y - y0) / (y1 - y0)) * (H - padT - padB), Y = y => Math.max(padT, Math.min(H - padB, Yr(y)));
     if (opt.bands) for (const [a, b, c] of opt.bands) { ctx.fillStyle = c; ctx.fillRect(padL, Y(b), W - padL - padR, Y(a) - Y(b)); }
+    if (opt.marks) for (const m of opt.marks) { // half a day each side of the week's sessions, at least 2 px wide
+      const ra = X(m.x0 - 432e5), rb = X(m.x1 + 432e5); if (rb < padL || ra > W - padR) continue;
+      const a = Math.max(padL, Math.min(W - padR - 2, ra));
+      ctx.globalAlpha = m.kind === 'test' ? 1 : 0.55; ctx.fillStyle = cssVar(m.kind === 'test' ? '--accent-soft' : '--line'); ctx.fillRect(a, padT, Math.max(2, Math.min(W - padR, rb) - a), H - padT - padB); ctx.globalAlpha = 1;
+    }
     ctx.fillStyle = cssVar('--muted');
     const ticks = 4;
     for (let i = 0; i <= ticks; i++) { const y = y0 + (y1 - y0) * i / ticks; ctx.beginPath(); ctx.moveTo(padL, Y(y)); ctx.lineTo(W - padR, Y(y)); ctx.stroke(); ctx.fillText(Math.round(y), 4, Y(y) + 4); }
@@ -1977,7 +2088,9 @@
       else if (!s.noline) { ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath(); s.pts.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke(); }
       ctx.fillStyle = s.color;
       // A session dot grows with the weight of its evidence (more and harder sets read bigger).
-      if (!s.nodots) s.pts.forEach((p, i) => { if (s.dots || i === s.pts.length - 1) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), s.sized ? 2.5 + Math.min(2.5, (p.conf || 0) * 0.6) : s.faint ? 2.5 : 3.5, 0, Math.PI * 2); ctx.fill(); } });
+      if (!s.nodots) s.pts.forEach((p, i) => { if (s.dots || i === s.pts.length - 1) {
+        const off = Math.abs(Yr(p.y) - Y(p.y)) > 0.5; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), off ? 3 : s.sized ? 2.5 + Math.min(2.5, (p.conf || 0) * 0.6) : s.faint ? 2.5 : 3.5, 0, Math.PI * 2);
+        if (off) { ctx.globalAlpha = 0.9; ctx.strokeStyle = s.color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = s.faint ? 0.45 : 1; } else ctx.fill(); } });
       ctx.globalAlpha = 1;
     }
     // The last value's label, drawn after every dot and above the highest one under it, outlined in the card's
@@ -1985,7 +2098,7 @@
     if (!opt.sel) for (const s of series) {
       if (s.faint || s.nolabel || !s.pts.length) continue;
       const last = s.pts[s.pts.length - 1], txt = String(Math.round(last.y)), tw = ctx.measureText(txt).width, tx = Math.min(W - padR - tw, X(last.x) + 6);
-      const under = all.filter(p => X(p.x) >= tx - 6 && X(p.x) <= tx + tw + 6).map(p => Y(p.y));
+      const under = all.filter(p => X(p.x) >= tx - 6 && X(p.x) <= tx + tw + 6 && Math.abs(Yr(p.y) - Y(p.y)) <= 0.5).map(p => Y(p.y)); // a ring on the edge is not in its way
       const top = Math.min(Y(last.y), ...under), bottom = Math.max(Y(last.y), ...under);
       const ty = top - 7 >= padT + 9 ? top - 7 : Math.min(H - padB - 2, bottom + 16);
       ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = cssVar('--surface'); ctx.strokeText(txt, tx, ty); ctx.fillStyle = s.color; ctx.fillText(txt, tx, ty); ctx.restore();
@@ -2026,14 +2139,14 @@
     const skipText = Object.keys(skipBy).map(k => `${skipBy[k]} ${skipBy[k] === 1 ? 'set' : 'sets'} ${k === 'no RPE' ? 'without an RPE' : k === 'too easy' ? 'under RPE 4' : k === 'too many reps' ? 'over 20 reps' : k === 'reps far over plan' ? 'far over the planned reps' : k === 'looks like a typo' ? 'far from the planned weight (likely typos)' : 'without a weight'}`).join(', ');
     const weekly = weeklyEst(lift), wk = weekStart(s.ts), wi = weekly.findIndex(w => w.wk === wk), w = weekly[wi], pw = wi > 0 ? weekly[wi - 1] : null;
     const adj = w && pw && pw.wk === weekStart(wk - 1), wd = adj ? Math.round(w.y - pw.y) : 0;
-    const weekLine = w ? `Week of ${fmtDate(tsISO(wk))}: average ~${Math.round(w.y)} from ${w.count} session${w.count === 1 ? '' : 's'}${adj ? ` (${wd >= 0 ? '+' : ''}${wd} vs the week before)` : ''}.` : '';
+    const weekLine = w ? `Week of ${histDate(tsISO(wk))}: average ~${Math.round(w.y)} from ${w.count} session${w.count === 1 ? '' : 's'}${adj ? ` (${wd >= 0 ? '+' : ''}${wd} vs the week before)` : ''}.` : '';
     const calLine = (s.calibLines || []).find(x => x.startsWith(LIFTNAME[lift]));
     const calText = s.isTest ? 'Test day: the max is set from the test at the end of the week.'
       : cb ? (cb[0] !== cb[1] ? `1RM ${cb[0]} → ${cb[1]} after this session.` : `1RM held at ${cb[0]} after this session.`) + (calLine && cb[0] === cb[1] ? ` ${calLine.replace(/^[A-Za-z]+:\s*/, '').replace(/^./, c => c.toUpperCase())}` : '')
       : '';
     const pill = s.readiness ? `<span class="pill ${s.readiness.color}" title="Readiness">${s.readiness.score}</span>` : '';
     return `<div class="pt-card" role="region" aria-label="${LIFTNAME[lift]} session details">
-      <div class="pt-head"><div class="pt-title"><b>${esc(s.dayName)}</b><span class="small muted">${fmtDateLong(s.date)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></div>${pill}<button class="btn icon sm quiet" data-action="chart-close" data-lift="${lift}" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="pt-head"><div class="pt-title"><b>${esc(s.dayName)}</b><span class="small muted">${histDate(s.date, true)} · ${esc(weekName(s))}${s.mode && s.mode !== 'full' ? ' · ' + E.MODES[s.mode].label : ''}</span></div>${pill}<button class="btn icon sm quiet" data-action="chart-close" data-lift="${lift}" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="pt-big"><span class="pt-num num">~${est}</span><span class="small muted">estimated ${LIFTNAME[lift].toLowerCase()} max from this session, ${vs}</span></div>
       <div class="small"><b>${read}</b> <span class="muted">(${readWhy}): ${counted.length} rated set${counted.length === 1 ? '' : 's'}${s.post && s.post.difficulty ? `, felt ${FELT[s.post.difficulty]}` : ''}.</span></div>
       ${groups.map(g => `<div class="pt-ex"><div class="tiny">${esc(g.name)}</div>${g.sets.map(setRow).join('')}</div>`).join('')}
@@ -2108,7 +2221,9 @@
     }
     else if (key === 'tmPct') { if ([0.85, 0.875, 0.9, 0.925].includes(n)) { state.undo = null; s.tmPct = n; s.tmPctChosen = n; LIFTS.forEach(l => E.applyTM(state, l, state.lifts[l].oneRM)); addLog(`Training Max set to ${Math.round(n * 1000) / 10}% by hand.`); rebaseSession(`Remaining sets rebased to the Training Max at ${Math.round(n * 1000) / 10}%`); } }
     else if (key === 'autoCalibrate') { s.autoCalibrate = !!val; if (val) { state.undo = null; markCalibBase(); } }
-    else if (key.startsWith('acc:')) { const k = key.split(':')[1]; if (Object.prototype.hasOwnProperty.call(E.EX, k) && n >= 0 && n <= 2000) state.acc[k] = { weight: n, updated: null }; }
+    else if (key.startsWith('acc:')) { const k = key.split(':')[1]; if (!Object.prototype.hasOwnProperty.call(E.EX, k)) return;
+      if (!(n >= 0 && n <= 2000)) { if (Number.isFinite(n)) toast('A weight from 0 to 2000 lb'); return 'reset'; } // said, and the field shows what was kept (A19 C1P7-03)
+      state.acc[k] = { weight: n, updated: null }; }
     else if (key === 'includePeak') s.includePeak = !!val;
     else if (key === 'warmupSets') s.warmupSets = !!val;
     else if (key === 'notify') { if (val) enableNotify(); else { s.notify = false; postSw({ type: 'rest-cancel' }); } }
@@ -2124,7 +2239,7 @@
       s[key] = v;
       const cur = state.current;
       if (cur && /^rest/.test(key)) { // the open session uses the new rests from its next set
-        const heavy = E.BLOCKS[cur.blockIdx] && E.BLOCKS[cur.blockIdx].id !== 'build' && !cur.isRest;
+        const heavy = E.BLOCKS[cur.blockIdx] && E.BLOCKS[cur.blockIdx].id !== 'build' && !cur.isRest && !cur.isDeload && (cur.isTest || cur.mode !== 'light'); // as the engine sets it: +60 s for heavy sets only
         cur.exercises.forEach(e => { e.rest = e.role === 'primary' ? s.restPrimary + (heavy ? 60 : 0) : e.role === 'secondary' ? s.restSecondary : s.restAccessory; });
       }
       if (cur && key === 'cardioMin' && cur.phase !== 'edit') cur.cardioMin = cur.mode === 'light' ? Math.round(v * 0.5) : v;
@@ -2154,9 +2269,13 @@
     if (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return;
     if (ev.isTrusted && performance.now() < (ui.quietUntil || 0)) return; // the screen just changed under the finger
     if (ev.isTrusted && t.tagName !== 'INPUT') {
-      const now = ev.timeStamp || performance.now(), near = Math.abs(ev.clientX - lastTap.x) < 32 && Math.abs(ev.clientY - lastTap.y) < 32;
+      // A click made from the keyboard has no place (0, 0 every time), so two different buttons worked one after the other
+      // were "the same spot" and the second was dropped (A19 C1P11-05). There the same control is what counts: a held
+      // Enter still acts once.
+      const now = ev.timeStamp || performance.now(), byKey = ev.detail === 0 && !ev.clientX && !ev.clientY, id = [a, d.k, d.v, d.ei, d.si, d.id].join('|');
+      const near = byKey ? id === lastTap.id : Math.abs(ev.clientX - lastTap.x) < 32 && Math.abs(ev.clientY - lastTap.y) < 32;
       if (now - lastTap.t < 380 && near && !(a === lastTap.a && REPEATABLE.has(a))) return;
-      lastTap = { t: now, x: ev.clientX, y: ev.clientY, a };
+      lastTap = { t: now, x: ev.clientX, y: ev.clientY, a, id };
     }
     const held = anchorFor(t, a); // measured before the field is left: committing a typed value can add a note above the control (C1P6-07)
     if (heldSlip(a, d)) return; // the check opens and takes this tap; you answer, then tap again (A15-R3-01)
@@ -2269,7 +2388,7 @@
       case 'report-all': ui.reportAll = state.lastReport ? state.lastReport.title + '|' + state.lastReport.lines.length : null; render(); break;
       case 'edit-save': saveEdit(); break;
       case 'edit-cancel': cancelEdit(false); break;
-      case 'backfill-open': { const y = new Date(); y.setDate(y.getDate() - 1); let dt = todayISO(y); const mn = backfillMin(); if (dt < mn) dt = mn; const P = state.program; ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : P.pushOn ? 'trim' : 'full' }; /* the session Today previews (renderToday's planMode) */ ui.checkin = null; render(); break; }
+      case 'backfill-open': { const y = new Date(); y.setDate(y.getDate() - 1); let dt = todayISO(y); const mn = backfillMin(); if (dt < mn) dt = mn; const P = state.program; ui.backfill = { date: dt, mode: P.lightRestOfWeek ? 'light' : pushingOn() ? 'trim' : 'full' }; /* the session Today previews (renderToday's planMode) */ ui.checkin = null; render(); break; }
       case 'backfill-cancel': ui.backfill = null; render(); break;
       case 'backfill-start': startBackfill(); break;
       case 'layoff-ease': { const newest = newestSessionDate(); if (!newest) break; snapshot('Eased back in after a layoff'); ui.checkin = null; const gapNow = daysBetween(newest, todayISO()), had = layoffHandled(newest).cut, lines = E.layoffAdjust(state, gapNow, had); state.program.layoffHandled = `${newest}:${layoffTier(gapNow)}:${Math.max(had, E.layoffCut(gapNow))}`; lines.forEach(addLog); if (lines.length) state.lastReport = { title: 'Back after a layoff', lines }; save(); render(); break; }
@@ -2290,7 +2409,7 @@
       case 'check-update': { lastUpdateCheck = 0; checkForUpdate(true).then(r => { if (r === 'latest') toast('You have the latest version'); else if (r === 'guarded') toast('An update is waiting: close the app fully and reopen it'); else if (r === 'failed') toast('Could not reach the server. Try again with a connection'); }); break; }
       case 'deload-now-confirm': if (state.current) { toast('Finish or discard the open session first'); break; } ui.confirm = 'deload'; render(); break;
       case 'rest-now-confirm': if (state.current) { toast('Finish or discard the open session first'); break; } ui.confirm = 'rest'; render(); break;
-      case 'deload-now': { if (state.current) { toast('Finish or discard the open session first'); break; } snapshot('Deload started early'); const ok = E.startDeloadNow(state); ui.confirm = null; ui.checkin = null; if (ok) addLog('Deload started early.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
+      case 'deload-now': { if (state.current) { toast('Finish or discard the open session first'); break; } const easy = !E.BLOCKS[state.program.blockIdx].deload; /* Peak: an easy week stands in, and is named as one (A19 C1P7-02) */ snapshot(easy ? 'Easy week inserted' : 'Deload started early'); const ok = E.startDeloadNow(state); ui.confirm = null; ui.checkin = null; if (ok) addLog(easy ? 'Easy week inserted: Peak has no deload week.' : 'Deload started early.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
       case 'deload-later': snapshot('Deload suggestion dismissed'); state.program.pendingDeload = false; state.program.pushOn = true; addLog('Deload suggestion declined; this week runs trimmed (no bonus reps or earned sets, loads 2.5% down).'); save(); render(); break;
       case 'rest-now': { if (state.current) { toast('Finish or discard the open session first'); break; } snapshot('Easy week inserted'); const ok = E.startActiveRest(state, 1); ui.confirm = null; ui.checkin = null; if (ok) addLog('Easy week inserted.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
       case 'set-plate': { const s = state.settings, p = Number(d.p); if (s.plates.includes(p) && s.plates.length === 1) { toast('Keep at least one plate size'); break; } s.plates = (s.plates.includes(p) ? s.plates.filter(x => x !== p) : s.plates.concat(p)).sort((a, b) => b - a); s.increment = Math.min(10, E.loadStep(s.plates)); LIFTS.forEach(l => E.applyTM(state, l, state.lifts[l].oneRM)); rebaseSession('Remaining sets re-rounded to your bar and plates'); save(); render(); break; }
@@ -2307,7 +2426,7 @@
       case 'recover-aside': { const a = asideData(); if (!restoreFromText(a, true) && !state.setupDone) recoveryCard(new Error('This copy cannot be read by this version. Copy it somewhere safe; a later update may read it.'), a); break; }
       case 'aside-copy': { const a = asideData(); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a).then(() => toast('Copied'), () => toast('Could not copy')); else toast('Could not copy'); break; }
       case 'aside-del-confirm': ui.confirm = 'aside'; render(); break;
-      case 'aside-del': try { localStorage.removeItem(Store.key + '.unreadable'); } catch (e) { /* ignore */ } ui.confirm = null; render(); toast('Removed'); break;
+      case 'aside-del': try { localStorage.removeItem(Store.key + '.unreadable'); } catch (e) { /* ignore */ } ui.confirm = null; if (Store.lastError) Store.saveLocal(state); render(); toast('Removed'); break; // the room it took may be what a refused save was waiting for
       case 'reset-confirm': ui.confirm = 'reset'; render(); break;
       case 'reset': { stopTimer(); releaseAwake(); const gone = state.sessions.map(s => s.id); state = E.defaultState(); for (const id of gone) Store.deleteSession(id); ui.confirm = null; ui.setupStep = 0; ui.draft = null; ui.checkin = null; ui.sheet = null; ui.pendingRestore = null; ui.backfill = null; ui.showImport = false; ui.editSets = {}; ui.lastDeleted = null; ui.lastEi = null; renderSheet(); save(); render(); break; }
       case 'delete-cancel': ui.confirmDel = null; render(); break;
@@ -2385,7 +2504,7 @@
   function filePick(label, extraClass) {
     return `<label class="btn file-pick ${extraClass || ''}">${label}<input type="file" accept=".json,application/json,text/json,text/plain" data-action="import-file" aria-label="${label}"></label>`;
   }
-  function fallbackCopy(txt) { const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;opacity:0'; document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, txt.length); } catch (e) { /* iOS needs the explicit range for a read-only field */ } let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); if (ok) { noteBackup('clipboard'); toast('Backup copied. Paste it into Notes.'); render(); } else toast('Copy failed. Use Save backup file instead.'); }
+  function fallbackCopy(txt) { const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;opacity:0'; document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, txt.length); } catch (e) { /* iOS needs the explicit range for a read-only field */ } let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); if (ok) { noteBackup('clipboard'); toast('Backup copied. Paste it into Notes.'); render(); } else toast(Store.db ? 'Copy failed. Try again.' : 'Copy failed. Use Save backup file instead.'); } // the claude.ai copy has no Save backup file button
   // "Fix it" on the typo check (A14-C1-12): the field keeps what you typed, so one wrong digit is one
   // key, and nothing is stored yet. The value is checked again when you tick the set (markDone reads
   // the field) or leave the field: a field left unchanged sends no change event, so focusout does it.
@@ -2470,7 +2589,7 @@
       // swallowed by a rebuild. A value that was refused or clamped shows what was kept.
       if (t.tagName === 'SELECT' || t.type === 'checkbox' || r === 'confirm' || (hadPending && !ui.pendingMax)) render();
       else {
-        if (r === 'reset') { const k = t.dataset.setting; t.value = k.startsWith('1rm:') ? state.lifts[k.split(':')[1]].oneRM : state.settings[k]; }
+        if (r === 'reset') { const k = t.dataset.setting; t.value = k.startsWith('1rm:') ? state.lifts[k.split(':')[1]].oneRM : k.startsWith('acc:') ? (state.acc[k.slice(4)] || { weight: '' }).weight : state.settings[k]; }
         const el = $('#tm-line'); if (el) el.textContent = tmLine();
         if (view === 'settings') syncFoldSums(renderSettings());
       }
@@ -2483,7 +2602,7 @@
     if (t.dataset.action === 'notes') { state.current.notes = t.value.slice(0, 1000); save(); return; }
     if (['next-block', 'dial', 'pin-swap'].includes(t.dataset.action)) state.undo = null;
     if (t.dataset.action === 'next-block') { state.program.nextBlockOverride = t.value === '' ? null : Number(t.value); save(); render(); return; } // a select, like the dial: the Undo it cleared goes too
-    if (t.dataset.action === 'dial') { const v = Math.max(-2, Math.min(2, Math.round(Number(t.value)) || 0)); if (v !== (state.program.volumeDial || 0)) { state.program.volumeDial = v; addLog(`Volume dial set to ${v > 0 ? '+' : ''}${v} by hand.`); save(); render(); } return; }
+    if (t.dataset.action === 'dial') { const v = Math.max(E.TUNE.dial.min, Math.min(E.TUNE.dial.max, Math.round(Number(t.value)) || 0)); if (v !== (state.program.volumeDial || 0)) { state.program.volumeDial = v; addLog(`Volume dial set to ${v > 0 ? '+' : ''}${v} by hand.`); save(); render(); } return; }
     if (t.dataset.action === 'pin-swap') { if (t.value === '') delete state.program.swaps[t.dataset.k]; else state.program.swaps[t.dataset.k] = t.value; save(); render(); return; }
   });
   // iOS swallows a tap made while the page is still gliding after a flick: it only stops the glide,

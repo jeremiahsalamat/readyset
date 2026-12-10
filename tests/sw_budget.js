@@ -35,11 +35,11 @@ function startWorker(C, N, build, opts = {}) {
     return new Response(N.build + ':' + u);
   };
   C.obj.fetch = fetchStub;
-  const shown = [], seen = { skipped: 0, opened: 0 };
+  const shown = [], seen = { skipped: 0, opened: 0, claimed: 0, closed: 0, waits: 0 };
   // opts.clients: the windows matchAll finds (after opts.matchDelay ms); opts.replaced: a newer worker is the active one.
   const me = {}, reg = { showNotification: async (t, o) => { shown.push(o); } }; if (opts.replaced) reg.active = {};
   const matchAll = async () => { if (opts.matchDelay) await sleep(opts.matchDelay); return opts.clients || []; };
-  const ctx = { self: { location: new URL(SCOPE + 'sw.js'), addEventListener: (t, f) => { h[t] = f; }, skipWaiting: async () => { seen.skipped++; }, clients: { claim: async () => {}, matchAll, openWindow: async () => { seen.opened++; } }, registration: reg, serviceWorker: opts.replaced ? me : undefined }, caches: C.api, fetch: fetchStub, Request: Req, Response, URL, Set, Promise, setTimeout: setT, clearTimeout: clearT, console, JSON, Math, Date: Clock, String, location: { origin: new URL(SCOPE).origin } };
+  const ctx = { self: { location: new URL(SCOPE + 'sw.js'), addEventListener: (t, f) => { h[t] = f; }, skipWaiting: async () => { seen.skipped++; }, clients: { claim: async () => { seen.claimed++; }, matchAll, openWindow: async () => { seen.opened++; } }, registration: reg, serviceWorker: opts.replaced ? me : undefined }, caches: C.api, fetch: fetchStub, Request: Req, Response, URL, Set, Promise, setTimeout: setT, clearTimeout: clearT, console, JSON, Math, Date: Clock, String, location: { origin: new URL(SCOPE).origin } };
   vm.createContext(ctx); vm.runInContext(code.replace(/const BUILD = '[^']+'/, `const BUILD = '${build}'`), ctx);
   const life = async ev => { let p; h[ev]({ waitUntil: x => { p = x; } }); await p; };
   const req = async (u, mode, method) => {
@@ -51,12 +51,16 @@ function startWorker(C, N, build, opts = {}) {
     if (res && res.type === 'error') body = null;
     return { ms, body, passed: !r, settle: () => Promise.all(w) }; // passed: the worker left it to the browser
   };
-  const msg = (data) => new Promise(res => { let p = null; h.message({ data, waitUntil: x => { p = x; } }); setTimeout(() => res(p), 0); });
-  const click = async () => { let p; h.notificationclick({ notification: { close() {} }, waitUntil: x => { p = x; } }); await p; };
+  const msg = (data) => new Promise(res => { let p = null; h.message({ data, waitUntil: x => { p = x; seen.waits++; } }); setTimeout(() => res(p), 0); });
+  const click = async () => { let p; h.notificationclick({ notification: { close() { seen.closed++; } }, waitUntil: x => { p = x; } }); await p; };
   return { life, req, msg, click, shown, seen, kill: () => { timers.forEach(clearTimeout); timers.clear(); } };
 }
 (async () => {
   const C = worldCaches(), N = net(); let W = startWorker(C, N, 'b1'); await W.life('install'); await W.life('activate');
+  // A19 C1P12-01: worker promises no check could fail (a mutation run over the built worker): these two, the folder URL
+  // offline, a file or a page the cache lacks, a cached stylesheet on a slow network, a schedule's waitUntil, the banner closed.
+  ok(N.log.length === 5 && N.log.every(q => q.cache === 'reload'), 'the install fetches the page and its assets past the HTTP cache', N.log.map(q => q.cache).join());
+  ok(W.seen.claimed === 1, 'a new worker claims the open page', W.seen.claimed);
   const first = await W.req(CSS, 'no-cors'); await first.settle(); await W.req(WOFF, 'cors').then(r => r.settle());
 
   // A return never waits on the network, however slow, and a slow body cannot hold it either.
@@ -67,7 +71,7 @@ function startWorker(C, N, build, opts = {}) {
 
   // Offline.
   N.down = true;
-  { const r = await W.req(IDX, 'navigate'); ok(r.ms < 100 && /^A:/.test(r.body || ''), 'offline: page from cache', r.ms + ' ms'); await r.settle(); const c = await W.req(CSS, 'no-cors'); ok(c.ms < 100 && c.body, 'offline: font CSS from cache', c.ms + ' ms'); }
+  { const r = await W.req(IDX, 'navigate'); ok(r.ms < 100 && /^A:/.test(r.body || ''), 'offline: page from cache', r.ms + ' ms'); await r.settle(); const d = await W.req(SCOPE, 'navigate'); ok(/^A:/.test(d.body || ''), 'offline: the folder URL gets the page from the cache too'); await d.settle(); const c = await W.req(CSS, 'no-cors'); ok(c.ms < 100 && c.body, 'offline: font CSS from cache', c.ms + ' ms'); }
   N.down = false;
 
   // A captive portal's page, or an error, is never stored as the app.
@@ -96,6 +100,9 @@ function startWorker(C, N, build, opts = {}) {
   { const r = await W.req(SCOPE + 'version.txt', 'cors'); ok(r.body === null, 'version.txt is not answered by the worker'); }
   // Assets come from the cache with no wait.
   { N.delay = 300; const r = await W.req(SCOPE + 'icon-192.png', 'no-cors'); ok(r.ms < 100 && r.body, 'icons from the cache', r.ms + ' ms'); N.delay = 5; }
+  // What the cache lacks comes from the network: a file never stored, and the page itself once iOS has cleared the cache (it is then kept again).
+  { const r = await W.req(SCOPE + 'other.json', 'cors'); ok(r.body === N.build + ':' + SCOPE + 'other.json', 'a file the cache lacks comes from the network', r.body); }
+  { C.stores.delete('readyset-b2'); const r = await W.req(IDX, 'navigate'); await r.settle(); ok(/^D:/.test(r.body || '') && (C.stores.get('readyset-b2') || new Map()).has(IDX), 'with its cache cleared the page comes from the network and is kept again', (r.body || '').slice(0, 2)); }
 
   // The rest-alert checks below each build their own worker, caches and network, and wait on real timers:
   // they run side by side (about 4 s one after another).
@@ -145,7 +152,7 @@ function startWorker(C, N, build, opts = {}) {
       const p = await W.req(IDX, 'cors', 'POST'); ok(p.passed, 'a POST is left to the browser');
       const r = await W.req(IDX, 'navigate'); await r.settle(); ok(N.log.length === 1 && N.log[0].cache === 'no-cache', 'the page refresh skips the HTTP cache', JSON.stringify(N.log));
       N.opaque = true; const c = await W.req(CSS, 'no-cors'); await c.settle(); ok(C.stores.get('readyset-fonts').has(CSS), 'an opaque (no-cors) stylesheet is kept');
-      N.opaque = false; const W2 = startWorker(C, N, 'bw'); N.n = 0; const c2 = await W2.req(CSS, 'no-cors'); await c2.settle(); const c3 = await W2.req(CSS, 'no-cors'); await c3.settle();
+      N.opaque = false; const W2 = startWorker(C, N, 'bw'); N.n = 0; N.delay = 300; const c2 = await W2.req(CSS, 'no-cors'); await c2.settle(); N.delay = 5; const c3 = await W2.req(CSS, 'no-cors'); await c3.settle();
       ok(c2.ms < 100 && N.n === 1, 'a new worker answers the stylesheet from the cache and refreshes it once', c2.ms + ' ms, ' + N.n + ' requests');
       // The page's refresh before an update reload answers only once the new copy is stored.
       C.putDelay = 60; N.build = 'E'; const f = await W.req(IDX, 'cors'); const kept = await (await C.api.open('readyset-bw')).match(IDX); C.putDelay = 0;
@@ -176,8 +183,10 @@ function startWorker(C, N, build, opts = {}) {
     // A replaced schedule lets the earlier one's wait end at once (the worker is not held for a rest that is gone).
     async () => { const W = await restWorker(); const p1 = W.msg({ type: 'rest-schedule', at: Date.now() + 10000 }); await sleep(10); W.msg({ type: 'rest-schedule', at: Date.now() + 40 });
       ok(await Promise.race([p1.then(() => 'settled'), sleep(150).then(() => 'held')]) === 'settled', 'a replaced schedule settles its wait'); await sleep(60); },
+    // A schedule hands the worker a wait that lasts until its rest: without it iOS may end the worker before the deadline.
+    async () => { const W = await restWorker(); W.msg({ type: 'rest-schedule', at: Date.now() + 40 }); await sleep(10); ok(W.seen.waits === 1, 'a schedule keeps the worker awake until its rest (waitUntil)', W.seen.waits); await sleep(60); },
     // Tapping the banner focuses the open app instead of opening a second one.
-    async () => { const C = worldCaches(); let focused = 0; const W = startWorker(C, net(), 'b4', { clients: [{ focus: async () => { focused++; } }] }); await W.click(); ok(focused === 1 && W.seen.opened === 0, 'a banner tap focuses the open app', focused + '/' + W.seen.opened);
+    async () => { const C = worldCaches(); let focused = 0; const W = startWorker(C, net(), 'b4', { clients: [{ focus: async () => { focused++; } }] }); await W.click(); ok(focused === 1 && W.seen.opened === 0 && W.seen.closed === 1, 'a banner tap closes the banner and focuses the open app', focused + '/' + W.seen.opened + '/' + W.seen.closed);
       const W2 = startWorker(C, net(), 'b4'); await W2.click(); ok(W2.seen.opened === 1, 'with no window open it opens one'); },
     // A cancel that lands while the worker is still checking for a visible page wins (A16-C1P10-01).
     async () => { const C = worldCaches(), W = await restWorker(C, { matchDelay: 40 }), at = Date.now() + 20; W.msg({ type: 'rest-schedule', at }); await sleep(40); await W.msg({ type: 'rest-cancel' }); await sleep(80);

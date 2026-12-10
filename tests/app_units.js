@@ -1,9 +1,9 @@
 // Unit tests for the interface code that app.js keeps in src/appcore.js: storage packing, the
 // timestamps of sessions logged after the fact, the typo check, the mid-session rebase, the layoff
 // rule's tiers, and the claude.ai copy's merge (with a stubbed account store).
-// Run: node tests/app_units.js   (from the project folder; no build needed)
+// Run: node tests/app_units.js [project root]   (from the project folder; no build needed)
 const path = require('path');
-const SRC = path.join(__dirname, '..', 'src');
+const SRC = path.join(path.resolve(process.argv[2] || path.join(__dirname, '..')), 'src');
 require(path.join(SRC, 'engine.js')); require(path.join(SRC, 'sanitize.js')); require(path.join(SRC, 'appcore.js'));
 const E = globalThis.Engine, C = globalThis.AppCore;
 let fails = 0, checks = 0;
@@ -236,6 +236,34 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
     const w0 = e.sets.find(x => x.kind === 'work'); w0.done = true; w0.actualW = w0.w; w0.actualReps = w0.reps; const aimed = w0.rpeTarget;
     E.applyTM(st, 'squat', 405); C.rebaseExercise(st, e, false);
     expect(w0.rpeTarget === aimed && e.sets.some(x => x.kind === 'work' && !x.done && x.rpeTarget !== aimed), 'a rebase re-aims the sets not lifted, not the one already done', [aimed, w0.rpeTarget]); }
+}
+
+// ---------- Audit 19 (C1P10): what the sanitizer rebuilds, and the typo check's other bounds ----------
+{
+  const lifts = { squat: { oneRM: 365 }, bench: { oneRM: 255 }, deadlift: { oneRM: 425 } }, slot = Object.keys(E.SWAPS).find(k => E.SWAPS[k].includes('lat_pulldown'));
+  const sess = (extra) => Object.assign({ id: 's_1', ts: 5, date: '2026-01-02', exercises: [{ ex: 'comp_squat', slotKey: 'squat_primary', role: 'primary', lift: 'bench', sets: [{ w: 300, reps: 5, done: true }] }, { ex: 'lat_pulldown', slotKey: slot, lift: 'squat', repRange: [13, 10] }, { ex: 'comp_bench', slotKey: 'bench_secondary' }] }, extra || {});
+  const st = E.sanitizeState({ lifts, setupDone: true, sessions: [sess()], current: sess({ id: 's_2', phase: 'edit', editOf: 's_1' }), undo: { label: '', snap: '{"program":{}}' } }, { trusted: true });
+  const ex = st.sessions[0].exercises;
+  expect(ex[0].lift === 'squat' && ex[1].lift === null && ex[2].lift === null, "a main-lift exercise counts for the catalog's own lift, never another (C1P10-03)", ex.map(e => e.lift));
+  expect(ex[1].repRange.join() === '13,13' && E.sanitizeState({ sessions: [sess()] }).sessions[0].exercises[1].repRange[0] <= 13, 'a rep range never runs backwards (C1P10-02)', ex[1].repRange);
+  expect(E.sanitizeSession({ id: 'a', exercises: [{ ex: 'lat_pulldown', slotKey: slot, repRange: [10, 13] }] }, st).exercises[0].repRange.join() === '10,13', 'and a range the right way round is kept');
+  expect(st.undo.label === 'Undo' && C.pack(E.sanitizeState(JSON.parse(C.pack(st)), { trusted: true })) === C.pack(st), 'an Undo with an empty label loads as it reloads (C1P10-01)', st.undo.label);
+  expect(st.current && st.current.phase === 'edit' && !('startedAt' in st.current), 'an open edit gets no start time on load (C1P10-04)', st.current && st.current.startedAt);
+  const live = E.sanitizeState({ lifts, setupDone: true, current: sess({ id: 's_3', phase: 'lift' }) }, { trusted: true }).current, kept = E.sanitizeState({ lifts, setupDone: true, current: sess({ id: 's_3', phase: 'lift', startedAt: 777 }) }, { trusted: true }).current;
+  expect(live.startedAt > 1e12 && kept.startedAt === 777, 'a session being lifted keeps its start time, or gets now when it has none', [live.startedAt, kept.startedAt]);
+  // The typo check, both sides of the bounds the checks above do not pin.
+  const s0 = mk(), bar = s0.settings.barWeight, rm = s0.lifts.squat.oneRM, odd = (e, x, w, r) => !!C.oddEntry(s0, e, x, w, r);
+  const main = { load: 'bar', lift: 'squat', ex: 'comp_squat', plannedW: 265 }, acc = { load: 'machine', lift: null, ex: 'lat_pulldown', target: 120, repRange: [10, 13] }, a120 = { kind: 'work', w: 120, reps: 10 }, open = { kind: 'single', w: null, reps: 1, open: true };
+  expect(!odd(main, { kind: 'work', w: 60, reps: 5 }, bar, null) && odd(main, { kind: 'work', w: 60, reps: 5 }, bar - 0.25, null), 'the empty bar itself is not asked about, a quarter pound under it is');
+  expect(!odd(acc, a120, 60, null) && odd(acc, a120, 59.75, null) && !odd(acc, a120, 240, null) && odd(acc, a120, 240.25, null), 'an accessory is asked about under half or over double its plan, not at them');
+  expect(!odd(main, open, rm * 0.75, null) && odd(main, open, rm * 0.75 - 0.25, null) && !odd(main, open, rm * 1.15, null) && odd(main, open, rm * 1.15 + 0.25, null), 'the open single is asked about under 75% or over 115% of the max, not at them');
+  expect(!odd(main, { kind: 'work', w: 265, reps: 5 }, null, 13) && odd(main, { kind: 'work', w: 265, reps: 5 }, null, 14) && !odd(main, { kind: 'work', w: 265, reps: 9 }, null, 1) && odd(main, { kind: 'work', w: 265, reps: 10 }, null, 2), 'reps: 8 over the plan is real, 9 over is asked; the low check starts at a set of ten');
+  // C1P10-D01: a first accessory weight has nothing to be checked against; a slip is asked about the next time, and keeping the fix there is taken.
+  const first = Object.assign({}, acc, { target: null });
+  expect(C.oddEntry(s0, first, { kind: 'work', w: null, reps: 10 }, 400, null) === null && C.oddEntry(s0, first, { kind: 'work', w: null, reps: 10 }, 0, null).msg === '0 lb.', 'a first accessory weight is only asked about at 0');
+  const next = C.oddEntry(s0, Object.assign({}, acc, { target: 400 }), { kind: 'work', w: 400, reps: 10 }, 40, null);
+  const prog = (okW) => E.accessoryProgress(s0, { load: 'machine', repRange: [10, 13], prevW: 400, prevSuspect: null, cut: 0, sets: [{ kind: 'work', done: true, w: 40, okW, actualReps: 11, reps: 10 }] });
+  expect(next && next.field === 'w' && prog(40).weight === 40 && prog(undefined).weight === 400 && prog(undefined).suspect === 40, 'a slip in it (400 for 40) is asked about when 40 is typed next time, and 40 kept there becomes the weight', [next, prog(40), prog(undefined)]);
 }
 
 // ---------- The layoff rule's tiers ----------

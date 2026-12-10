@@ -282,6 +282,7 @@ const lens = {
 module.exports = { run, freshEngine, PHS, LIFTS, lens };
 if (require.main === module) {
   const [, , engine, profile = 'normal', ln = 'A', weeks = '36', seed = '7'] = process.argv;
+  if (!engine || !PHS[profile] || !lens[ln]) { console.log('Usage: node sim3.js <engine.js> [normal|fragile|robust|noisy] [legacy|A|B|F|M] [weeks] [seed]'); process.exit(2); }
   const o = Object.assign(lens[ln](profile), { engine: path.resolve(engine), weeks: Number(weeks), seed: Number(seed) });
   const r = run(o), g = LIFTS.map(l => ((r.endCap[l] / r.fresh0[l] - 1) * 100).toFixed(1) + '%');
   const M = r.macros.reduce((a, m) => { for (const k of ['fatSum', 'fatN', 'overDays', 'deepDays', 'hardSessions', 'crushed', 'grinds', 'deloads', 'stops', 'fails']) a[k] = (a[k] || 0) + m.M[k]; a.fatPeak = Math.max(a.fatPeak || 0, m.M.fatPeak); return a; }, {});

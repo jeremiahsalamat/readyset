@@ -22,11 +22,21 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`. It is republished by
-  hand and still runs an older build (noted in audits 16 to 18, not changed by them).
+  hand and still runs an older build (noted in audits 16 to 19, not changed by them). Audit 19 suspects that copy has
+  drawn a blank page since 2026-10-26 (the frame guard); the guard now lets the claude.ai host through, to be confirmed
+  after the next republish.
 
 ## Status
 
-- 2026-12-08: all six test suites pass; page 382,535 B, gzip 109,902 B (budget 450 KB / 135 KB).
+- 2026-12-09: all six test suites pass; page 395,110 B, gzip 114,079 B (budget 450 KB / 135 KB).
+- Audit 19 (2026-12-09, report `AUDIT_REPORT_2026-12-09.md`, priority: logic refinement, progression, fatigue
+  management, UI) ran 3 cycles and ended at its cycle limit; the third cycle's one fix had no review. It fixed 53 of 55
+  findings (five Medium: a missed opener now counts in the weekly review; a block start and an earned set respect the
+  phase's set ceiling; a restart after 14+ days keeps a remembered lower set count; History's chart scale ignores
+  easy-only sessions; the readiness line averages the program's week) and applied 19 changes, among them: fewer reps
+  when plates round a set up to near failure, no extra rest minute on deload and light days, an unanswered deload
+  suggestion read as Push on, "Last time" and the reason for a trimmed day on the session screen, the day's estimates
+  on the post screen, deload, easy and test weeks marked on the charts.
 - Audit 18 (2026-12-08, report `AUDIT_REPORT_2026-12-08.md`, priority: logic and optimization checks) ran 2 cycles
   and ended when its review found nothing left to fix. It fixed 20 findings (one Medium: 49 engine rules no test could
   fail, now covered by 136 fuzz checks) and applied 2 changes (a faster icon build, a faster `sw_budget.js`). No
@@ -35,8 +45,12 @@ into either.
   nothing left to fix. It fixed 33 findings and applied 10 changes, among them one training rule: one week of readiness
   averaging under 48 (was 40) now suggests a deload.
 - Still open: audit 17's Low C1P7-02 (after a mid-week Deload now, the resumed week's dots draw the days already done as
-  still to come; cosmetic). The undecided items from audit 16 are listed in its report, `AUDIT_REPORT_2026-11-25.md`.
-- Waiting for the owner: on-phone checks of audit 18 (RPE sheet and rest bar placement, one rest banner with the phone
+  still to come; cosmetic); audit 19's Low C3P1-01 (a session re-dated in History a week or more past a later session
+  of its week draws that week as two readiness points; display only) and its suspected Medium C1P11-04 (the claude.ai
+  copy may draw blank; guarded, unconfirmed). The undecided items from audit 16 are listed in its report, `AUDIT_REPORT_2026-11-25.md`.
+- Waiting for the owner: from audit 19, on-phone checks of the new session-screen lines and of the style changes
+  (dark-mode hints, "Drained" on one line, Reduce Motion), and republishing `readyset.html` to the claude.ai artifact to
+  confirm it draws and saves; on-phone checks of audit 18 (RPE sheet and rest bar placement, one rest banner with the phone
   locked, Copy backup to Notes and Restore, the blank space above a session going on scroll) and of audit 17 (Restore/Cut
   notes; Today's report and This week readiness row; the new History charts and the Maxes table), plus the on-phone
   checklists of audits 14-16.
@@ -100,6 +114,7 @@ docs/index.html   standalone app; docs/sw.js (service worker), docs/manifest.web
                   docs/version.txt (the build id phones check) and docs/icon-*.png are built too
 tests/            engine_fuzz.js, app_units.js, app_behaviour.js, sw_budget.js, static_checks.js (see Tests)
 dev/sim/          the training simulators; dev/reviews/ the review reports the rules came from
+dev/mutate.js     mutation check of the lines changed since the last commit (see Tests)
 ```
 
 Needs Python 3 for the build and Node 18 or newer for the tests and simulators (checked with Python
@@ -162,7 +177,7 @@ from the same counts live calibration did, the simulator's lens M failing opener
 that the readiness trigger fires under 48 for one week and quotes its average rounded down; that the simulator runs a
 declined deload's green days trimmed, as the app does; that each rule has a check that fails when the rule is broken (audit 16:
 223 engine mutants, all but one caught, the one left a duplicate clamp; audit 17: 152 more over the review and
-calibration code, 133 caught, the 19 left judged equivalent, a float or rep boundary, text only or marginal), with a fingerprint of the tuned tables (`RM`, `BLOCKS`, `MACRO`, `REST`, `TEST`, `TUNE`, the caps, `DAYS`)
+calibration code, 133 caught, the 19 left judged equivalent, a float or rep boundary, text only or marginal), with a fingerprint of the tuned tables (`RM`, `BLOCKS`, `MACRO`, `REST`, `TEST`, `TUNE`, the caps, `DAYS`) and of the exercise catalogue's load multipliers
 so that changing a tuned value means updating it on purpose; and
 that storage compaction is lossless (36 simulated weeks plus hand-made cases round-trip byte for
 byte, in the new format and the old one). `app_units.js` covers `src/appcore.js`: the per-session
@@ -200,7 +215,9 @@ plan matching Today, the week dots, past-session dates, the check-in's answers a
 what they do to accessories, and the Settings fields, each read back from storage; and the app shell: an update taken back
 before it installs losing its bar while a waiting one still installs once when idle, the rest timer across a hidden spell, a
 reload, midnight, +30s, Done, the last set and an hour, the screen kept awake once per session, and card folds that survive
-unreadable values; and the backup size Settings quotes matching the real backup (an edit of an older session included),
+unreadable values, the keyboard focus staying on a button that redraws the screen (and two buttons worked from the
+keyboard in a row both acting, Tab staying inside an open sheet), a refused save stored once the copy set aside is removed, and the frame guard letting only
+the claude.ai copy through; and the backup size Settings quotes matching the real backup (an edit of an older session included),
 and the boot's pack of the stored data waiting for the first frame while a hide or a tap before it still saves exactly as
 before; and the data paths: what a backup leaves out, its kind, file name and the count since it, the log's 200 lines, the restore
 question (both sides, the older, empty and same-day warnings, Cancel), a chosen file or pasted text up to 20 MB, the account copy (a boot in step
@@ -228,12 +245,23 @@ readiness line joining the weekly averages; and the gaps a mutation run over app
 deleted weight letting go of the sets it carried to, a weight kept on the check not asked about again on them, "Use" naming
 the corrected weight it stores, a deload week's check-in text, a half-answered check-in refused, a block's end clearing a
 deload suggestion, the week dots counting only this week's sessions and a past session dated outside the allowed days
-refused. A run that stops inside a
-test (a promise that never settles) fails.
+refused; and those `dev/mutate.js` found in audit 19: card titles as second-level headings, a red check-in's other
+choice while a deload suggestion waits, an easy week previewed as planned, the chart scale's four steps, the weekly
+readiness dots, the shaded weeks and a session dot's size; the last value's label on a chart beside a ring on its edge,
+and a week started again after a layoff drawn as two points on the readiness chart (a week carried on after one
+stays one point). A run that stops inside a
+test (a promise that never settles) fails, and so does one that ends with a rejection nobody handled or whose `ONLY=`
+names no test.
+`node dev/mutate.js` asks whether a test holds each line changed since the last commit in `src/app.js`,
+`src/appcore.js` and `src/sanitize.js`: on a copy of `src/` in the system's temp folder it puts the old lines back, or
+turns over a condition of a new line, and runs `app_behaviour.js` (both models) and `app_units.js` on the copy (both take
+a project root as their argument). It lists the mutants no test failed on, writes nothing in the project, and takes
+about 3 minutes for 130 mutants.
 `sw_budget.js` runs the built `docs/sw.js` (so build first)
 with stubbed caches and network: a return never waits on the network, offline, updates, fonts, the
 captive-portal guard (and a page cut off before its end), an install that fails part-way leaving no
-page, other origins and non-GET requests left alone, the page request skipping the HTTP cache, and
+page, other origins and non-GET requests left alone, the page request skipping the HTTP cache (the install's
+requests too), a file or a page the cache lacks coming from the network, and
 one rest banner per deadline (a cancel, also one landing while the worker checks for a visible page,
 a restarted worker and an update mid-rest, the fired mark on disk, two 'due' messages at once while the
 disk is slow, the page on screen, a replaced worker, the 5 s limit, a tap on the banner focusing the open
@@ -244,7 +272,8 @@ only the source `app.js`, so a syntax error in a built script would otherwise sh
 built script's syntax tree with its source's (Node's own parser, behind `--expose-internals`; skipped with a
 note where it is missing) and the built style's rules with the source's, so stripping comments cannot change
 what runs, runs the stripper itself on hard cases (a regex after `if (...)`, a `/*/` line; Python needed,
-skipped with a note without it), and guards the layout rules behind the rest bar and RPE sheet
+skipped with a note without it), checks that every inline script of the built page has its hash in the
+page's CSP and that every file the worker, the manifest and the page name is built, and guards the layout rules behind the rest bar and RPE sheet
 (nothing placed with `position: fixed`; the rest bar sits on the dock above the tab bar; overlays
 inside `#app`; a page left panned is put back; no text under 11 px; the check-in scales and the rest bar fitting a
 narrow phone at large text; History's rows skipping their layout off screen,
@@ -294,7 +323,8 @@ high-volume program that buried the owner, is the yardstick) for scripts that ca
   start over) instead of a dead page.
 - Known limits: `username.github.io` is one origin for every GitHub Pages project under that
   account, so do not host other projects there (they would share this app's storage); a meta
-  CSP cannot stop framing, so the app blanks itself when framed.
+  CSP cannot stop framing, so the app blanks itself when framed (except as the claude.ai copy, which
+  its host frames and which alone is given the account store).
 
 ## Parameters
 

@@ -52,12 +52,12 @@
     const sets = (Array.isArray(get(e, 'sets')) ? get(e, 'sets') : []).slice(0, 40).map(sanitizeSet).filter(Boolean);
     const role = oneOf(get(e, 'role'), ['primary', 'secondary', 'accessory'], 'accessory');
     const lift = oneOf(get(e, 'lift'), LIFTS, null);
-    const rr = get(e, 'repRange');
+    const rr = get(e, 'repRange'), rrLo = Array.isArray(rr) ? int(rr[0], 1, 50, 10) : 0; // the lift is the catalog's own for that exercise; a rep range never runs backwards
     const out = {
-      slotKey, ex: exId, name: (stored && knownName(exId, get(e, 'name'))) || E.exerciseName(state, exId), role, lift: ex.tm ? lift : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
+      slotKey, ex: exId, name: (stored && knownName(exId, get(e, 'name'))) || E.exerciseName(state, exId), role, lift: ex.tm && lift ? ex.tm : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
       rest: int(get(e, 'rest'), 15, 900, 90), pctTM: numOrNull(get(e, 'pctTM'), 0, 2), rpeTarget: numOrNull(get(e, 'rpeTarget'), 1, 10), plannedW: numOrNull(get(e, 'plannedW'), 0, 2000),
       target: numOrNull(get(e, 'target'), 0, 2000), est: numOrNull(get(e, 'est'), 0, 3000), hitFloor: bool(get(e, 'hitFloor')), cut: int(get(e, 'cut'), 0, 20, 0), autoCut: int(get(e, 'autoCut'), 0, 20, 0),
-      repRange: Array.isArray(rr) && rr.length === 2 ? [int(rr[0], 1, 50, 10), int(rr[1], 1, 50, 13)] : null,
+      repRange: Array.isArray(rr) && rr.length === 2 ? [rrLo, Math.max(rrLo, int(rr[1], 1, 50, 13))] : null,
       needsWeight: bool(get(e, 'needsWeight')), startHint: ex.startHint || null, adjNote: str(get(e, 'adjNote'), 240, null) || null, note: str(get(e, 'note'), 240, null) || null,
       autoStopped: bool(get(e, 'autoStopped')), fold: oneOf(get(e, 'fold'), ['open', 'closed'], undefined),
     };
@@ -116,7 +116,8 @@
     if (!phase && get(s, 'pk') === 1) for (const e of out.exercises) for (const x of e.sets) if (x.done) { if (x.actualW == null) x.actualW = x.w; if (x.actualReps == null) x.actualReps = x.reps; }
     if (!phase) for (const e of out.exercises) for (const x of e.sets) { x.autoW = false; if (!e.repRange) x.autoReps = false; } // only unticking in an open session reads these; an edit re-derives reps on rep-range sets
     if (phase) {
-      out.phase = phase; out.startedAt = num(get(s, 'startedAt'), 0, 4e12, Date.now()); out.finishedAt = numOrNull(get(s, 'finishedAt'), 0, 4e12);
+      out.phase = phase; if (phase !== 'edit') out.startedAt = num(get(s, 'startedAt'), 0, 4e12, Date.now()); // an edit has no clock: a start time made up on every load would differ from the bytes stored
+      out.finishedAt = numOrNull(get(s, 'finishedAt'), 0, 4e12);
       out.cardioMin = int(get(s, 'cardioMin'), 0, 600, 0); out.estMinutes = int(get(s, 'estMinutes'), 0, 600, 0);
       out.setLightRest = bool(get(s, 'setLightRest'));
       out.lastEi = int(get(s, 'lastEi'), 0, 11, null);
@@ -194,7 +195,7 @@
     p.special = isObj(SP) && (get(SP, 'type') === 'rest' || get(SP, 'type') === 'deload') ? Object.assign({ type: get(SP, 'type'), weeksLeft: int(get(SP, 'weeksLeft'), 1, 4, 1), resumeDayIdx: int(get(SP, 'resumeDayIdx'), 0, 3, 0) }, get(SP, 'macroEnd') === true ? { macroEnd: true } : {}) : null;
     const nbo = get(P, 'nextBlockOverride'); p.nextBlockOverride = nbo == null ? null : int(nbo, 0, E.BLOCKS.length - 1, null);
     p.pendingDeload = bool(get(P, 'pendingDeload')); p.lightRestOfWeek = bool(get(P, 'lightRestOfWeek')); p.pushOn = bool(get(P, 'pushOn'));
-    p.volumeDial = int(get(P, 'volumeDial'), -2, 2, 0); p.blockClean = get(P, 'blockClean') !== false; p.readinessBase = numOrNull(get(P, 'readinessBase'), 0, 100);
+    p.volumeDial = int(get(P, 'volumeDial'), E.TUNE.dial.min, E.TUNE.dial.max, 0); p.blockClean = get(P, 'blockClean') !== false; p.readinessBase = numOrNull(get(P, 'readinessBase'), 0, 100);
     const CD = isObj(get(P, 'calibDrops')) ? get(P, 'calibDrops') : {};
     p.calibDrops = {}; for (const k of LIFTS) { const n = int(get(CD, k), 0, 50, 0); if (n) p.calibDrops[k] = n; }
     const FB = get(P, 'fatigueBase'); p.fatigueBase = {};
@@ -260,7 +261,7 @@
     const U = trusted ? get(raw, 'undo') : null;
     if (isObj(U) && typeof get(U, 'snap') === 'string' && get(U, 'snap').length < 400000) {
       let ok = false; try { const sn = JSON.parse(get(U, 'snap')); ok = isObj(sn) && isObj(get(sn, 'program')); } catch (e) { ok = false; }
-      d.undo = ok ? { label: str(get(U, 'label'), 100, 'Undo'), snap: get(U, 'snap'), removeSessionId: idStr(get(U, 'removeSessionId'), null), restoreSession: sanitizeSession(get(U, 'restoreSession'), d) } : null;
+      d.undo = ok ? { label: str(get(U, 'label'), 100, 'Undo') || 'Undo', snap: get(U, 'snap'), removeSessionId: idStr(get(U, 'removeSessionId'), null), restoreSession: sanitizeSession(get(U, 'restoreSession'), d) } : null;
       if (d.undo && !d.undo.removeSessionId) delete d.undo.removeSessionId;
       if (d.undo && !d.undo.restoreSession) delete d.undo.restoreSession;
     } else d.undo = null;
