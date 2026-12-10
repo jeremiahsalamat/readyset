@@ -174,7 +174,7 @@
     }
     const A = isObj(get(raw, 'acc')) ? get(raw, 'acc') : {};
     d.acc = {};
-    for (const k of Object.keys(A)) if (own(E.EX, k) && isObj(A[k])) { const w = numOrNull(get(A[k], 'weight'), 0, 2000); if (w != null) { d.acc[k] = { weight: w, updated: dateStr(get(A[k], 'updated'), null) }; const su = numOrNull(get(A[k], 'suspect'), 0, 2000); if (su != null) d.acc[k].suspect = su; } }
+    for (const k of Object.keys(A)) if (own(E.EX, k) && isObj(A[k])) { const w = numOrNull(get(A[k], 'weight'), 0, 2000); if (w != null) { d.acc[k] = { weight: w, updated: dateStr(get(A[k], 'updated'), null) }; const su = numOrNull(get(A[k], 'suspect'), 0, 2000); if (su != null) d.acc[k].suspect = su; const rp = numOrNull(get(A[k], 'reps'), 1, 30); if (rp != null) d.acc[k].reps = Math.round(rp); } } // reps: the lower end of the rep range the weight was last progressed in
 
     const P = isObj(get(raw, 'program')) ? get(raw, 'program') : {};
     const p = d.program;

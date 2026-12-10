@@ -205,9 +205,9 @@ const smallText = (css.match(/font-size:\s*[0-9.]+rem/g) || []).filter(m => pars
 expect(smallText.length === 0, 'no text smaller than 11 px (.6875rem) in styles.css' + (smallText.length ? ': ' + smallText.join(', ') : ''));
 // C1P9-D02: History rows off screen skip layout, with a closed row's content height held for them; a jump to a row lays them
 // all out first (without it the row landed up to 166 px off in Edge).
-expect(/(^|\n)details\.session-item \{[^}]*content-visibility:\s*auto;[^}]*contain-intrinsic-size:\s*auto 44px/.test(css) && /(^|\n)#main\.cv-all details\.session-item \{\s*content-visibility:\s*visible/.test(css)
+expect(/(^|\n)details\.session-item \{[^}]*content-visibility:\s*auto;[^}]*contain-intrinsic-size:\s*auto 50px/.test(css) && /(^|\n)#main\.cv-all details\.session-item \{\s*content-visibility:\s*visible/.test(css)
   && /main\.classList\.add\('cv-all'\);[\s\S]{0,300}scrollToY\([\s\S]{0,200}requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => main\.classList\.remove\('cv-all'\)\)\)/.test(app),
-  'History rows use content-visibility (44px held), and a jump to a row lays them all out for two frames');
+  'History rows use content-visibility (50px held: the two-line row), and a jump to a row lays them all out for two frames');
 
 // ---------- Audit 19, package 9 ----------
 // C1P9-01: a placeholder takes the muted token; the browser's own grey read 3.75:1 on a dark field ("e.g. 315", the notes box).

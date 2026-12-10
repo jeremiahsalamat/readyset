@@ -21,14 +21,28 @@ into either.
 
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
-- claude.ai copy: https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`. It is republished by
-  hand and still runs an older build (noted in audits 16 to 19, not changed by them). Audit 19 suspects that copy has
-  drawn a blank page since 2026-10-26 (the frame guard); the guard now lets the claude.ai host through, to be confirmed
-  after the next republish.
+- claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
+  with `icon-180.png`. Republished on 2026-12-10 with build `bb06c5f65332` (the same build as `docs/`); its title carried
+  the name's older spelling until then. The publisher takes a complete HTML document, so the page is wrapped first:
+  `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
+  Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
+  host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
+  file" does nothing there (the viewer allows no downloads); "Copy backup" is the way out of that copy.
 
 ## Status
 
-- 2026-12-09: all six test suites pass; page 395,110 B, gzip 114,079 B (budget 450 KB / 135 KB).
+- 2026-12-10: all six test suites pass (70,188 / 350 / 1,290 / 1,290 / 64 / 155); page 401,029 B, gzip 115,937 B
+  (budget 450 KB / 135 KB); build `bb06c5f65332`, on GitHub Pages and on the claude.ai copy.
+- Refinement pass of 2026-12-10 (no audit report; tests named A20, an independent review of the diff, a mutation run).
+  On the session screen: warm-ups left unticked no longer hold the next-set marker or keep a finished exercise open
+  (they fold once a work set is ticked), and the header counts down the minutes left. Times learn your pace ("~71 at
+  your pace" on Today, from four timed sessions on). The check-in's result opens at its top. History's rows are two
+  tidy lines. Today's This week card names its counts once. The post screen shows the max saving will set, and Program
+  shows each 1RM against the block's start. One training change, to accessories only: a stored weight now follows the
+  block's rep range (`accForReps`; a new stored field, `acc.reps`), decided on a two-macro model of the accessory
+  sets because the simulator does not model them: sessions four or more reps from failure fell from 10-15% to none
+  for weights of 60 lb and up. The main-lift progression was re-checked over four simulated macros for four lifter
+  types and left as it is (fatigue level, maxes tracking true strength and set counts all settle).
 - Audit 19 (2026-12-09, report `AUDIT_REPORT_2026-12-09.md`, priority: logic refinement, progression, fatigue
   management, UI) ran 3 cycles and ended at its cycle limit; the third cycle's one fix had no review. It fixed 53 of 55
   findings (five Medium: a missed opener now counts in the weekly review; a block start and an earned set respect the
@@ -48,6 +62,8 @@ into either.
   still to come; cosmetic); audit 19's Low C3P1-01 (a session re-dated in History a week or more past a later session
   of its week draws that week as two readiness points; display only) and its suspected Medium C1P11-04 (the claude.ai
   copy may draw blank; guarded, unconfirmed). The undecided items from audit 16 are listed in its report, `AUDIT_REPORT_2026-11-25.md`.
+- Waiting for the owner, from 2026-12-10: on the iPhone, the session header's minutes left and the folded warm-up row,
+  the History rows, and the post screen's arrow; and opening the claude.ai copy to confirm it draws and saves.
 - Waiting for the owner: from audit 19, on-phone checks of the new session-screen lines and of the style changes
   (dark-mode hints, "Drained" on one line, Reduce Motion), and republishing `readyset.html` to the claude.ai artifact to
   confirm it draws and saves; on-phone checks of audit 18 (RPE sheet and rest bar placement, one rest banner with the phone
@@ -109,12 +125,13 @@ src/app.js        UI: setup, today, session logger, post-session, cardio, progra
 src/styles.css    design tokens and layout
 src/body.html     page shell
 build.py          assembles readyset.html (artifact) and docs/ (standalone PWA + icons)
-readyset.html     artifact page (no html/head/body wrapper; the publisher adds one)
+readyset.html     artifact page (no html/head/body wrapper; dev/artifact_page.py adds one for publishing)
 docs/index.html   standalone app; docs/sw.js (service worker), docs/manifest.webmanifest,
                   docs/version.txt (the build id phones check) and docs/icon-*.png are built too
 tests/            engine_fuzz.js, app_units.js, app_behaviour.js, sw_budget.js, static_checks.js (see Tests)
 dev/sim/          the training simulators; dev/reviews/ the review reports the rules came from
 dev/mutate.js     mutation check of the lines changed since the last commit (see Tests)
+dev/artifact_page.py  writes readyset.html as the complete document the claude.ai publisher takes (see Artifact)
 ```
 
 Needs Python 3 for the build and Node 18 or newer for the tests and simulators (checked with Python
@@ -173,7 +190,7 @@ regression checks for every rule in the guide (openers, bonus-rep caps, earned s
 rule, calibration guards, the layoff and stall rules, the dial, the readiness triggers, each chronic
 and acute deload signal, the test week and the calibration-off block-end rules, accessory double
 progression, a test reading just over a max typed off the 2.5 lb grid never lowering it, a block re-read starting
-from the same counts live calibration did, the simulator's lens M failing opener singles over capacity and each miss firing the fatigue stop), and that the reviews never write to a logged session; that the time budget covers only the required work;
+from the same counts live calibration did, the simulator's lens M failing opener singles over capacity and each miss firing the fatigue stop, the minutes left of an open session against the estimate of every plan the engine builds, an accessory's weight converted between rep ranges: to the nearest step, never against the change, not in a deload, test or easy week, and the sanitizer keeping the range), and that the reviews never write to a logged session; that the time budget covers only the required work;
 that the readiness trigger fires under 48 for one week and quotes its average rounded down; that the simulator runs a
 declined deload's green days trimmed, as the app does; that each rule has a check that fails when the rule is broken (audit 16:
 223 engine mutants, all but one caught, the one left a duplicate clamp; audit 17: 152 more over the review and
@@ -249,7 +266,14 @@ refused; and those `dev/mutate.js` found in audit 19: card titles as second-leve
 choice while a deload suggestion waits, an easy week previewed as planned, the chart scale's four steps, the weekly
 readiness dots, the shaded weeks and a session dot's size; the last value's label on a chart beside a ring on its edge,
 and a week started again after a layoff drawn as two points on the readiness chart (a week carried on after one
-stays one point). A run that stops inside a
+stays one point); and the refinements of 2026-12-10 (tests named A20): warm-ups left unticked folding into one row once a
+work set is ticked, with the next-set marker on the work sets and the finished exercise folding, the minutes left in the
+session header (a ticked set and the warm-ups it passed coming off, "optional left", none in a past session), the pace
+line on Today (four timed sessions, the 4-minute threshold, the 0.75-1.5 limits, nothing learned from sessions logged
+after the fact), the check-in's result opening at its top, This week's caption and Program's line of each 1RM against
+the block's start, the post screen's arrow to the max saving will set, equal to what saving then stores (and absent
+with calibration off or for a session from before the last max reset), and an accessory's weight stored with its rep
+range, converted and explained in a block with another range, and kept by an edit and a reload. A run that stops inside a
 test (a promise that never settles) fails, and so does one that ends with a rejection nobody handled or whose `ONLY=`
 names no test.
 `node dev/mutate.js` asks whether a test holds each line changed since the last commit in `src/app.js`,
@@ -336,11 +360,18 @@ Training rules (`src/engine.js`; change only with the simulator, see Tests):
   from week 2 of a block. `TUNE.dial`: volume dial -2..+2, automatic rises off (`autoMax` 0).
 - Weekly set caps `CAPS_BY_BLOCK`: Build squat 14 / bench 18 / deadlift 10, Strength 12/16/9, Peak 8/12/6.
 - `BLOCKS`, `MACRO` (22-week sequence), `REST`, `TEST`, `DAYS`: tables in the same file, pinned by the fuzz fingerprint.
+- Accessory weights between rep ranges (`accForReps`): a rep is worth 1/30 of the weight at zero reps; the result is the
+  nearest step (5 lb, or the dumbbell step), a tie going down.
 
 Settings (defaults set in `src/sanitize.js`, changed in the app's Settings):
 - Bar 45 lb; plates 45, 35, 25, 10, 5, 2.5; Training Max 90% of the max; days Mon, Tue, Thu, Fri.
 - Rest 180 s main lifts, 120 s secondaries, 90 s accessories; bike 40 min at 110 W.
 - Calibration on, warm-up sets on, Peak block off unless ticked, rest notifications and the backup card off.
+
+Times on screen (`pace()` and `previewTime()` in `src/app.js`; display only, no rule reads them): your pace is the
+median of the last 8 timed sessions' duration over the plan's estimate of what was done, used from 4 sessions on and held
+to 0.75-1.5; Today says "at your pace" when that moves the required minutes by 4 or more. The minutes left in a session
+are `minutesLeft()` in `src/engine.js` times that pace.
 
 Build (`build.py`): page budget 450 KB, gzip 135 KB; the build refuses a page over either.
 

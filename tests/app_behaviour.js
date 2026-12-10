@@ -1215,10 +1215,14 @@ test('no two session buttons read the same, in any state (A15-R1-06)', async () 
   look('a fresh session');
   // Two lifts each missing a set: each offers "Cut the remaining sets", then each has its "Restore n cut sets".
   const lifts = cur(w).exercises.map((e, i) => (e.lift && e.pctTM != null && workIdx(e).length >= 3 ? i : -1)).filter(i => i >= 0).slice(0, 2);
+  // A lift whose sets the stop cut is finished (warm-ups left unticked no longer hold it open), so it folds once the next one is ticked: opened again by its header.
+  const openEx = async (ei) => { const b = p.$(`#main .ex.collapsed[data-ei="${ei}"] [data-action="ex-fold"]`); if (b) await p.click(b); };
   for (const ei of lifts) { const ex = cur(w).exercises[ei], si = workIdx(ex)[0]; await logSet(p, ei, si, { r: Math.max(1, ex.sets[si].reps - 2), rpe: 10 }); }
+  for (const ei of lifts) await openEx(ei);
   expect(lifts.length === 2 && lifts.every(ei => p.$(`#main button[data-action="cut-sets"][data-ei="${ei}"],#main button[data-action="restore-sets"][data-ei="${ei}"]`)), 'two lifts offer to cut their remaining sets, or the fatigue stop already cut them', lifts);
   look('two lifts after a missed set');
   for (const ei of lifts) { const b = p.$(`#main button[data-action="cut-sets"][data-ei="${ei}"]`); if (b) await p.click(b); }
+  for (const ei of lifts) await openEx(ei);
   expect(lifts.every(ei => p.$(`#main button[data-action="restore-sets"][data-ei="${ei}"]`)), 'both have a Restore button');
   look('two lifts with cut sets');
   // Every optional exercise skipped: each has its own "Undo skip".
@@ -2410,7 +2414,7 @@ test('A16-C1P8-map: the rest timer counts down, survives a hidden spell and a re
   const withTimer = (ago) => { const st = JSON.parse(w.raw()); st.timer = { end: w.now - ago, total: 180, label: 'Competition Bench', firedAt: 1 }; w.local.set(KEY, JSON.stringify(st)); A.reload(); return w.settle(); };
   await withTimer(59 * 60e3); q = A.page; expect(/^Rest done \+59:00/.test(bar(q)), 'a reload 59 min after a rest ended still shows it', bar(q));
   await withTimer(61 * 60e3); q = A.page; expect(!q.$('#timer'), 'a reload more than an hour after a rest ended does not bring its bar back', bar(q));
-  const s = cur(w); for (let ei = 0; ei < s.exercises.length; ei++) for (let k = 0; k < s.exercises[ei].sets.length; k++) { const x = cur(w).exercises[ei].sets[k]; if (!x.done) await logSet(q, ei, k, { rpe: 8, w: x.w == null && s.exercises[ei].load !== 'bw' ? 50 : undefined }); }
+  const s = cur(w); for (let ei = 0; ei < s.exercises.length; ei++) for (let k = 0; k < s.exercises[ei].sets.length; k++) { const x = cur(w).exercises[ei].sets[k]; if (!x.done && !(x.kind === 'warm' && cur(w).exercises[ei].sets.some(y => y.kind !== 'warm' && y.done))) await logSet(q, ei, k, { rpe: 8, w: x.w == null && s.exercises[ei].load !== 'bw' ? 50 : undefined }); } // warm-ups passed over are folded away: not left to do
   expect(!q.$('#timer') && !w.stored().timer, 'no rest after the last set', bar(q));
 });
 test('A16-C1P8-map: the screen is kept awake once while lifting, asked again when the system drops it, and let go at the end', async () => {
@@ -3663,7 +3667,7 @@ test('A19-P6: "Remove sets" is the footer\'s last control, before and after the 
 });
 // A17 C1P6-D03: the post screen named each estimate without the max it is read against.
 test('A19-P6: the post screen reads each lift against its max (A17 C1P6-D03)', async () => {
-  const seen = new Set();
+  const seen = new Set(); let moved = 0, held = 0;
   for (const [rpe, dr] of [[10, -3], [9.5, 0], [8, 2], [7, 2], [6.5, 2]]) {
     const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 });
     const p = await w.tab('A').open(); await start(p, 'green');
@@ -3675,10 +3679,16 @@ test('A19-P6: the post screen reads each lift against its max (A17 C1P6-D03)', a
     if (!r || !box) { expect(false, `RPE ${rpe}, ${dr} reps: an estimate and its row`, { r, box: !!box }); continue; }
     const pct = Math.round((r.est / 365 - 1) * 1000) / 10, cls = pct >= 0 ? 'green' : r.est < 365 * E.TUNE.calibrate.downAt ? 'yellow' : 'plain';
     const pc = pill.getAttribute('class'); seen.add(cls);
-    expect(txtOf(box) === `Today's estimate against your maxSquat~${Math.round(r.est)}max 365${pct === 0 ? 'level' : (pct > 0 ? '+' : '') + pct.toFixed(1) + '%'}`, `RPE ${rpe}, ${dr} reps: the estimate, the max and the difference`, txtOf(box));
+    // A20: where saving will move the max, an arrow and the new max follow it; the arrow is the calibration's own answer, so saving stores that number.
+    const mv = box.querySelector('.post-move'), to = mv ? Number(mv.textContent.replace(/[^\d.]/g, '')) : null; if (mv) moved++; else held++;
+    expect(txtOf(box) === `Today's estimate against your maxSquat~${Math.round(r.est)}max 365${mv ? ` \u2192 ${to}` : ''}${pct === 0 ? 'level' : (pct > 0 ? '+' : '') + pct.toFixed(1) + '%'}${mv ? '\u2192 the max once you save this session. The rest hold.' : ''}`, `RPE ${rpe}, ${dr} reps: the estimate, the max, where saving moves it and the difference`, txtOf(box));
     expect(cls === 'plain' ? !/green|yellow/.test(pc) : pc.split(' ').includes(cls), `RPE ${rpe}, ${dr} reps: ${cls}`, pc);
+    expect(!mv || mv.getAttribute('class').split(' ').includes(to > 365 ? 'up' : 'down'), `RPE ${rpe}, ${dr} reps: a rise is marked up, a drop down`, mv && mv.getAttribute('class'));
+    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
+    expect(!w.stored().current && w.stored().lifts.squat.oneRM === (mv ? to : 365), `RPE ${rpe}, ${dr} reps: saving stores the max the post screen showed (${mv ? to : 'unchanged'})`, w.stored().lifts.squat.oneRM);
   }
   expect(seen.has('green') && seen.has('yellow'), 'the cases cover an estimate at or over the max and one under the drop line', [...seen]);
+  expect(moved > 0 && held > 0, 'the cases cover a max that saving moves and one it holds', { moved, held });
   // an easy week is not read into the maxes: the same rows, no colour, and the caption says so
   const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0, special: { type: 'rest' } });
   const p = await w.tab('A').open(); await start(p, 'green');
@@ -4071,6 +4081,178 @@ test('A19-C2P1: a week started again after a layoff is two points on the readine
   expect(f.days === '0,0s,1,2' && f.dots.length === 2, 'started again after one session with its new day 1 skipped: the skipped day still shows the week began again, two dots', f);
   const g = await run(9, { week: E.BLOCKS[0].weeks + 1 }), h = await run(2, { week: E.BLOCKS[0].weeks + 1 });
   expect(g.days === '0,1,2,3' && g.dots.length === 1 && g.rects === h.rects, 'nine days apart inside a deload week (no layoff card): one week still, shaded once on each chart as with two days apart', [g, h]);
+});
+// ---------- Audit 20 (2026-12-10): the session screen without warm-up ticks, time left, your pace, and the lines added to Today, the post screen and Program ----------
+// A lifter who never ticks a warm-up: the marker of the next set sat on warm-up 1 for the whole exercise, the warm-up rows never
+// folded and a finished exercise never did (the screen read "every set done" only once the warm-ups were ticked too).
+test('A20: warm-ups left unticked stop counting once a work set is ticked', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const e0 = cur(w).exercises[0], wi = workIdx(e0), warm = e0.sets.filter(x => x.kind === 'warm').length;
+  expect(warm >= 2 && p.$('#main .ex[data-ei="0"] .set.next').dataset.si === '0', 'before any tick the next set is the first warm-up', warm);
+  await logSet(p, 0, wi[0], { rpe: e0.sets[wi[0]].rpeTarget });
+  const sum = p.$('#main .ex[data-ei="0"] .warm-sum');
+  expect(!!sum && /^W\s*Warm-up · \d+ sets?, up to \d/.test(txtOf(sum)) && !/done/.test(txtOf(sum)) && sum.querySelector('.n').getAttribute('class').split(' ').includes('open'), 'the first work set ticked: the unticked warm-ups fold into one row that does not say done', txtOf(sum));
+  expect(cur(w).exercises[0].sets.filter(x => x.kind === 'warm').every(x => !x.done), 'and nothing ticked them');
+  expect(p.$$('#main .set.next').length === 1 && p.$('#main .ex[data-ei="0"] .set.next').dataset.si === String(wi[1]), 'the next set is the second work set, not a warm-up', p.$$('#main .set.next').map(r => r.dataset.si));
+  await p.click(sum); expect(p.$$('#main .ex[data-ei="0"] .set.is-warm').length === warm, 'Show brings the warm-up rows back');
+  await p.click('#main .ex[data-ei="0"] .warm-sum');
+  for (const si of wi.slice(1)) await logSet(p, 0, workIdx(cur(w).exercises[0])[wi.indexOf(si)], { rpe: e0.sets[si].rpeTarget });
+  const e1 = cur(w).exercises[1], w1 = workIdx(e1);
+  expect(!p.$('#main .ex.collapsed[data-ei="0"]') && !!p.$('#main .ex[data-ei="1"] .set.next'), 'its work sets done: the marker moves to the next exercise while this one stays open until you move on', p.$$('#main .set.next').map(r => r.closest('.ex').dataset.ei));
+  await logSet(p, 1, w1[0], { rpe: e1.sets[w1[0]].rpeTarget });
+  const c0 = p.$('#main .ex.collapsed[data-ei="0"]');
+  expect(!!c0 && !c0.getAttribute('class').split(' ').includes('todo') && !!c0.querySelector('.tick svg'), 'the finished exercise folds with its tick once you are on the next one, warm-ups unticked or not', c0 && c0.getAttribute('class'));
+  // every warm-up ticked: the row still says done
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const q = await w2.tab('A').open(); await start(q, 'green');
+  const f0 = cur(w2).exercises[0];
+  for (let si = 0; si < f0.sets.length; si++) if (f0.sets[si].kind === 'warm') await logSet(q, 0, si);
+  await logSet(q, 0, workIdx(f0)[0], { rpe: f0.sets[workIdx(f0)[0]].rpeTarget });
+  expect(/^W\s*Warm-up done · /.test(txtOf(q.$('#main .ex[data-ei="0"] .warm-sum'))) && !q.$('#main .warm-sum .n').getAttribute('class').split(' ').includes('open'), 'warm-ups all ticked: "Warm-up done"', txtOf(q.$('#main .warm-sum')));
+});
+test('A20: the session says how many minutes are left, and only of what is left', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const prog = () => txtOf(p.$('#main .sess-prog')), left = () => E.minutesLeft(cur(w));
+  const m0 = left(), all = E.estimateMinutes(cur(w), true);
+  expect(m0.req > 0 && m0.opt > 0 && m0.req === all - 8 && new RegExp(`sets\\s*~${m0.req} min left$`).test(prog()), 'a fresh session: the required work, less the 8 min the plan allows for getting started', { m0, all, t: prog() });
+  const e0 = cur(w).exercises[0], wi = workIdx(e0);
+  await logSet(p, 0, wi[0], { rpe: e0.sets[wi[0]].rpeTarget });
+  const m1 = left(), warm = e0.sets.filter(x => x.kind === 'warm').length;
+  expect(m1.req < m0.req && Math.abs(m0.req - m1.req - (warm * 1.1 + 0.5 + e0.rest / 60 + 0.75)) <= 1 && new RegExp(`~${m1.req} min left$`).test(prog()), 'a work set ticked: its own minutes and the warm-ups it passed come off', { m0, m1, t: prog() });
+  for (const [ei, e] of cur(w).exercises.entries()) if (!e.optional) for (let k = 0; k < e.sets.length; k++) { const x = cur(w).exercises[ei].sets[k]; if (x && !x.done && x.kind !== 'warm') await logSet(p, ei, k, { rpe: 8, w: x.w == null && e.load !== 'bw' ? 50 : undefined }); }
+  expect(left().req === 0 && left().opt > 0 && /sets\s*optional left$/.test(prog()), 'only the optional exercise left: it says so', prog());
+  const oi = cur(w).exercises.findIndex(e => e.optional); await p.click(`#main [data-action="toggle-skip"][data-ei="${oi}"]`);
+  expect(/sets$/.test(prog()) && left().req === 0 && left().opt === 0, 'nothing left: the count alone', prog());
+  // a session logged after the fact is a record, not a clock
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const q = await w2.tab('A').open(); await openBackfill(q);
+  expect(!!q.$('#main .sess-prog') && /sets$/.test(txtOf(q.$('#main .sess-prog'))), 'a past session shows no minutes left', txtOf(q.$('#main .sess-prog')));
+});
+// The plan's "~63 min lifting" is one figure for every lifter. Logged sessions say how long this lifter takes.
+test('A20: time estimates learn your pace from the sessions you timed', async () => {
+  const logged = (n, factor) => (st) => { for (let i = 0; i < n; i++) { const s = E.buildSession(st, 'full'), ts = T0 - (n - i) * 864e5; s.exercises.forEach(e => e.sets.forEach(x => { x.done = true; x.actualW = x.w; x.actualReps = x.reps; })); Object.assign(s, { id: 's_p' + i, ts, date: iso(ts), mesoCount: 0, blockIdx: 0, dayIdx: 0, durationMin: Math.round(s.estMinutes * factor), savedAt: ts }); st.sessions.push(s); } };
+  const pills = (p) => p.$$('#main .hero .pv-pill').map(txtOf);
+  for (const [n, factor, want] of [[4, 1.25, 1.25], [3, 1.25, 1], [5, 3, 1.5], [5, 0.3, 0.75], [6, 1.03, 1]]) {
+    const w = new World(); const st = seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, null, null, logged(n, factor));
+    const p = await w.tab('A').open();
+    const plan = E.buildSession(st, 'full'), req = E.estimateMinutes(plan, true), ratio = n >= 4 ? Math.min(1.5, Math.max(0.75, st.sessions[0].durationMin / st.sessions[0].estMinutes)) : 1, mine = Math.round(req * ratio);
+    const said = pills(p).find(t => /at your pace/.test(t));
+    if (want === 1) expect(!said && Math.abs(mine - req) < 4, `${n} sessions at ${factor}x: no pace line (fewer than four timed sessions, or within 4 min of the plan)`, pills(p));
+    else expect(said === `~${mine} at your pace` && pills(p)[0] === `~${req} min lifting` && Math.abs(ratio - want) < 0.03, `${n} sessions at ${factor}x: "~${mine} at your pace" beside the plan's ~${req}, held to 0.75-1.5`, { pills: pills(p), ratio });
+    if (factor === 1.25 && n === 4) { await start(p, 'green'); const m = E.minutesLeft(cur(w)).req; expect(new RegExp(`~${Math.round(m * ratio)} min left$`).test(txtOf(p.$('#main .sess-prog'))) && Math.round(m * ratio) > m, 'and the minutes left in the session run at that pace', txtOf(p.$('#main .sess-prog'))); }
+  }
+  // a session logged after the fact has no clock, and a skipped day none either: neither is read
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, null, null, (st) => { logged(5, 1.4)(st); st.sessions.forEach(s => { s.backfill = true; }); });
+  const p = await w.tab('A').open();
+  expect(!pills(p).some(t => /at your pace/.test(t)), 'sessions logged after the fact teach no pace', pills(p));
+});
+test('A20: the check-in\'s result opens at its top', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
+  const p = await w.tab('A').open(); await p.click('[data-action="checkin"]');
+  for (const k of ['sleep', 'energy', 'motivation']) await p.click(`[data-action="ci"][data-k="${k}"][data-v="5"]`);
+  for (const g of ['legs', 'push', 'hinge']) { const b = p.$(`[data-action="ci"][data-k="g:${g}"][data-v="1"]`); if (b) await p.click(b); }
+  const sc = p.$('#scroller'); sc.scrollTop = 240; // scrolled down to reach "See today's plan"
+  await p.click('[data-action="ci-submit"]');
+  expect(/^Readiness \d+/.test(txtOf(p.$('#main h2'))) && sc.scrollTop === 0, 'the readiness score leads the result and the screen is at its top', { h: txtOf(p.$('#main h2')), top: sc.scrollTop });
+});
+test('A20: This week names its counts once, and Program shows each max against the block\'s start', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, null, null, (st) => { st.lifts.squat.blockStartRM = 355; st.lifts.bench.blockStartRM = 255; st.lifts.deadlift.blockStartRM = 437.5; });
+  const p = await w.tab('A').open();
+  expect(txtOf(p.$('#main [data-fold="today-week"] .kpi-cap')) === 'Planned working sets / weekly cap' && p.$$('#main [data-fold="today-week"] .kpi .tiny').map(txtOf).join() === 'Squat,Bench,Deadlift', 'This week: one caption, then the three lifts by name (no label wraps beside its neighbours)', p.$$('#main [data-fold="today-week"] .kpi .tiny').map(txtOf));
+  await p.click('#tabbar [data-view="program"]');
+  const bm = p.$('#main .block-moves');
+  expect(txtOf(bm) === '1RM since this block began: Squat +10 \u00b7 Bench level \u00b7 Deadlift \u221212.5', 'Program: each 1RM against the block\'s start', txtOf(bm));
+  expect(bm.querySelectorAll('b')[0].getAttribute('class') === 'up' && bm.querySelectorAll('b')[1].getAttribute('class') === '' && bm.querySelectorAll('b')[2].getAttribute('class') === 'down', 'a rise is marked up, a drop down, level neither');
+});
+// The arrow on the post screen is the calibration's answer, so where the calibration will not run it must not show one.
+test('A20: the post screen shows no new max where saving will not set one', async () => {
+  for (const [what, settings, program] of [['calibration switched off', { autoCalibrate: false }, {}], ['a session from before the last max reset', {}, { calibBaseTs: T0 + 30 * 864e5 }], ['calibration on (the control)', {}, {}]]) {
+    const w = new World(); seed(w, Object.assign({ blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, program), settings);
+    const p = await w.tab('A').open(); await start(p, 'green');
+    const e = cur(w).exercises[0], si = workIdx(e)[0];
+    await logSet(p, 0, si, { r: e.sets[si].reps - 3, rpe: 10 });
+    if (p.$('#overlay [data-action="check-keep"]')) { await p.click('#overlay [data-action="check-keep"]'); const sh = p.sheet(); if (sh && sh.querySelector('.rpegrid')) await p.click(sh.querySelector('[data-action="rpe-pick"][data-v="10"]')); }
+    await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
+    const box = p.$('#main .post-est'), mv = box && box.querySelector('.post-move'), control = /control/.test(what);
+    expect(!!box && !!mv === control && /once you save this session/.test(txtOf(box)) === control, `${what}: ${control ? 'an arrow and the max it leads to' : 'the estimate and the max, no arrow'}`, txtOf(box));
+    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
+    expect(!w.stored().current && (w.stored().lifts.squat.oneRM !== 365) === control, `${what}: and saving ${control ? 'moves' : 'leaves'} the max`, w.stored().lifts.squat.oneRM);
+  }
+});
+// One stored weight per accessory was reused when a block changed the rep range: two to four reps easy going into Strength,
+// short of the range coming back into Build. The weight now carries the range it was earned at, and the plan converts it.
+test('A20: an accessory\'s weight follows the block\'s rep range', async () => {
+  const logAll = async (p, w) => { for (const [ei, e] of cur(w).exercises.entries()) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: 8, w: e.sets[si].w == null && e.load !== 'bw' ? 50 : undefined }); };
+  // a Build session: the weight is stored with the range it was done at
+  const w1 = new World(); seed(w1, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, null, { acc: { lat_pulldown: { weight: 100, updated: iso(T0 - 3 * 864e5) } } });
+  const p1 = await w1.tab('A').open(); await start(p1, 'green');
+  const i1 = cur(w1).exercises.findIndex(e => e.ex === 'lat_pulldown'), lo1 = cur(w1).exercises[i1].repRange[0];
+  expect(i1 >= 0 && p1.$(`#w-${i1}-0`).value === '100' && !/keeps the effort/.test(txtOf(p1.$(`#main .ex[data-ei="${i1}"]`))), 'a weight with no range on record is planned as stored, with no note', p1.$(`#w-${i1}-0`).value);
+  await logAll(p1, w1); await finish(p1, 2);
+  expect(JSON.stringify(w1.stored().acc.lat_pulldown) === JSON.stringify({ weight: 100, updated: iso(w1.now), reps: lo1 }) && lo1 === 12, 'finishing stores the weight with the lower end of the range it was done in', w1.stored().acc.lat_pulldown);
+  // a Strength session: the plan converts it, says why, and stores the new range
+  const w2 = new World(); seed(w2, { blockIdx: 1, week: 1, dayIdx: 0, macroPos: 2 }, null, { acc: { lat_pulldown: { weight: 100, updated: iso(T0 - 3 * 864e5), reps: 12 } } });
+  const A2 = w2.tab('A'), p2 = await A2.open();
+  expect(/Lat Pulldown.*105\s*lb/.test(txtOf(p2.$('#main .hero .pv-list'))), 'Today previews the converted weight', txtOf(p2.$('#main .hero .pv-list')).slice(0, 300));
+  await start(p2, 'green');
+  const i2 = cur(w2).exercises.findIndex(e => e.ex === 'lat_pulldown'), card = () => p2.$(`#main .ex[data-ei="${i2}"]`);
+  expect(p2.$(`#w-${i2}-0`).value === '105' && /10\u201313 reps now, 12\u201315 last time: 105 lb keeps the effort 100 lb had\./.test(txtOf(card())), 'Strength after Build: 105 lb for 10-13 in place of 100 lb for 12-15, and the session says why', { v: p2.$(`#w-${i2}-0`).value, t: txtOf(card()).slice(0, 260) });
+  await logAll(p2, w2); await finish(p2, 2);
+  const a2 = w2.stored().acc.lat_pulldown, sid = w2.stored().sessions[w2.stored().sessions.length - 1].id;
+  expect(a2.weight === 105 && a2.reps === 10, 'and finishing stores 105 lb with its range', a2);
+  // an edit of that session re-reads its weight and keeps the range
+  await p2.click('#tabbar [data-view="history"]'); await openRow(p2, sid);
+  await p2.click(`[data-action="edit-session"][data-id="${sid}"]`); await p2.change(`#r-${i2}-0`, '11'); await p2.click('[data-action="edit-save"]'); // a changed set: the edit re-reads the exercise's weight
+  expect(JSON.stringify(Object.keys(w2.stored().acc.lat_pulldown)) === '["weight","updated","reps"]' && w2.stored().acc.lat_pulldown.reps === 10 && w2.stored().acc.lat_pulldown.weight === 105, 'an edited session keeps the weight\'s range', w2.stored().acc.lat_pulldown);
+  // a reload reads back what was stored: nothing is rewritten
+  const before = w2.raw(); A2.reload(); await w2.settle();
+  expect(JSON.stringify(JSON.parse(w2.raw()).acc) === JSON.stringify(JSON.parse(before).acc), 'a reload keeps the stored range as written');
+});
+// Review of the A20 change: sets all under RPE 6.5 give no estimate row, yet the second such session in a row can raise the
+// max (the easy-sets rise). The post screen said "The rest hold" while that max went up on save.
+test('A20: a max that saving moves has its row on the post screen even with no estimate', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, null, null, (st) => { st.lifts.squat.lbHits = 1; st.lifts.squat.lbKey = iso(T0 - 3 * 864e5); });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const keep = async (rpe) => { if (p.$('#overlay [data-action="check-keep"]')) { await p.click('#overlay [data-action="check-keep"]'); const sh = p.sheet(); if (sh && sh.querySelector('.rpegrid')) await p.click(sh.querySelector(`[data-action="rpe-pick"][data-v="${rpe}"]`)); } };
+  for (const si of workIdx(cur(w).exercises[0])) { await logSet(p, 0, si, { r: 14, rpe: 6 }); await keep(6); }
+  await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
+  const box = p.$('#main .post-est'), mv = box && box.querySelector('.post-move'), to = mv ? Number(mv.textContent.replace(/[^\d.]/g, '')) : null;
+  expect(!E.sessionEstimate(cur(w), 'squat', 365) && !!mv && to > 365 && txtOf(box) === `Today's estimate against your maxSquat–max 365 → ${to}easy sets→ the max once you save this session. The rest hold.`, 'easy sets only: no estimate, but the row shows the max the session will set', txtOf(box));
+  await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
+  expect(w.stored().lifts.squat.oneRM === to && w.stored().lifts.bench.oneRM === 255 && w.stored().lifts.deadlift.oneRM === 425, 'saving stores that max, and the rest did hold', w.stored().lifts);
+});
+// Review of the A20 change: every seeded session of the pace test had one ratio and every set ticked, so the median, the
+// window of eight, what counts as done and the memo could each be broken without a check failing.
+test('A20: the pace is the median of the last eight timed sessions, of the work done in them', async () => {
+  const ratios = [0.8, 0.8, 1.2, 1.2, 1.25, 1.3, 1.5, 1.5, 1.5, 1.2]; // oldest first: the first two are outside the window of eight
+  const made = (st) => ratios.forEach((r, i) => {
+    const s = E.buildSession(st, 'full'), ts = T0 - (ratios.length - i) * 864e5, opt = s.exercises.find(e => e.optional);
+    s.exercises.forEach(e => e.sets.forEach(x => { x.done = x.kind !== 'warm' || i % 2 === 0; x.actualW = x.w; x.actualReps = x.reps; })); // every other session leaves its warm-ups unticked
+    s.skippedSlots = [];
+    if (i % 3 === 0) opt.sets.forEach(x => { x.done = false; }); // an optional exercise not done
+    else if (i % 3 === 1) s.skippedSlots = [opt.slotKey]; // or skipped after its sets were ticked
+    const did = { exercises: s.exercises.filter(e => e !== opt || i % 3 === 2) }; // what the lifter did: its warm-ups count ticked or not
+    Object.assign(s, { id: 's_q' + i, ts, date: iso(ts), mesoCount: 0, blockIdx: 0, dayIdx: 0, durationMin: Math.round(E.estimateMinutes(did) * r), savedAt: ts });
+    st.sessions.push(s); wants.push(E.estimateMinutes(did));
+  });
+  const wants = [];
+  const w = new World(); const st = seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, null, null, (x) => { made(x); const short = x.sessions[x.sessions.length - 1]; x.sessions.push(Object.assign(JSON.parse(JSON.stringify(short)), { id: 's_short', ts: T0 - 3600e3, savedAt: T0 - 3600e3, date: iso(T0 - 3600e3), durationMin: 9 })); }); // a 9-minute session is no measure of a pace
+  const A = w.tab('A'), p = await A.open();
+  const rs = st.sessions.slice(0, ratios.length).map((s, i) => s.durationMin / wants[i]).slice(-8).sort((a, b) => a - b), med = (rs[3] + rs[4]) / 2;
+  const req = E.estimateMinutes(E.buildSession(st, 'full'), true), pills = () => p.$$('#main .hero .pv-pill').map(txtOf), mean = rs.reduce((a, b) => a + b, 0) / 8;
+  expect(Math.abs(med - 1.275) < 0.03 && Math.round(req * med) !== Math.round(req * mean) && Math.round(req * med) !== Math.round(req * rs[0]), 'the case tells the median from the mean and the lowest', { med, mean, req });
+  expect(pills().includes(`~${Math.round(req * med)} at your pace`), `ten sessions: the median of the last eight (${med.toFixed(3)}), of the sets done and the warm-ups of the lifts done, a skipped or undone exercise and a 9-minute session left out`, pills());
+  // the pace follows the log: a newly finished session moves it
+  await start(p, 'green'); await w.advance(200 * 60e3);
+  for (const [ei, e] of cur(w).exercises.entries()) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: 8, w: e.sets[si].w == null && e.load !== 'bw' ? 50 : undefined });
+  await finish(p, 2);
+  const last = w.stored().sessions[w.stored().sessions.length - 1];
+  expect(last.durationMin >= 200 && !pills().includes(`~${Math.round(req * med)} at your pace`) && pills().some(t => /at your pace/.test(t)), 'a long session just finished: the figure on Today has moved with it', { dur: last.durationMin, pills: pills() });
+  // an edit shows the record, not a clock
+  await p.click('#tabbar [data-view="history"]'); await openRow(p, last.id); await p.click(`[data-action="edit-session"][data-id="${last.id}"]`);
+  expect(/sets$/.test(txtOf(p.$('#main .sess-prog'))), 'a session being edited shows no minutes left', txtOf(p.$('#main .sess-prog')));
 });
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });
 // A test whose promise never settles empties the event loop: node then exits 0 with the later tests never run (C1P5-04).

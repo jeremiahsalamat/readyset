@@ -178,6 +178,7 @@ select.btn.sm { min-height: 44px; }
 .set.next { box-shadow: inset 3px 0 0 var(--accent); }
 .warm-sum { width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--surface-2); text-align: left; min-height: 44px; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 6px; padding: 6px 14px 6px 12px; color: inherit; }
 .warm-sum .n { color: var(--good); }
+.warm-sum .n.open { color: var(--muted); } /* folded without every warm-up ticked */
 /* A finished exercise folds to one line (tap to reopen), so the session gets shorter as you go. */
 .ex.collapsed { box-shadow: none; border: 1px solid var(--line); }
 .ex-sum { width: 100%; border: 0; background: var(--surface); color: inherit; text-align: left; display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; gap: 10px; padding: 10px 14px; min-height: 52px; }
@@ -200,9 +201,13 @@ select.btn.sm { min-height: 44px; }
 .set .del svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.6; stroke-linecap: round; }
 .set .del:active { opacity: .7; }
 /* History: name and date on the left; readiness and difficulty in fixed columns so they line up. */
-.hist-row { display: grid; grid-template-columns: minmax(0, 1fr) 46px 96px; align-items: center; gap: 8px; padding: 2px 26px 2px 0; }
-.hist-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.hist-main b { line-height: 1.2; }
+/* The name and the two pills share the first line; the date and week take the whole row under them, so neither
+   wraps beside the pills (at 375 px "Bench variation day" and "Peak & Test wk 2" each broke in two). */
+.hist-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 86px; grid-template-areas: "name ready diff" "meta meta meta"; align-items: center; gap: 2px 6px; padding: 2px 26px 2px 0; }
+.hist-main { display: contents; }
+.hist-main b { grid-area: name; line-height: 1.2; min-width: 0; }
+.hist-main .small { grid-area: meta; min-width: 0; }
+.hist-ready { grid-area: ready; } .hist-diff { grid-area: diff; }
 .hist-ready, .hist-diff { display: flex; justify-content: center; }
 .hist-row .pill { width: 100%; justify-content: center; padding: 3px 4px; font-size: .72rem; letter-spacing: .04em; white-space: nowrap; }
 .set .n { font-family: var(--display); color: var(--muted); font-weight: 600; font-size: 1rem; }
@@ -284,9 +289,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .session-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .session-item:last-child { border-bottom: 0; }
 /* History rows off screen skip layout and paint (iOS 18+; older iOS ignores it): "Show all" with three years drew in 60 ms instead of 158
-   at 4x CPU. 44px is a closed one-line row's content (65px with its padding and line); "auto" keeps a row's real height once it has
+   at 4x CPU. 50px is a closed row's content (its name-and-pills line and its date line; 71px with its padding and line); "auto" keeps a row's real height once it has
    been drawn. A jump to a row (showSessionInHistory) lays them all out with .cv-all, or it lands off. */
-details.session-item { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+details.session-item { content-visibility: auto; contain-intrinsic-size: auto 50px; }
 #main.cv-all details.session-item { content-visibility: visible; }
 
 /* Block timeline */
@@ -322,10 +327,17 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .pt-pos { display: inline-block; text-align: center; }
 .pt-pos::after { content: attr(data-w); display: block; height: 0; overflow: hidden; visibility: hidden; }
 .empty { text-align: center; color: var(--muted); padding: 20px 10px; }
-.post-est { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 10px; align-items: center; margin: 10px 0 2px; }
+.post-est { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; margin: 10px 0 2px; }
 .post-est .cap { grid-column: 1 / -1; }
 .post-est b { font-family: var(--display); font-size: 1.15rem; }
 .post-est .pill { justify-content: center; }
+.post-est b.post-move { font-family: inherit; font-size: inherit; white-space: nowrap; } /* what saving does to the max */
+.post-est b.post-move.up, .block-moves .up { color: var(--good); }
+.post-est b.post-move.down, .block-moves .down { color: var(--warn); }
+.block-moves { margin: 8px 0 0; }
+.sess-prog { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; white-space: nowrap; }
+@media (max-width: 359px) { .sess-prog { flex-direction: row; align-items: center; gap: 8px; } } /* there the count wraps under the title: the minutes sit beside it, not under */
+.kpi-cap { display: block; margin-bottom: 6px; }
 .callout { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: .92rem; }
 .callout.good { border-color: var(--good); } .callout.warn { border-color: var(--warn); } .callout.bad { border-color: var(--bad); }
 .update-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px max(var(--gutter), env(safe-area-inset-right, 0px)) 8px max(var(--gutter), env(safe-area-inset-left, 0px)); background: var(--accent-soft); color: var(--fg); font-size: .9rem; border-bottom: 1px solid var(--line); }
@@ -360,7 +372,6 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
   .ex-head, .ex-note, .ex-foot { padding-left: 10px; padding-right: 10px; }
   .topbar .pos { font-size: .85rem; }
   .seg button small { font-size: .6875rem; letter-spacing: 0; } /* with the 2 px side padding above, "Drained" fits its fifth of the row from 320 px up instead of breaking mid-word */
-  .hist-row { grid-template-columns: minmax(0, 1fr) 40px 86px; gap: 6px; }
   .hist-row .pill { font-size: .6875rem; letter-spacing: .02em; }
   .session-tools .small { display: none; }
   .set .del { width: 40px; height: 40px; position: relative; }

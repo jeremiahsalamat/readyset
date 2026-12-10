@@ -73,6 +73,12 @@ rest of the block would run past about 75 minutes, and set counts a block inheri
 checked the same way. Because the optional slots no longer count, they never cost a main lift an
 earned set. Main lifts come first: when time is short, a lift's earned set takes the accessory
 set's place. Today and the Program tab show the required time, with the optional minutes beside it.
+That figure is the plan's, the same for every lifter. Once four of your sessions have been timed, Today
+also says what the required work takes at your pace when that is 4 or more minutes off ("~71 at your
+pace"): the middle of your last eight timed sessions, each measured against the plan's own estimate of
+the sets you did in it, and held between three quarters and one and a half times the plan. During a
+session the header counts down what is left the same way ("~35 min left"): the sets not yet ticked,
+at your pace. Both are for your planning only; the 75-minute rule above reads the plan's figure, never yours.
 The Program tab's week plan shows the days still to come as Today will offer them: light after two
 red check-ins, trimmed while pushing on past a deload suggestion or leaving one unanswered.
 
@@ -193,6 +199,9 @@ minute between warm-ups and up to two before the first work set. The book gives 
 protocol; this is the common strength-coaching practice, and it exists because a first set that
 feels heavy after a lazy warm-up is the most common reason a good day gets logged as a bad one.
 Warm-up sets never count toward volume, reviews or max estimates. They can be hidden in Settings.
+Ticking them is up to you. Once the first work set of a lift is ticked its warm-ups are over, ticked or
+not: they fold into one row ("Show" brings them back), the marker of the next set moves on to the work
+sets, and the lift folds away like any finished exercise when its work sets are done.
 
 Under each exercise's name the session shows what you did the last time it came up: the ticked work
 sets of the newest session that was not a deload or an easy week, marked "(light)" if it was a light one.
@@ -255,7 +264,10 @@ first sets half weight, RPE 6.5 half weight (sets under RPE 6.5 are left out of 
 
 When you finish lifting, the app shows each lift's estimate for today beside its current 1RM and the
 difference between them: green at or over the 1RM, amber more than 3% under it (the drop line below),
-and no colour in a deload or easy week, which the maxes are not read from.
+and no colour in a deload or easy week, which the maxes are not read from. Where saving the session
+will move a max, an arrow and the new max follow the current one ("max 242.5 → 232.5"): that is the
+calibration below run ahead of time on today's sets and your rating of the session, so it is what
+saving stores. The Program tab shows each 1RM against where the block began ("1RM since this block began").
 
 - If today's estimate is more than 3% under the current 1RM, the 1RM drops to it at once, at most
   5% per session. Fatigue management is the priority, so bad news is acted on immediately. The one
@@ -457,7 +469,15 @@ Self-loaded work (belt squat, dumbbells, machines) uses double progression: when
 is done and reaches the top of the rep range, the weight goes up next time (one dumbbell step, or
 5 lb); a set left undone or cut holds the weight. A set that falls short of the bottom of the range
 brings it down by the same step. The weight judged is the one most sets used, and only the sets
-at it count: a heavier (or lighter) set you tried does not move it either way. Accessory sets sit at 2-4 per exercise as written
+at it count: a heavier (or lighter) set you tried does not move it either way. The rep range moves with the
+block (12-15 in Build, 10-13 and then 8-11 in Strength, 10-13 in Peak), and the weight moves with it: each
+weight is remembered with the range it was last progressed in, and a block with another range starts from the
+weight that keeps the same effort (about 5% heavier for two reps fewer, by the usual rep-max arithmetic, to
+the nearest step, and never the other way), with a line under the exercise saying so. Without that the first
+sessions of a Strength block ran two to four reps easy and the first back in Build fell short of the range.
+Double progression carries on from the converted weight; a weight set by hand in Settings, or typed in the
+session, is taken as it is. A deload, test or easy week still cuts the stored weight by its own factor.
+Accessory sets sit at 2-4 per exercise as written
 (the volume dial below zero, a light day or the Peak block can take one to a single set) and
 only climb in Build, by one set at most per run of the block, in a week when no lift is flagged, no
 session crushed you and the time budget has room. The book caps isolation work at about 30% of a hypertrophy

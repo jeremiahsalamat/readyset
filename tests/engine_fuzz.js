@@ -1650,5 +1650,61 @@ const LIFTS_F7 = ['squat', 'bench', 'deadlift'];
     for (const f of ['sim2.js', 'sim3.js', 'sim4.js']) { const r = cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'dev', 'sim', f)], { encoding: 'utf8' });
       expect(r.status === 2 && /^Usage: node sim\d\.js <engine\.js>/.test(r.stdout) && !r.stderr, 'a simulator run without its engine path prints a usage line and exits 2 (C1P4-03)', { f, status: r.status, err: String(r.stderr).slice(0, 80) }); } }
 }
+// ---- Audit 20: minutesLeft, what is left of an open session (a display figure; estimateMinutes itself is unchanged, pinned above) ----
+{
+  const warm = (n, done) => Array.from({ length: n }, (x, i) => ({ kind: 'warm', done: i < (done || 0) })), work = (n, done) => Array.from({ length: n }, (x, i) => ({ kind: 'work', done: i < (done || 0) }));
+  const sess = (wd, kd, skip) => ({ skippedSlots: skip || [], exercises: [{ slotKey: 'a', role: 'primary', rest: 180, sets: warm(4, wd).concat(work(3, kd)) }, { slotKey: 'b', role: 'accessory', rest: 90, optional: true, sets: work(2) }] });
+  const L = (s) => { const r = E.minutesLeft(s); return r.req + '/' + r.opt; };
+  expect(L(sess(0, 0)) === '16/6', 'minutes left, nothing ticked: 3 sets with their rests, 4 warm-ups and the changeover; the optional slot apart (11.25 + 4.4 + 0.5; 4.5 + 1)', L(sess(0, 0)));
+  expect(L(sess(1, 0)) === '15/6', 'one warm-up ticked: the exercise has had its changeover, the other warm-ups are still to do (11.25 + 3.3)', L(sess(1, 0)));
+  expect(L(sess(0, 1)) === '8/6', 'a work set ticked over unticked warm-ups: the warm-ups are over, two sets left (7.5)', L(sess(0, 1)));
+  expect(L(sess(4, 3)) === '0/6' && L(sess(0, 3)) === '0/6', 'every work set ticked: nothing required is left, warm-ups ticked or not', [L(sess(4, 3)), L(sess(0, 3))]);
+  expect(L(sess(0, 0, ['a'])) === '0/6' && L(sess(0, 0, ['a', 'b'])) === '0/0', 'a skipped exercise is not left to do', [L(sess(0, 0, ['a'])), L(sess(0, 0, ['a', 'b']))]);
+  expect(L({ exercises: [] }) === '0/0' && L({}) === '0/0', 'an empty session has nothing left');
+  // On every plan the engine builds: a fresh session has its whole estimate left, less the 8 minutes the estimate allows for getting started.
+  let bad = null;
+  for (let b = 0; b < E.BLOCKS.length && !bad; b++) for (let wk = 1; wk <= E.totalWeeks(E.BLOCKS[b]) && !bad; wk++) for (let d = 0; d < 4 && !bad; d++) for (const mode of ['full', 'trim', 'light']) {
+    const st = E.defaultState(); for (const l of ['squat', 'bench', 'deadlift']) E.applyTM(st, l, { squat: 365, bench: 255, deadlift: 425 }[l]);
+    st.settings.includePeak = true; st.program.blockIdx = b; st.program.week = wk; st.program.dayIdx = d;
+    const plan = E.buildSession(st, mode), left = E.minutesLeft(plan);
+    if (left.req !== E.estimateMinutes(plan, true) - 8 || Math.abs(left.req + left.opt - (plan.estMinutes - 8)) > 1) bad = { b, wk, d, mode, left, req: E.estimateMinutes(plan, true), all: plan.estMinutes };
+  }
+  expect(!bad, 'a fresh plan has its required estimate left, less the 8 min of getting started, and the optional slots make up the rest', bad);
+}
+// ---- Audit 20: an accessory's weight follows the rep range (the stored weight was earned at acc.reps; a block with another range converts it) ----
+{
+  const mk = (acc, program, settings) => E.sanitizeState({ lifts: { squat: { oneRM: 365 }, bench: { oneRM: 255 }, deadlift: { oneRM: 425 } }, setupDone: true, settings: Object.assign({ includePeak: true }, settings || {}), acc, program: Object.assign({ blockIdx: 0, week: 1, dayIdx: 0 }, program || {}) });
+  const pd = (w, reps, program, mode) => { const st = mk({ lat_pulldown: reps ? { weight: w, updated: '2026-12-01', reps } : { weight: w, updated: '2026-12-01' } }, program), e = E.buildSession(st, mode || 'full').exercises.find(x => x.ex === 'lat_pulldown'); return e ? { w: e.sets[0].w, lo: e.repRange[0], note: e.note || '' } : null; };
+  const S1 = { blockIdx: 1, week: 1 }, S3 = { blockIdx: 1, week: 3 }, B1 = { blockIdx: 0, week: 1 };
+  const t = (w, r, p) => { const x = pd(w, r, p); return x.w + '@' + x.lo; };
+  expect(t(100, 12, S1) === '105@10' && t(95, 12, S1) === '100@10' && t(60, 12, S1) === '65@10' && t(105, 10, S3) === '110@8', 'fewer reps, heavier: Build\'s 12-15 into Strength\'s 10-13, then 8-11, each to the nearest step', [t(100, 12, S1), t(95, 12, S1), t(60, 12, S1), t(105, 10, S3)]);
+  expect(t(110, 8, B1) === '100@12' && t(100, 10, B1) === '95@12' && t(30, 8, B1) === '25@12', 'more reps, lighter: back into Build the weight comes down instead of the first session falling short of the range', [t(110, 8, B1), t(100, 10, B1), t(30, 8, B1)]);
+  expect(t(50, 12, S1) === '50@10' && t(2.5, 8, B1) === '2.5@12' && t(42.5, 12, S1) === '45@10', 'a tie goes down (52.5 stays 50), a weight under one step stays, an off-grid weight lands on the grid without moving against the change', [t(50, 12, S1), t(2.5, 8, B1), t(42.5, 12, S1)]);
+  expect(t(100, 12, B1) === '100@12' && t(100, null, S1) === '100@10', 'the same range, or a weight with no range on record (set by hand, or stored before this rule): as stored', [t(100, 12, B1), t(100, null, S1)]);
+  expect(/^10\u201313 reps now, 12\u201315 last time: 105 lb keeps the effort 100 lb had\.$/.test(pd(100, 12, S1).note) && pd(100, 12, B1).note === '' && pd(50, 12, S1).note === '', 'a converted weight says why; an unchanged one says nothing', pd(100, 12, S1).note);
+  // deload, test and easy weeks cut the stored weight by their own factor: no conversion under it
+  const dl = pd(100, 8, { blockIdx: 1, week: 4 }), old = pd(100, null, { blockIdx: 1, week: 4 });
+  expect(dl && old && dl.w === old.w && dl.note === '', 'a deload week reads the stored weight as before', [dl, old]);
+  const rs = pd(100, 8, { blockIdx: 0, week: 1, special: { type: 'rest', weeksLeft: 1 } }), rs0 = pd(100, null, { blockIdx: 0, week: 1, special: { type: 'rest', weeksLeft: 1 } });
+  expect(!rs || (rs0 && rs.w === rs0.w && rs.note === ''), 'an easy week reads the stored weight as before', [rs, rs0]);
+  // a light day converts first, then takes its own cut
+  const li = pd(100, 12, S1, 'light'), fu = pd(100, 12, S1, 'full');
+  expect(li.w < fu.w && li.w === E.floorTo(105 * Math.max(0.7, E.BLOCKS[1].light.int), 5), 'a light session cuts the converted weight', [li, fu]);
+  // every stored weight and range: on the step grid (or as stored), never against the change, within a step of the rule
+  let bad = null, n = 0;
+  for (let i = 0; i < 4000 && !bad; i++) {
+    const w0 = [2.5, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 120, 150, 200, 300][Math.floor(rnd() * 22)], r0 = 5 + Math.floor(rnd() * 12);
+    const p = [B1, { blockIdx: 0, week: 3 }, S1, S3, { blockIdx: 2, week: 1 }][Math.floor(rnd() * 5)], x = pd(w0, r0, p);
+    if (!x) continue; n++;
+    const f = (1 + r0 / 30) / (1 + x.lo / 30), exact = w0 * f;
+    const ok = Number.isFinite(x.w) && x.w > 0 && (x.w === w0 || Math.abs(x.w / 5 - Math.round(x.w / 5)) < 1e-9) && (f >= 1 ? x.w >= w0 : x.w <= w0) && (x.w === w0 || Math.abs(x.w - exact) <= 2.5 + 1e-9 || x.w === Math.min(w0, 5));
+    if (!ok) bad = { w0, r0, lo: x.lo, got: x.w, exact };
+  }
+  expect(!bad && n > 3000, 'converted weights: finite, on the 5 lb grid or as stored, never against the change, within half a step of the rule', bad || n);
+  // the sanitizer keeps the range a weight belongs to, and only a sane one
+  const sa = E.sanitizeState({ setupDone: true, acc: { lat_pulldown: { weight: 100, updated: '2026-12-01', reps: 12 }, low_row: { weight: 80, reps: 'x' }, leg_curl: { weight: 90, reps: 10.4, suspect: 40 } } }).acc;
+  expect(sa.lat_pulldown.reps === 12 && !('reps' in sa.low_row) && sa.leg_curl.reps === 10 && sa.leg_curl.suspect === 40 && JSON.stringify(Object.keys(sa.leg_curl)) === '["weight","updated","suspect","reps"]', 'sanitizer: acc.reps kept as a whole number, dropped when not a number, after the fields it had', sa);
+  expect(JSON.stringify(E.sanitizeState(JSON.parse(JSON.stringify({ setupDone: true, acc: sa }))).acc) === JSON.stringify(sa), 'and it round-trips unchanged', sa);
+}
 console.log(`${checks} checks, ${fails} failures`);
 process.exit(fails ? 1 : 0);

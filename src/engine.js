@@ -354,6 +354,18 @@
     return (SWAPS[slotKey] || []).filter(x => x !== hide);
   }
   function accWeight(state, ex) { const a = (state.acc || {})[ex]; return a && a.weight != null ? a.weight : null; }
+  // A self-loaded exercise keeps one working weight, earned at the rep range of the block it was last progressed in
+  // (acc.reps: that range's lower end). A block with another range converts it, so the effort carries over instead of
+  // the first sessions running two to four reps easy (Build's 12-15 into Strength's 10-13 and 8-11) or short of the
+  // range (back into Build): each rep is worth 1/30 of the weight at zero reps, the rep-max rule of thumb. The
+  // result is the nearest step, a tie going down, and never moves against the change (fewer reps never lighter, more
+  // reps never heavier); where a step is coarse for the weight nothing moves, and double progression takes it from there.
+  function accForReps(state, ex, reps, step) {
+    const a = (state.acc || {})[ex], w0 = a && a.weight != null ? a.weight : null;
+    if (w0 == null || !(a.reps > 0) || !(reps > 0) || a.reps === reps || !(step > 0)) return w0;
+    const f = (1 + a.reps / 30) / (1 + reps / 30), near = Math.ceil(w0 * f / step - 0.5 - 1e-9) * step;
+    return f > 1 ? Math.max(w0, near) : Math.min(w0, Math.max(Math.min(w0, step), near));
+  }
   function position(state) {
     const P = clampProgram(state), block = BLOCKS[P.blockIdx];
     const rest = !!(P.special && P.special.type === 'rest');
@@ -479,11 +491,14 @@
         let sets = sch.sets;
         if (!rest && !isDeload && !isTest) { const sa = (P.setAdj && P.setAdj.acc) || 0; sets += mode === 'full' ? sa : Math.min(0, sa); sets = Math.max(1, sets + Math.min(0, P.volumeDial || 0)); }
         sets = Math.max(1, Math.min(ACC_CAP, Math.round(sets * volF + 1e-9)));
-        const w0 = accWeight(state, exId);
+        const stored = accWeight(state, exId);
         const accStep = ex.load === 'db' ? (S.dbIncrement > 0 ? S.dbIncrement : 5) : 5;
+        // A training week converts the stored weight to this block's rep range; a deload, test or easy week is cut by its own factor.
+        const w0 = stored == null || ex.load === 'bw' || rest || isDeload || isTest ? stored : accForReps(state, exId, sch.reps, accStep);
         const w = w0 == null ? null : ex.load === 'bw' ? null : intF === 1 ? w0 : Math.max(Math.min(w0, accStep), floorTo(w0 * intF, accStep));
         for (let i = 0; i < sets; i++) item.sets.push({ w, reps: sch.reps, kind: 'work', rpeTarget: 8 });
         item.repRange = [sch.reps, sch.reps + 3];
+        if (w0 !== stored && ex.load !== 'bw') { const was = state.acc[exId].reps; item.note = `${sch.reps}\u2013${sch.reps + 3} reps now, ${was}\u2013${was + 3} last time: ${w0} lb keeps the effort ${stored} lb had.`; }
         item.needsWeight = w0 == null && ex.load !== 'bw';
         item.startHint = ex.startHint;
       }
@@ -501,14 +516,34 @@
   // (abs, biceps, lateral raise). The time budget is for the required work, so what the program
   // prescribes stays time-efficient, while an optional extra the lifter chooses to do may run the
   // session longer and never stops a main lift earning a set.
+  // One exercise's minutes: each set and its rest, each warm-up, and (for an exercise not yet started) the
+  // changeover, or the warm-up the plan does not list when warm-up sets are off.
+  function exMinutes(e, sets, fresh) {
+    const warm = sets.filter(x => x.kind === 'warm').length, n = sets.length - warm;
+    return n * (e.rest / 60 + 0.75) + warm * 1.1 + (fresh ? (warm ? 0.5 : e.role === 'primary' ? 5 : e.role === 'secondary' ? 3 : 1) : 0);
+  }
   function estimateMinutes(sess, required) {
     let s = 8;
     for (const e of sess.exercises) {
       if (required && e.optional) continue;
-      const warm = e.sets.filter(x => x.kind === 'warm').length, n = e.sets.length - warm;
-      s += n * (e.rest / 60 + 0.75) + warm * 1.1 + (warm ? 0.5 : e.role === 'primary' ? 5 : e.role === 'secondary' ? 3 : 1);
+      s += exMinutes(e, e.sets, true);
     }
     return Math.round(s);
+  }
+  // What is left of an open session, by the same arithmetic: the sets not yet ticked, the optional slots apart.
+  // Warm-ups left unticked are over once a work set of their exercise is done, and a started exercise has had
+  // its changeover. A display figure only: no rule reads it.
+  function minutesLeft(sess) {
+    let req = 0, opt = 0; const skip = sess.skippedSlots || [];
+    for (const e of sess.exercises || []) {
+      if (skip.includes(e.slotKey)) continue;
+      const past = e.sets.some(x => x.kind !== 'warm' && x.done);
+      const left = e.sets.filter(x => !x.done && !(past && x.kind === 'warm'));
+      if (!left.length) continue;
+      const m = exMinutes(e, left, !e.sets.some(x => x.done));
+      if (e.optional) opt += m; else req += m;
+    }
+    return { req: Math.round(req), opt: Math.round(opt) };
   }
 
   // Warm-up ramp to the first working weight. Fractions are of the WORKING weight, not the 1RM:
@@ -1299,5 +1334,5 @@
 
   root.Engine = { RM, pctForRTF, rtfForPct, e1rm, expectedRIR, plannedRPE, roundTo, floorTo, loadStep, barRound, loadRound, correctedLoad, openerWarm, plateLoad, EX, SWAPS, BLOCKS, MACRO, REST, TEST, CAPS, ACC_CAP, DAYS, MODES,
     readinessScore, sorenessFromGroups, buildSession, warmups, exerciseName, swapOptions, missedSet, liftCorrection, sessionEstimate, calibrate, fatigueAllowance, weeklyReview, weeklySets, mesoReview, applyTM, advanceDay, startDeloadNow, startActiveRest,
-    positionLabel, position, totalWeeks, accessoryProgress, cardioKcal, defaultState, estimateMinutes, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase };
+    positionLabel, position, totalWeeks, accessoryProgress, cardioKcal, defaultState, estimateMinutes, minutesLeft, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase };
 })(typeof window !== 'undefined' ? window : globalThis);
