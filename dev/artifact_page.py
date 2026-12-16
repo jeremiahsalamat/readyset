@@ -17,7 +17,8 @@ TITLE = '<title>ReadySet</title>\n'
 SEARCH = ('<meta name="claude:search" content="ReadySet is an adaptive four-day powerlifting program and workout '
           'logger for squat, bench press and deadlift. You check in before each session, log sets with RPE, rest '
           'with a timer, and the plan adjusts loads, sets and deloads to your recovery. A one-column phone app '
-          'with Today, Program, History and Settings tabs, charts of estimated one-rep maxes, light and dark.">\n')
+          'with Today, Program, History and Settings tabs, charts of estimated one-rep maxes and weekly training '
+          'volume, light and dark.">\n')
 WRAP = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">\n' + TITLE + SEARCH +
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);'

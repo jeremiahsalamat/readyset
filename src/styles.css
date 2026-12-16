@@ -157,6 +157,8 @@ select.btn.sm { min-height: 44px; }
 .pill.accent { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dot.sq { border-radius: 2px; } /* a shaded week in a chart's key */
+.dot.ring { background: transparent; border: 1.5px solid var(--accent); } /* a week still in progress on the volume charts */
+.dot.ring.grey { border-color: var(--muted); }
 .chart-key { gap: 6px 14px; }
 
 /* Exercise block in a session */
@@ -467,3 +469,11 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 /* Under 400 px the names do not fit beside their slot: the slot sits above its select (A15-R1-02). */
 @media (max-width: 399px) { .swap-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .dial-row select { margin-top: 4px; }
+/* History's volume card: the picked week's table, its total row in bold under the last rule. */
+.vol-t tr.vol-total td { font-weight: 700; border-bottom: 0; }
+/* Program's Eating control: what the setting does to the plan, under the select. */
+.energy-note { margin: 6px 0 0; }
+/* Settings ends with one button of the usual size, centred under the last card (the build and device lines that
+   stood here are gone). */
+.set-foot { display: flex; justify-content: center; }
+.set-foot .btn { min-width: 60%; color: var(--muted); }

@@ -197,7 +197,7 @@ function run(opts) {
         } else if ((x.kind === 'work' || x.kind === 'single') && !pos.isDeload && !pos.rest && !pos.isTest) {
           // as recalcExercise runs it: opener counts, misses flagged (the engine's own rule when it has one), Peak ceiling, the fatigue stop cuts the rest
           // a set that did not go up is read as one rep at RPE 10, a miss (recalcExercise); only lens M makes one
-          evidence.push({ w, reps: reps || 1, rpe, first: x === work[0], missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.kind === 'single' ? x.rpeTarget : null, planned: x.reps });
+          evidence.push({ w, reps: reps || 1, rpe, first: x === work[0] && !e.sets.some(y => y.kind === 'single' && y.done), missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.kind === 'single' ? x.rpeTarget : null, planned: x.reps }); // after the opener the first triple counts in full (recalcExercise)
           const C = E.TUNE.correction;
           const up = pos.block.test ? C.ceilPeak : (mode === 'light' && C.ceilLight != null) ? C.ceilLight : C.ceil;
           const c = E.liftCorrection(evidence, e.plannedW, work[0].reps, e.rpeTarget, { down: C.floor, up, inc: st.settings.increment });

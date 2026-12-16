@@ -22,8 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2026-12-10 with build `bb06c5f65332` (the same build as `docs/`); its title carried
-  the name's older spelling until then. The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2026-12-15 with build `7ae59db84790` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -31,8 +30,49 @@ into either.
 
 ## Status
 
-- 2026-12-10: all six test suites pass (70,188 / 350 / 1,290 / 1,290 / 64 / 155); page 401,029 B, gzip 115,937 B
-  (budget 450 KB / 135 KB); build `bb06c5f65332`, on GitHub Pages and on the claude.ai copy.
+- 2026-12-15: all six test suites pass (70,269 / 350 / 1,372 / 1,372 / 64 / 155); page 415,726 B, gzip 120,800 B
+  (budget 450 KB / 135 KB); build `7ae59db84790`, committed and pushed on 2026-12-15: on GitHub Pages and on the claude.ai
+  copy.
+- Changes of 2026-12-15 (owner's requests through the day; no audit report; tests named EB, VOL and R2; three
+  independent reviews, 11 + 11 + 16 findings, the real ones fixed; simulator trials; two mutation runs over the
+  interface lines, the second catching 117 of 160, the rest being lines of the removed bike step that do nothing put
+  back alone, equivalents, or needing a real page layout, with the three real gaps given tests). In the order they were asked for:
+  - **Eating** (Program tab): deficit, maintenance or surplus. A deficit takes one work set off every barbell exercise
+    (never under two), runs no bonus reps or earned sets, adds nothing in the weekly review and keeps every load and
+    accessory set; a block or macro with a deficit week teaches the remembered sets, the dial, the Training Max and the
+    stall rule nothing. Maintenance is the plan as written. A surplus keeps the written sessions and the same pace;
+    after a week with no fatigue signal an earned set need not wait for the plan's own step-up (within 20%), and
+    accessories may earn their set in Strength too. Leaving a deficit trained in gives the set back in two steps
+    (main lifts first, `program.easeBack`) and does not bring earned sets back mid-block.
+  - **Pace, every condition** (changes to existing rules): no earned set lands in the week the plan itself adds one
+    (`TUNE.review.stagger`); accessories earn their set from week 2's review on. With every week perfect, barbell sets
+    rise at most 20% from one training week to the next inside a block (was 29%).
+  - **History**: a new card, "Training volume, week by week": barbell load and working sets per week of the program,
+    a four-week average of training weeks once eight are logged, tap a week for its table.
+  - **Settings**: the footer is the Check for updates button alone (the build is named in its answer); the lines
+    about mid-session returns and the screen, and the code that measured them, are gone.
+  - **Cardio** is no part of the program: no bike step after lifting, no bike target, nothing planned. It is logged
+    by hand in Settings (Cardio log); rides saved with older sessions stay.
+  - **Adjustment logic** (from two scenario-by-scenario reviews): a set planned far from failure is read for a max
+    only when rated 7.5+ or missed, and a light session lowers no max unless reps were missed (a light day rated 6.5
+    used to take 5% off every max); max drops count toward "lowered twice" once a week per lift; a first set stopped
+    short counts in full, and after an opener the first triple is no "first set"; the fatigue stop reads the set
+    logged last; a set is earned only on the lift's own day done in full, and never in a review that asks for a
+    deload; a deload taken early leaves one flag per lift and a block that is not clean; a removed working set
+    counts as not done; several review lines and the in-session note and toast now say what happened.
+  - Not changed, and why (each tried in the simulator and lost, or needs a bigger feature): banking an earned set
+    that had to wait; softer responses to a single missed set; a per-lifter strength ratio for variations (a
+    variation you are weaker at than the table assumes holds that lift's max a few percent low); a faster return of
+    the volume dial after a cut (raise it by hand). These are in the guide's "Honest limits".
+  - Simulator reference lines at maintenance (36 weeks, seed 7, lens B / F), which changed with the pace and
+    calibration rules: normal +2.1/1.7/1.5 fat 4.4, +3.1/4.0/3.1 fat 5.0; fragile +0.1/-0.9/0.3 fat 6.7,
+    +1.2/1.1/1.0 fat 6.7; robust +2.9/4.0/2.5 fat 2.8, +4.5/6.3/4.2 fat 3.0; noisy +1.8/2.5/1.1 fat 3.9,
+    +3.1/4.4/3.1 fat 4.4. Averaged over 16 seeds the day's last bundle of changes is neutral there (within 0.06 points
+    of gain and 0.09 of fatigue for every lifter type): it removes failure modes the simulated lifters rarely reach.
+- Waiting for the owner, from 2026-12-15, on the iPhone: the Eating
+  control and its note on Program, the This week row and the deficit note on Today, the volume card on History (tap a
+  week, Earlier / Later, the table at the phone's width), Settings' foot, and a session saved straight from the
+  rating screen.
 - Refinement pass of 2026-12-10 (no audit report; tests named A20, an independent review of the diff, a mutation run).
   On the session screen: warm-ups left unticked no longer hold the next-set marker or keep a finished exercise open
   (they fold once a work set is ticked), and the header counts down the minutes left. Times learn your pace ("~71 at
@@ -121,7 +161,7 @@ src/engine.js     training logic: blocks, sessions, readiness, weekly review, TM
 src/sanitize.js   rebuilds every stored, pasted or synced state from a whitelist
 src/appcore.js    the UI's testable parts: storage packing, backfill timestamps, typo check,
                   mid-session rebase, layoff tiers, the claude.ai copy's merge
-src/app.js        UI: setup, today, session logger, post-session, cardio, program, history, settings
+src/app.js        UI: setup, today, session logger, post-session, program, history, settings
 src/styles.css    design tokens and layout
 src/body.html     page shell
 build.py          assembles readyset.html (artifact) and docs/ (standalone PWA + icons)
@@ -190,7 +230,7 @@ regression checks for every rule in the guide (openers, bonus-rep caps, earned s
 rule, calibration guards, the layoff and stall rules, the dial, the readiness triggers, each chronic
 and acute deload signal, the test week and the calibration-off block-end rules, accessory double
 progression, a test reading just over a max typed off the 2.5 lb grid never lowering it, a block re-read starting
-from the same counts live calibration did, the simulator's lens M failing opener singles over capacity and each miss firing the fatigue stop, the minutes left of an open session against the estimate of every plan the engine builds, an accessory's weight converted between rep ranges: to the nearest step, never against the change, not in a deload, test or easy week, and the sanitizer keeping the range), and that the reviews never write to a logged session; that the time budget covers only the required work;
+from the same counts live calibration did, the simulator's lens M failing opener singles over capacity and each miss firing the fatigue stop, the minutes left of an open session against the estimate of every plan the engine builds, an accessory's weight converted between rep ranges: to the nearest step, never against the change, not in a deload, test or easy week, and the sanitizer keeping the range; the Eating setting (tests EB): maintenance and a surplus building the written session at every position, a deficit taking exactly one work set off each barbell exercise and nothing else, earned sets waiting out a deficit, the review holding in a deficit and climbing faster in a surplus, a block or macro with a deficit week teaching nothing, the sanitizer's fields and a deficit session never longer than the written one; the refinements of the two logic reviews (tests R2): sets planned far from failure and light days lowering no max, drops counted once a week, a stopped-short first set counted in full, the stop reading the set logged last, a set earned only on the lift's own day done in full and never in a review that asks for a deload, the add line's real count, an early deload's flags and clean mark, a removed accessory set, and the two-step way out of a deficit; the pace rules: an earned set waiting out the plan's own step-up, the surplus's allowance after a clean week and each fatigue signal that closes it, barbell sets rising at most 20% week to week over two macros of perfect weeks at maintenance and in a surplus, accessories earning from week 2's review on; and what holds when the setting changes around a block or a week: starting counts trimmed as fed, a layoff restart unmarked, no dial or Training Max step back from a deficit block, a week judged by what its sessions ran under), and that the reviews never write to a logged session; that the time budget covers only the required work;
 that the readiness trigger fires under 48 for one week and quotes its average rounded down; that the simulator runs a
 declined deload's green days trimmed, as the app does; that each rule has a check that fails when the rule is broken (audit 16:
 223 engine mutants, all but one caught, the one left a duplicate clamp; audit 17: 152 more over the review and
@@ -222,7 +262,7 @@ details keep their height while you step), the rest bar naming the next exercise
 or a delete and this one again when cut sets come back, sets cut after a missed opener coming back as planned, and the taps it ignores on purpose just
 after a tick opens the RPE sheet or a set is deleted; the row's own tick on a questioned value asking once and its answer still ticking the set, under
 both blur models and after "Fix it"; and Start over, Deload now and Easy week (with their Undo), the layoff choice, a backup pasted in
-Settings and the bike after lifting, each read back from storage; the session screen holding the tapped control still when
+Settings, each read back from storage; the session screen holding the tapped control still when
 leaving a typed field adds a note and when a typo-check answer ticks the set, a sane weight typed before a touch on "+30s" or a tab
 carrying to the later sets (the plan's own number typed over a corrected weight too), the rest bar after an exercise is skipped or swapped after a warm-up, sets restored on a max changed after a missed opener, a logged
 session holding only what a reload keeps, the warm-up rows named for their exercise, and their fold near the page top held by a
@@ -240,16 +280,16 @@ before; and the data paths: what a backup leaves out, its kind, file name and th
 question (both sides, the older, empty and same-day warnings, Cancel), a chosen file or pasted text up to 20 MB, the account copy (a boot in step
 and a hide after a push send nothing, a restore sends every session, a delete reaches it, a write that never settles given up after 8 s so the later ones still go), the recovery card (unreadable bytes kept,
 Start over after a boot error setting the data aside, Copy), a #history address, the one-time re-read, setup reloading onto a
-program its first read missed, accessories on full and light days, the easy-week and stall reports, an edited bike time and the
+program its first read missed, accessories on full and light days, the easy-week and stall reports and the
 chart details; and the Peak block: no correction over the plan, a max changed mid-test moving the test's lines without a
 re-aim or a cut, the test week's end setting the maxes and queuing the easy week, which moves no max and hands over to Build,
 a top single typed under the bar offering Fix it, and a weight then its reps typed within the save pause both kept when the
 page closes; and the buttons and field handlers: what each stores or draws at once, and that none runs on into the next
-(folds, warm-ups, Undo delete, the finish and post screens, the bike's guards, setup, Push on, the dismissals, the dial's log,
-plates, days, a bike ride removed, a big max, Copy and Save backup, the data set aside, Edit, a refused edit, Delete's Keep, a past
+(folds, warm-ups, Undo delete, the finish and post screens, setup, Push on, the dismissals, the dial's log,
+plates, days, a logged ride removed, a big max, Copy and Save backup, the data set aside, Edit, a refused edit, Delete's Keep, a past
 session, a tab touch lifted elsewhere); and the session and view rules the mutation map left open: Peak off unless ticked in
 setup, the 55 lb plate, a calculator weight kept on screen, no deload card in a light week or with none suggested, a red day
-in an easy week run as planned, one red day after a green one not counted as two, a past session dated today, a Monday's bike
+in an easy week run as planned, one red day after a green one not counted as two, a past session dated today, a Monday's logged
 ride in the week's total, an Undo saved by an older build keeping the older log, the rest after an exercise's last set naming
 the next one with sets left, Undo delete keeping carried weights on their set, Restore, a delete, its Undo and an untick never
 cutting sets while a stop waits for the next tick (an untick of the set a stop was read from bringing the cut sets back), the
@@ -273,7 +313,17 @@ line on Today (four timed sessions, the 4-minute threshold, the 0.75-1.5 limits,
 after the fact), the check-in's result opening at its top, This week's caption and Program's line of each 1RM against
 the block's start, the post screen's arrow to the max saving will set, equal to what saving then stores (and absent
 with calibration off or for a session from before the last max reset), and an accessory's weight stored with its rep
-range, converted and explained in a block with another range, and kept by an edit and a reload. A run that stops inside a
+range, converted and explained in a block with another range, and kept by an edit and a reload; and the Eating setting and the volume card (2026-12-15, tests named EB and VOL): the
+control on Program stored with its date and a log line, the week plan, weekly sets, Today and History following it, a
+change with a session open leaving that session alone, a week reviewed in a deficit holding every lift where the same
+week at maintenance adds (the deadlift at once, the squat a week later, as the plan itself steps up), an exercise swapped in
+an open session keeping the setting the session opened under, the way back from a deficit shown on Today, the in-session
+note and toast after a cut is undone by a rating, "easier than planned" where the weight cannot rise, the first triple after
+an opener ending the exercise, a removed accessory set holding the weight (tests R2), Settings ending with the update
+button alone, a session saved from the rating screen with no bike step (and one an older build left on that step), and the volume card's weeks, totals, scales, picks and
+comparisons (a week in progress, a week split by an early deload or started again after time off, days logged out of
+order, a skipped day, a second easy week, a week partly in a deficit, eight whole weeks, an empty log). The volume charts
+draw on a fake context of their own, so the older chart tests still count only the 1RM and readiness charts. A run that stops inside a
 test (a promise that never settles) fails, and so does one that ends with a rejection nobody handled or whose `ONLY=`
 names no test.
 `node dev/mutate.js` asks whether a test holds each line changed since the last commit in `src/app.js`,
@@ -354,6 +404,8 @@ high-volume program that buried the owner, is the yardstick) for scripts that ca
 
 Training rules (`src/engine.js`; change only with the simulator, see Tests):
 - `TUNE.readiness`: green 50, yellow 35. `TUNE.trim.load` 0.975 (a trimmed day's load).
+- `TUNE.calibrate.farPlan` 6.5 and `farRead` 7.5 (2026-12-15): a work set planned under RPE 6.5 is read for a max only
+  when rated 7.5 or more, or missed. A light session lowers no max unless reps were missed.
 - `TUNE.correction`: in-session ceiling 1.025 (1.0 in Peak and on light days), floor 0.85; the fatigue stop fires on a miss or a later set 2+ over target.
 - `TUNE.sessionCapMin` 75 (minutes of required work). `TUNE.calibrate`: calibration reads sets at RPE 6.5 and over.
 - `TUNE.deload`: two reds in a week; readiness under 50 for two weeks, or one week under 48 (`readinessVeryLow`, audit 17),
@@ -362,11 +414,29 @@ Training rules (`src/engine.js`; change only with the simulator, see Tests):
 - `BLOCKS`, `MACRO` (22-week sequence), `REST`, `TEST`, `DAYS`: tables in the same file, pinned by the fuzz fingerprint.
 - Accessory weights between rep ranges (`accForReps`): a rep is worth 1/30 of the weight at zero reps; the result is the
   nearest step (5 lb, or the dumbbell step), a tie going down.
+- `TUNE.energy` (the Eating setting, 2026-12-15): `deficitSets` -1 (work sets off every barbell exercise in a deficit, never
+  under two), `deficitPlus` 0 (bonus reps in a deficit), `surplusWithStep` true and `surplusRise` 0.20 (in a surplus, after a
+  week with no fatigue signal, an earned set need not wait for the plan's own step-up while next week's barbell sets stay
+  within 20% of this week's), `surplusAccStrength` true (accessories may then earn their set in Strength too). Maintenance
+  is the plan as written.
+- `TUNE.review.stagger` true (2026-12-15, every eating condition): no earned set is added in the week the written plan
+  itself adds a set to that lift (Build week 3); the lift can earn it at the next review. Accessories earn their set from week 2's review on, not week 1's.
+  With every week perfect, barbell sets then rise at most 20% from one training week to the next inside a block.
 
 Settings (defaults set in `src/sanitize.js`, changed in the app's Settings):
 - Bar 45 lb; plates 45, 35, 25, 10, 5, 2.5; Training Max 90% of the max; days Mon, Tue, Thu, Fri.
-- Rest 180 s main lifts, 120 s secondaries, 90 s accessories; bike 40 min at 110 W.
+- Rest 180 s main lifts, 120 s secondaries, 90 s accessories. Cardio is logged by hand (Settings, Cardio log); 110 W is
+  the usual easy watts its kcal estimate uses. No session plans cardio, and there is no bike target any more.
 - Calibration on, warm-up sets on, Peak block off unless ticked, rest notifications and the backup card off.
+- Eating (`settings.energy`, changed on the Program tab, not in Settings): maintenance (stored blank), `deficit` or
+  `surplus`, with the date it was set (`settings.energySince`). Each session built under a deficit or surplus is stamped
+  with it (`energy`).
+
+History's volume card (`volumeWeeks()` in `src/app.js`; display only): one point per week of the program (a new one when
+the block, week number or kind of week changes, or the days start again); load is weight x reps of done working sets on
+exercises loaded from a Training Max, sets are done working sets of every exercise; both scales run from 0 to a round
+number about 8% over the highest week (`niceTop`); the comparisons use whole, finished training weeks only (not a week in
+progress, nor one whose pass through the days was split or cut short).
 
 Times on screen (`pace()` and `previewTime()` in `src/app.js`; display only, no rule reads them): your pace is the
 median of the last 8 timed sessions' duration over the plan's estimate of what was done, used from 4 sessions on and held
@@ -385,3 +455,9 @@ Build (`build.py`): page budget 450 KB, gzip 135 KB; the build refuses a page ov
   triggers, the dial, the session time budget) is in `TUNE`; `applyTune(name)` holds the presets
   the simulator sweeps. The weekly review scoring is `weeklyReview`; the layoff and stall rules
   are `layoffAdjust` and `stallCheck`.
+- The deficit and surplus rules are `TUNE.energy`, read through `energyOf(state)` in `buildSession` (sets, bonus reps),
+  `weeklyReview` (what a good week may add; the week is judged by what its sessions ran under, the next week by the
+  setting as it stands) and `advanceDay` / `stallCheck` (what a block or macro run in a deficit teaches: nothing, to the
+  remembered sets, the dial or the Training Max). A block's starting counts are trimmed as a fed week would run them
+  (`fedView`). The reasoning and the studies are in the guide's "Eating" section; the pace rules are under "How fast the
+  work may grow".

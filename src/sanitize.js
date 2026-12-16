@@ -56,7 +56,7 @@
     const out = {
       slotKey, ex: exId, name: (stored && knownName(exId, get(e, 'name'))) || E.exerciseName(state, exId), role, lift: ex.tm && lift ? ex.tm : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
       rest: int(get(e, 'rest'), 15, 900, 90), pctTM: numOrNull(get(e, 'pctTM'), 0, 2), rpeTarget: numOrNull(get(e, 'rpeTarget'), 1, 10), plannedW: numOrNull(get(e, 'plannedW'), 0, 2000),
-      target: numOrNull(get(e, 'target'), 0, 2000), est: numOrNull(get(e, 'est'), 0, 3000), hitFloor: bool(get(e, 'hitFloor')), cut: int(get(e, 'cut'), 0, 20, 0), autoCut: int(get(e, 'autoCut'), 0, 20, 0),
+      target: numOrNull(get(e, 'target'), 0, 2000), est: numOrNull(get(e, 'est'), 0, 3000), hitFloor: bool(get(e, 'hitFloor')), cut: int(get(e, 'cut'), 0, 20, 0), autoCut: int(get(e, 'autoCut'), 0, 20, 0), del: int(get(e, 'del'), 0, 20, 0),
       repRange: Array.isArray(rr) && rr.length === 2 ? [rrLo, Math.max(rrLo, int(rr[1], 1, 50, 13))] : null,
       needsWeight: bool(get(e, 'needsWeight')), startHint: ex.startHint || null, adjNote: str(get(e, 'adjNote'), 240, null) || null, note: str(get(e, 'note'), 240, null) || null,
       autoStopped: bool(get(e, 'autoStopped')), fold: oneOf(get(e, 'fold'), ['open', 'closed'], undefined),
@@ -100,6 +100,7 @@
     if (get(s, 'backfill') === true) out.backfill = true;
     if (get(s, 'edited') === true) out.edited = true;
     if (get(s, 'forcedLight') === true) out.forcedLight = true;
+    const en = oneOf(get(s, 'energy'), ['deficit', 'surplus'], null); if (en) out.energy = en; // the energy setting the session was planned under (none: maintenance)
     // What the calibration did with this session: the 1RM before and after per lift, and its lines.
     const cb = get(s, 'calib');
     if (isObj(cb)) {
@@ -109,7 +110,9 @@
     }
     const cl = get(s, 'calibLines');
     if (Array.isArray(cl)) { const L = cl.slice(0, 6).map(x => str(x, 300)).filter(Boolean); if (L.length) out.calibLines = L; }
-    const phase = oneOf(get(s, 'phase'), ['lift', 'post', 'cardio', 'edit'], null);
+    // 'cardio' was the bike step after lifting (removed 2026-12-15): a session an older build left there opens on the
+    // step before it, rated and ready to save.
+    const phase0 = oneOf(get(s, 'phase'), ['lift', 'post', 'cardio', 'edit'], null), phase = phase0 === 'cardio' ? 'post' : phase0;
     // pk: 1 marks a finished session stored compactly (appcore.js compactSession): a done set
     // without a weight or reps of its own was lifted as planned, so they come back as the plan's and
     // every reader sees what it saw before. Without the mark, a missing value stays missing.
@@ -118,16 +121,11 @@
     if (phase) {
       out.phase = phase; if (phase !== 'edit') out.startedAt = num(get(s, 'startedAt'), 0, 4e12, Date.now()); // an edit has no clock: a start time made up on every load would differ from the bytes stored
       out.finishedAt = numOrNull(get(s, 'finishedAt'), 0, 4e12);
-      out.cardioMin = int(get(s, 'cardioMin'), 0, 600, 0); out.estMinutes = int(get(s, 'estMinutes'), 0, 600, 0);
+      out.estMinutes = int(get(s, 'estMinutes'), 0, 600, 0);
       out.setLightRest = bool(get(s, 'setLightRest'));
       out.lastEi = int(get(s, 'lastEi'), 0, 11, null);
       if (phase === 'edit') { out.editOf = idStr(get(s, 'editOf'), null); out.editDate = dateStr(get(s, 'editDate'), out.date); if (!out.editOf) return null; }
-      const cr = get(s, 'cardioRun');
-      out.cardioRun = isObj(cr) ? { start: num(get(cr, 'start'), 0, 4e12, 0), pausedTotal: num(get(cr, 'pausedTotal'), 0, 4e12, 0), paused: bool(get(cr, 'paused')), pausedAt: numOrNull(get(cr, 'pausedAt'), 0, 4e12) } : null;
-      if (out.cardioRun && out.cardioRun.paused && out.cardioRun.pausedAt == null) out.cardioRun.paused = false; // a pause with no time cannot be timed
-      const cdr = get(s, 'cardioDraft');
-      if (isObj(cdr)) out.cardioDraft = { min: int(get(cdr, 'min'), 0, 600, null), watts: int(get(cdr, 'watts'), 0, 2000, null), minTyped: bool(get(cdr, 'minTyped')) };
-      if ((phase === 'post' || phase === 'cardio') && !out.post) out.post = { difficulty: 0 };
+      if (phase === 'post' && !out.post) out.post = { difficulty: 0 };
     }
     return out;
   }
@@ -150,7 +148,6 @@
     s.tmPctChosen = oneOf(num(get(S, 'tmPctChosen'), 0.5, 1, s.tmPct), [0.85, 0.875, 0.9, 0.925], s.tmPct); // the TM % the lifter picked; the program may lower tmPct and bring it back
     s.deadliftStyle = oneOf(get(S, 'deadliftStyle'), ['conventional', 'sumo'], 'conventional');
     s.squatStyle = oneOf(get(S, 'squatStyle'), ['lowbar', 'highbar'], 'lowbar');
-    s.cardioMin = int(get(S, 'cardioMin'), 0, 240, 40);
     s.cardioWatts = int(get(S, 'cardioWatts'), 30, 600, 110);
     s.warmupSets = get(S, 'warmupSets') !== false;
     s.autoCalibrate = get(S, 'autoCalibrate') !== false;
@@ -162,13 +159,15 @@
     s.restPrimary = int(get(S, 'restPrimary'), 30, 600, 180); s.restSecondary = int(get(S, 'restSecondary'), 30, 600, 120); s.restAccessory = int(get(S, 'restAccessory'), 15, 600, 90);
     s.age = numOrNull(get(S, 'age'), 10, 100);
     s.name = str(get(S, 'name'), 40);
+    s.energy = oneOf(get(S, 'energy'), ['deficit', 'surplus'], ''); // eating under or over maintenance ('' is maintenance, the plan as written): the engine's energy rules read it
+    s.energySince = s.energy ? dateStr(get(S, 'energySince'), null) : null;
 
     const L = isObj(get(raw, 'lifts')) ? get(raw, 'lifts') : {};
     for (const k of LIFTS) {
       const src = isObj(get(L, k)) ? get(L, k) : {};
       const oneRM = num(get(src, 'oneRM'), 0, 2000, 0);
       d.lifts[k] = { oneRM, tm: oneRM ? E.roundTo(oneRM * s.tmPct, 2.5) : 0, est: numOrNull(get(src, 'est'), 0, 3000), estDate: dateStr(get(src, 'estDate'), null), blockStartRM: numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null,
-        estAtBlockStart: numOrNull(get(src, 'estAtBlockStart'), 0, 3000), upKey: str(get(src, 'upKey'), 20, null) || null, macroEst: numOrNull(get(src, 'macroEst'), 0, 3000), macroWasFlagged: bool(get(src, 'macroWasFlagged')),
+        estAtBlockStart: numOrNull(get(src, 'estAtBlockStart'), 0, 3000), upKey: str(get(src, 'upKey'), 20, null) || null, dropKey: str(get(src, 'dropKey'), 20, null) || null, macroEst: numOrNull(get(src, 'macroEst'), 0, 3000), macroWasFlagged: bool(get(src, 'macroWasFlagged')),
         floorRM: numOrNull(get(src, 'floorRM'), 0, 2000) || numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null, lbHits: int(get(src, 'lbHits'), 0, 10, 0), lbKey: dateStr(get(src, 'lbKey'), null),
         stallRun: int(get(src, 'stallRun'), 0, 9, 0), rated: int(get(src, 'rated'), 0, 1e6, 0), macroRated: int(get(src, 'macroRated'), 0, 1e6, 0), easyRun: int(get(src, 'easyRun'), 0, 1000, 0), easyKey: dateStr(get(src, 'easyKey'), null), ratedAtBlockStart: int(get(src, 'ratedAtBlockStart'), 0, 1e6, null) };
     }
@@ -209,7 +208,7 @@
     p.runCeil = { squat: int(get(RC, 'squat'), 0, 3, 1), bench: int(get(RC, 'bench'), 0, 3, 1), deadlift: int(get(RC, 'deadlift'), 0, 3, 1) };
     p.macroRough = int(get(P, 'macroRough'), 0, 10, 0);
     p.stallMeso = int(get(P, 'stallMeso'), 0, 100000, null);
-    p.macroDialDown = bool(get(P, 'macroDialDown')); p.stallRest = int(get(P, 'stallRest'), 0, 2, 0); p.dialMovesBlock = int(get(P, 'dialMovesBlock'), 0, 20, 0); p.readinessLowWeeks = int(get(P, 'readinessLowWeeks'), 0, 20, 0);
+    p.macroDialDown = bool(get(P, 'macroDialDown')); p.blockDeficit = bool(get(P, 'blockDeficit')); p.macroDeficit = bool(get(P, 'macroDeficit')); p.easeBack = int(get(P, 'easeBack'), 0, E.DAYS.length, 0); p.stallRest = int(get(P, 'stallRest'), 0, 2, 0); p.dialMovesBlock = int(get(P, 'dialMovesBlock'), 0, 20, 0); p.readinessLowWeeks = int(get(P, 'readinessLowWeeks'), 0, 20, 0);
     p.readinessHist = (Array.isArray(get(P, 'readinessHist')) ? get(P, 'readinessHist') : []).map(x => num(x, 0, 100, null)).filter(x => x != null).slice(-12);
     const LAW = isObj(get(P, 'lastAddWeek')) ? get(P, 'lastAddWeek') : {};
     p.lastAddWeek = {}; for (const k of LIFTS) { const n = int(get(LAW, k), 0, 12, null); if (n != null) p.lastAddWeek[k] = n; }

@@ -96,7 +96,11 @@ function makeStyle() {
   const api = { setProperty(k, v) { props[k] = String(v); }, removeProperty(k) { delete props[k]; }, getPropertyValue(k) { return props[k] || ''; } };
   return new Proxy(api, { get(t, k) { return k in t ? t[k] : (props[k] != null ? props[k] : ''); }, set(t, k, v) { props[k] = String(v); return true; } });
 }
-const CTX2D = new Proxy({}, { get(t, k) { if (k === 'measureText') return () => ({ width: 10 }); return k in t ? t[k] : () => {}; }, set(t, k, v) { t[k] = v; return true; } });
+const mkCtx = () => new Proxy({}, { get(t, k) { if (k === 'measureText') return () => ({ width: 10 }); return k in t ? t[k] : () => {}; }, set(t, k, v) { t[k] = v; return true; } });
+const CTX2D = mkCtx();
+// History's volume charts (canvas ids c-vol-...) draw on a context of their own, so a spy on CTX2D still sees only
+// the 1RM and readiness charts it was written for; the volume tests spy on this one.
+const CTX2D_VOL = mkCtx();
 class Element extends Node {
   constructor(doc, tag) { super(doc); this.nodeType = 1; this.tagName = String(tag).toUpperCase(); this.attrs = new Map(); this.style = makeStyle(); this.scrollTop = 0; this.scrollLeft = 0; this.clientWidth = 320; this.clientHeight = 600; this.offsetWidth = 0; this.offsetHeight = 0; }
   getAttribute(n) { n = String(n).toLowerCase(); return this.attrs.has(n) ? this.attrs.get(n) : null; }
@@ -161,7 +165,7 @@ class Element extends Node {
   matches(sel) { return matchGroups(this, parseSel(sel), null); }
   closest(sel) { const g = parseSel(sel); for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (matchGroups(n, g, null)) return n; return null; }
   getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0 }; }
-  getContext() { return CTX2D; }
+  getContext() { return /^c-vol/.test(this.getAttribute('id') || '') ? CTX2D_VOL : CTX2D; }
   select() {} setSelectionRange() {}
   focus(opts) { const d = this.ownerDocument; if (!this.isConnected || this.closest('[inert]')) return; d.page.focusLog.push({ el: this, opts: opts || null }); const prev = d.activeElement; if (prev === this) return; if (prev && prev !== d.body) prev.leaving(); d._active = null; if (prev && prev !== d.body) d.page.fire(prev, 'focusout', { relatedTarget: this }); d._active = this; this._atFocus = this.value; d.page.fire(this, 'focusin', {}); }
   blur() { const d = this.ownerDocument; if (d._active !== this) return; this.leaving(); if (d._active !== this) return; d._active = null; d.page.fire(this, 'focusout', {}); }
@@ -455,7 +459,6 @@ async function finish(p, diff) {
   if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
   await p.click(`[data-action="post-diff"][data-v="${diff || 2}"]`);
   await p.click('[data-action="post-next"]');
-  if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
 }
 async function skipDay(p) { await p.click('[data-action="skip-session"]'); await p.click('[data-action="skip-session"]'); }
 async function openBackfill(p, mode) { await p.click('[data-action="backfill-open"]'); if (mode && p.$('#bf-mode')) await p.change('#bf-mode', mode); await p.click('[data-action="backfill-start"]'); }
@@ -479,7 +482,7 @@ test('completeSession and afterSession', async () => {
   await finish(p, 2);
   const st = w.stored(), s = st.sessions[st.sessions.length - 1];
   expect(!st.current && st.sessions.length === 1, 'Save session stores the session and closes it', { current: !!st.current, n: st.sessions.length });
-  expect(s && s.dayIdx === 0 && !s.phase && s.savedAt > 0 && s.post.difficulty === 2 && s.cardio && s.cardio.min === 0, 'the stored session: its day, no phase, saved time, difficulty, no bike', s && { dayIdx: s.dayIdx, phase: s.phase, post: s.post, cardio: s.cardio });
+  expect(s && s.dayIdx === 0 && !s.phase && s.savedAt > 0 && s.post.difficulty === 2 && !s.cardio, 'the stored session: its day, no phase, saved time, difficulty, and no cardio on it', s && { dayIdx: s.dayIdx, phase: s.phase, post: s.post, cardio: s.cardio });
   expect(wi.every(si => s.exercises[0].sets[si].done && s.exercises[0].sets[si].actualReps === sq.sets[si].reps && s.exercises[0].sets[si].rpe === sq.sets[si].rpeTarget), 'its sets, as logged', s.exercises[0].sets.map(x => [x.done, x.actualReps, x.rpe]));
   expect(s.calibrated === true && s.calib && Array.isArray(s.calib.squat), 'the session was read by the calibration', s.calib);
   expect(st.program.dayIdx === 1 && st.program.week === 1, 'the plan moves to the next day', st.program);
@@ -1858,20 +1861,7 @@ test('A16-C1P5-03: a backup pasted in Settings replaces the data once confirmed'
   await p.click('#tabbar [data-view="settings"]'); await p.click('[data-action="import-toggle"]'); await p.change('#import-text', '{"settings":1}'); await p.click('[data-action="import"]');
   expect(canon(w.stored().sessions.map(x => x.id)) === canon(ids) && p.toasted('That does not look like a ReadySet backup'), 'text that is not a backup changes nothing and says so');
 });
-test('A16-C1P5-03: the bike after lifting is stored with the session: from the clock, or as typed', async () => {
-  for (const how of ['clock', 'typed']) {
-    const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, { cardioMin: 20 });
-    const p = await w.tab('A').open(); await start(p, 'green');
-    await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
-    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]');
-    expect(cur(w) && cur(w).phase === 'cardio', `[${how}] a bike target opens the cardio step`, cur(w) && cur(w).phase);
-    if (how === 'clock') { await p.click('[data-action="cardio-start"]'); expect(cur(w).cardioRun && cur(w).cardioRun.start > 0, '[clock] Start is stored (a reload keeps the clock)'); await w.advance(25 * 60000); }
-    else { await p.type('#cardio-min', '18'); await p.type('#cardio-w', '120'); await w.advance(500); }
-    await p.click('[data-action="cardio-save"]');
-    const st = w.stored(), s = st.sessions[st.sessions.length - 1];
-    expect(!st.current && s && s.cardio && s.cardio.min === (how === 'clock' ? 25 : 18) && (how === 'clock' || s.cardio.watts === 120), `[${how}] the session is saved with ${how === 'clock' ? '25 min from the clock' : '18 min at 120 W as typed'}`, { current: !!st.current, cardio: s && s.cardio });
-  }
-});
+
 
 // A missed opener single (Strength week 3) fires the fatigue stop before any work set is lifted. The sets that come back,
 // by Restore or by unticking the opener, are the plan's: its reps and its percentage (so a max change still rebases them),
@@ -2049,7 +2039,44 @@ test('A16-C1P6-10: the folded warm-ups and the warm-up ramp name their exercise'
     expect(names.length > 1 && new Set(names).size === names.length && names.every((n) => n && n.startsWith('Warm-up ramp: ')), 'with warm-up sets off, each ramp is named for its exercise', names); }
 });
 // C1P5's mutation map left these session paths with no test that could fail (cycle-1-p5, area-app-session leads).
-test('A16-C1P6-map: the session screen\'s counts, callouts, swaps, finish, post screen, bike clock and swipe', async () => {
+test('Cardio is no step of a session (2026-12-15): the post screen saves it, Today plans no bike, a session an older build left on the bike step opens ready to save, and rides already logged stay', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, { cardioMin: 20 });
+  const p = await w.tab('A').open();
+  expect(!/bike|cardio/i.test(txtOf(p.$('.pv-time'))) && !/cardio/i.test(txtOf(p.$('[data-fold="today-week"]'))) && !/bike/i.test(txtOf(p.$('#main'))), 'Today plans no bike, and shows no cardio row while none is logged', txtOf(p.$('.pv-time')));
+  await start(p, 'green');
+  await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
+  await p.click('[data-action="post-diff"][data-v="2"]');
+  expect(txtOf(p.$('[data-action="post-next"]')) === 'Save session', 'the post screen\'s button saves the session', txtOf(p.$('[data-action="post-next"]')));
+  await p.click('[data-action="post-next"]');
+  let st = w.stored(), s = st.sessions[st.sessions.length - 1];
+  expect(!st.current && s && !s.cardio && st.program.dayIdx === 1 && !p.$('[data-action="cardio-save"]') && !p.$('#cardio-min'), 'it is logged at once: no bike step, nothing asked', { current: !!st.current, cardio: s && s.cardio });
+  expect(!('cardioMin' in JSON.parse(w.raw()).settings), 'the old bike target is not kept in storage', Object.keys(JSON.parse(w.raw()).settings));
+  // a session the build before this one left on its bike step
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, {}, {}, (st0) => {
+    const c = E.buildSession(st0, 'full'); for (const e of c.exercises) for (const x of e.sets) { x.done = true; x.actualW = x.w; x.actualReps = x.reps; }
+    st0.current = Object.assign(c, { id: 's_old', ts: w2.now - 3600e3, date: iso(w2.now), mesoCount: 0, blockIdx: 0, dayIdx: 0, skippedSlots: [], phase: 'cardio', startedAt: w2.now - 3600e3, finishedAt: w2.now - 600e3, durationMin: 50, post: { difficulty: 3 }, cardioMin: 20, cardioRun: { start: w2.now - 300e3, pausedTotal: 0, paused: false } });
+  });
+  const q = await w2.tab('A').open();
+  expect(!!q.$('[data-action="post-next"]') && q.$('[data-action="post-diff"][data-v="3"]').getAttribute('aria-pressed') === 'true' && !q.$('#cardio-clock'), 'it opens on the post screen with its rating, no bike clock');
+  await q.click('[data-action="post-next"]');
+  st = w2.stored(); s = st.sessions[st.sessions.length - 1];
+  expect(!st.current && s.id === 's_old' && s.post.difficulty === 3 && !s.cardio && !/cardioRun|cardioMin/.test(w2.raw()), 'Save session logs it, with nothing of the bike step left in storage', Object.keys(s));
+  // a ride logged with a session before the change stays with it, through an edit too
+  const w3 = new World(); seed(w3, { blockIdx: 0, week: 1, dayIdx: 1, macroPos: 0 }, {}, {}, (st0) => {
+    const c = E.buildSession(Object.assign({}, st0, { program: Object.assign({}, st0.program, { dayIdx: 0 }) }), 'full'); for (const e of c.exercises) for (const x of e.sets) { x.done = true; x.actualW = x.w != null ? x.w : 50; x.actualReps = x.reps; }
+    st0.sessions.push(Object.assign(c, { id: 's_ride', ts: w3.now - 3600e3, date: iso(w3.now), mesoCount: 0, blockIdx: 0, dayIdx: 0, skippedSlots: [], post: { difficulty: 2 }, cardio: { min: 25, watts: 120, kcal: 180 }, savedAt: w3.now - 3000e3 }));
+  });
+  const r = await w3.tab('A').open();
+  expect(/Cardio you logged\s*25 min · ~180 kcal/.test(txtOf(r.$('[data-fold="today-week"]'))) && /bike 25 min/.test(txtOf(r.$('[data-fold="today-last"]'))), 'a ride logged before the change still counts in the week and shows on the last session', txtOf(r.$('[data-fold="today-week"]')));
+  await r.click('#tabbar [data-view="history"]'); await openRow(r, 's_ride');
+  expect(/bike 25 min/.test(txtOf(r.$('.session-item[data-id="s_ride"] .hist-body'))), 'History keeps it on its row');
+  await r.click('[data-action="edit-session"][data-id="s_ride"]');
+  expect(!r.$('#edit-cardio') && !r.$('#edit-watts'), 'the editor has no bike fields');
+  await r.change('#sess-notes', 'windy'); await r.click('[data-action="edit-save"]');
+  const ed = w3.stored().sessions.find(x => x.id === 's_ride');
+  expect(ed.edited && ed.notes === 'windy' && ed.cardio && ed.cardio.min === 25 && ed.cardio.kcal === 180, 'an edit of that session keeps its ride as it was', ed.cardio);
+});
+test('A16-C1P6-map: the session screen\'s counts, callouts, swaps, finish, post screen and swipe', async () => {
   const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
   const A = w.tab('A'); let p = await A.open(); await start(p, 'green'); await w.advance(1000);
   const c0 = cur(w), work = (e) => e.sets.filter(x => x.kind !== 'warm').length;
@@ -2081,13 +2108,8 @@ test('A16-C1P6-map: the session screen\'s counts, callouts, swaps, finish, post 
   expect(/^Today's estimate against your max\D+~\d+max \d/.test(txtOf(p.$('#main .post-est'))), 'the post screen shows today\'s estimate beside the max', txtOf(p.$('#main .post-est')));
   await p.click('[data-action="post-diff"][data-v="3"]');
   expect(p.$$('[data-action="post-diff"]').map(b => b.getAttribute('aria-pressed')).join() === 'false,false,true,false', 'the chosen rating is the pressed one');
-  // the bike: the clock moves each second; typed minutes are clamped to 600 and win over the clock
-  await p.click('[data-action="post-next"]'); await p.click('[data-action="cardio-start"]'); await w.advance(65e3);
-  expect(p.$('#cardio-clock').textContent === '1:05' && p.$('#cardio-min').value === '1', 'the bike clock ticks and fills the minutes', [p.$('#cardio-clock').textContent, p.$('#cardio-min').value]);
-  await p.type('#cardio-min', '9999'); await w.advance(1500);
-  expect(cur(w).cardioDraft && cur(w).cardioDraft.min === 600 && p.$('#cardio-min').value === '9999', 'typed minutes are kept as a draft, clamped to 600, and the clock leaves the field alone', cur(w).cardioDraft);
-  await p.click('[data-action="cardio-save"]');
-  expect(w.stored().sessions.slice(-1)[0].cardio.min === 600, 'saved: 600 min', w.stored().sessions.slice(-1)[0].cardio);
+  await p.click('[data-action="post-next"]');
+  expect(!cur(w) && w.stored().sessions.slice(-1)[0].post.difficulty === 3, 'Save session logs it with the rating picked', w.stored().sessions.slice(-1)[0].post);
 });
 test('A16-C1P6-map: a session left open since yesterday says so; one left open for hours with nothing ticked logs the plan\'s time', async () => {
   const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
@@ -2125,16 +2147,14 @@ test('A16-C1P6-map: ticked warm-ups do not count, the next set moves to the next
   const [lei, lsi, lnw] = all[all.length - 1]; if (lnw) await p.change(`#w-${lei}-${lsi}`, '50'); await logSet(p, lei, lsi, { rpe: 8 });
   expect(!p.$('[data-action="finish-confirm"]') && /Every set is logged/.test(p.$('#main').textContent), 'the last tick: the question goes, "Every set is logged" comes');
 });
-test('A16-C1P6-map: a session with sets ticked and left open for hours logs to 5 min after the last set; a paused bike clock stays paused', async () => {
+test('A16-C1P6-map: a session with sets ticked and left open for hours logs to 5 min after the last set', async () => {
   const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
   const A = w.tab('A'); let p = await A.open(); await start(p, 'green'); await w.advance(10 * 60e3);
   await logSet(p, 0, 0, {}); await w.advance(4 * 3600e3);
   await p.click('[data-action="finish-lifting"]'); await p.click('[data-action="finish-confirm"]');
   expect(cur(w).durationMin === 15, 'started, a set at 10 min, finished 4 hours later: 15 min', cur(w).durationMin);
-  await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); await p.click('[data-action="cardio-start"]'); await w.advance(60e3);
-  await w.advance(1500); await p.click('[data-action="cardio-pause"]'); await w.advance(60e3);
-  A.reload(); await w.settle(); p = A.page; await w.advance(1500);
-  expect(p.$('#cardio-clock').textContent === '1:01' && /paused/.test(p.$('#main').textContent), 'paused at 1:01 and a minute later, after a reload, still 1:01', p.$('#cardio-clock').textContent);
+  await p.click('[data-action="post-diff"][data-v="2"]'); A.reload(); await w.settle(); p = A.page; await w.advance(1500);
+  expect(cur(w).phase === 'post' && cur(w).durationMin === 15 && p.$('[data-action="post-diff"][data-v="2"]').getAttribute('aria-pressed') === 'true', 'a reload on the post screen keeps the time and the rating', cur(w) && [cur(w).phase, cur(w).durationMin]);
 });
 test('A16-C1P6-map: a swipe that starts with a tiny wobble still opens the row', async () => {
   const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
@@ -2157,21 +2177,17 @@ test('A16-C1P6-06: a first weight typed into an accessory with no plan, then tha
 // ---------- Audit 16, package 7: setup, Today, check-in, Program, History, Settings ----------
 const txtOf = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 async function wizardTo(p, step) { await p.click('[data-action="setup-next"]'); for (const [l, v] of [['squat', 365], ['bench', 255], ['deadlift', 425]]) await p.change(`#d-${l}`, String(v)); if (step > 1) await p.click('[data-action="setup-next"]'); if (step > 2) await p.click('[data-action="setup-next"]'); }
-test('A16-C1P7-01: a bar weight, bike minutes or watts the wizard would not keep is asked again, not changed in silence', async () => {
+test('A16-C1P7-01: a bar weight the wizard would not keep is asked again, not changed in silence; the wizard asks nothing about cardio', async () => {
   const w = new World(), p = await w.tab('A').open(); await wizardTo(p, 2);
   for (const [v, ok] of [['450', false], ['0', false], ['4', false], ['100', true]]) {
     await p.change('#d-bar', v); await p.click('[data-action="setup-next"]');
-    expect(!!p.$('#d-cm') === ok, `bar ${v}: ${ok ? 'goes on' : 'stays on Equipment'}`, p.toasts.slice(-1));
+    expect(!!p.$('#d-easy') === ok, `bar ${v}: ${ok ? 'goes on' : 'stays on Equipment'}`, p.toasts.slice(-1));
     if (!ok) expect(p.toasted('Enter a bar weight from 5 to 100'), `bar ${v}: says the range`, p.toasts.slice(-1));
   }
-  for (const [k, v] of [['#d-cm', '9999'], ['#d-cm', '-5'], ['#d-cw', '5'], ['#d-cw', '9000']]) {
-    await p.change(k, v); await p.click('[data-action="setup-finish"]');
-    expect(!(w.stored() && w.stored().setupDone) && p.toasted(/^Enter (bike minutes from 0 to 240|watts from 30 to 600)$/), `${k} ${v}: not built, the range said`, p.toasts.slice(-1));
-    await p.change(k, k === '#d-cm' ? '20' : '');
-  }
+  expect(!p.$('#d-cm') && !p.$('#d-cw') && !/bike|cardio/i.test(txtOf(p.$('#main'))), 'the Schedule step has no bike or cardio field', txtOf(p.$('#main')).slice(0, 200));
   await p.click('[data-action="setup-finish"]');
   const s = w.stored().settings;
-  expect(w.stored().setupDone && s.barWeight === 100 && s.cardioMin === 20 && s.cardioWatts === 110 && s.increment === 5, 'then it builds with what was typed (an empty watts field takes the default); the default plates step 5 lb', { bar: s.barWeight, cm: s.cardioMin, cw: s.cardioWatts, inc: s.increment });
+  expect(w.stored().setupDone && s.barWeight === 100 && !('cardioMin' in s) && s.cardioWatts === 110 && s.increment === 5, 'then it builds with what was typed; the default plates step 5 lb', { bar: s.barWeight, cw: s.cardioWatts, inc: s.increment });
 });
 test('A16-C1P7-02: an Undo that a later change replaced is not left on screen doing nothing', async () => {
   { // "After this block, run": a select, so the bar goes at once
@@ -2317,8 +2333,8 @@ test('A16-C1P7-map: History: rows, labels, the edit form, cancel, a re-read befo
     expect(p.$('[data-action="post-diff"][data-v="2"]').getAttribute('aria-pressed') === 'true', 'the edit shows the difficulty logged');
     await p.click('[data-action="edit-cancel"]'); expect(!cur(w) && !p.$('[data-action="edit-cancel-confirm"]'), 'Cancel with nothing changed just closes');
     expect(p.$(`.session-item[data-id="${s1.id}"]`).open, 'the row that was open stays open');
-    await p.click(`[data-action="edit-session"][data-id="${s0.id}"]`); await p.type('#edit-cardio', '25'); await p.click('[data-action="edit-cancel"]');
-    expect(!!p.$('[data-action="edit-cancel-confirm"]'), 'a typed bike time counts as a change'); await p.click('[data-action="edit-cancel-confirm"]');
+    await p.click(`[data-action="edit-session"][data-id="${s0.id}"]`); await p.change('#sess-notes', 'a note'); await p.click('[data-action="edit-cancel"]');
+    expect(!!p.$('[data-action="edit-cancel-confirm"]'), 'a typed note counts as a change'); await p.click('[data-action="edit-cancel-confirm"]');
     // an accessory edited to the top of its range moves its next weight on
     await p.click(`[data-action="edit-session"][data-id="${s0.id}"]`);
     const ex = cur(w).exercises, ai = ex.findIndex(e => !e.lift && e.repRange && e.load !== 'bw'), top = ex[ai].repRange[1];
@@ -2747,7 +2763,7 @@ test('A16-C2P1-map: a first read that failed shows setup, but finishing it reloa
   await wizardTo(p, 3); await p.click('[data-action="setup-finish"]'); await w.settle();
   expect(w.raw() === mine && B.loads === 2 && !B.page.$('[data-action="setup-next"]'), 'Build my program reloads onto the stored program; nothing was built over it', { same: w.raw() === mine, loads: B.loads });
 });
-test('A16-C2P1-map: an edited bike time is kept; the chart details read right for every session and follow an edit', async () => {
+test('A16-C2P1-map: the chart details read right for every session and follow an edit', async () => {
   const w = new World(); w.now += 3 * 864e5; seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, { autoCalibrate: false }); // a Thursday; squat days 6 days apart, one a week
   const p = await w.tab('A').open();
   for (let n = 0; n < 3; n++) {
@@ -2771,13 +2787,13 @@ test('A16-C2P1-map: an edited bike time is kept; the chart details read right fo
   do { const r = read(); if (r) seen.push(r); } while (await step(1));
   expect(seen.length === 3 && seen.every(r => r.vsOk && r.wn === 1 && r.wk === r.est && !/NaN/.test(r.t) && /1RM held at 365 after this session\./.test(r.t)), 'each session\'s details: over, under or right at the max as the numbers say, the week\'s average of its one session, and the max held', seen.map(r => ({ est: r.est, vsOk: r.vsOk, wk: r.wk, t: r.t.slice(0, 400) })));
   expect(/Not counted: 1 set without an RPE\./.test(seen[0] && seen[0].t), 'the set logged without an RPE is counted out by name', seen[0] && seen[0].t);
-  // Edit the middle session: heavier squat sets and a bike time.
+  // Edit the middle session: heavier squat sets.
   await openRow(p, ids[1]); await p.click(`[data-action="edit-session"][data-id="${ids[1]}"]`);
   const ex = cur(w).exercises, sq = ex.findIndex(e => e.ex === 'comp_squat');
   for (const si of workIdx(ex[sq])) if (ex[sq].sets[si].done) await p.change(`#w-${sq}-${si}`, String(ex[sq].sets[si].actualW + 10));
-  await p.change('#edit-cardio', '30'); await p.click('[data-action="edit-save"]');
+  await p.click('[data-action="edit-save"]');
   const edited = w.stored().sessions.find(x => x.id === ids[1]);
-  expect(!cur(w) && edited.cardio.min === 30, 'the edit is saved with its bike time', edited.cardio);
+  expect(!cur(w) && edited.edited === true, 'the edit is saved', edited.edited);
   if (!p.$('#trend-card .pt-card')) p.fire(p.el('#c-squat'), 'click', { clientX: 330, clientY: 40 }), await w.settle();
   while (await step(-1)) { /* first */ }
   await step(1); const after = read();
@@ -2902,8 +2918,8 @@ test('A16-C2P3-map: "Use" on a ticked set whose carried weight moved on puts the
   const x = w.stored().current.exercises[0].sets[wi[1]];
   expect(x.done && x.actualW === 265, 'Use stores the carried weight at once, before any other save', x);
 });
-test('A16-C2P3-map: finishing: the finish question\'s Keep, Back from the post screen and from the bike, Next before a pick, a tap on Pause straight after Start, a bike clock left running and its answer', async () => {
-  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, { cardioMin: 20 });
+test('A16-C2P3-map: finishing: the finish question\'s Keep, Back from the post screen, Save before a pick, and Save', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
   const p = await w.tab('A').open(); await start(p, 'green');
   await logSet(p, 0, workIdx(cur(w).exercises[0])[0], { rpe: 8 });
   await p.click('[data-action="finish-lifting"]');
@@ -2916,21 +2932,12 @@ test('A16-C2P3-map: finishing: the finish question\'s Keep, Back from the post s
   expect(cur(w).phase === 'lift' && !!p.$('[data-action="finish-lifting"]') && !p.$('[data-action="abandon-confirm"]'), 'Back returns to the sets, with no discard question open');
   await p.click('[data-action="finish-lifting"]'); await p.click('[data-action="finish-confirm"]');
   await p.click('[data-action="post-next"]');
-  expect(cur(w).phase === 'post' && p.toasted('Pick how it went first'), 'Next before a pick says so and stays');
+  expect(cur(w).phase === 'post' && p.toasted('Pick how it went first'), 'Save before a pick says so and stays');
   await p.click('[data-action="post-diff"][data-v="3"]');
   expect(cur(w).post.difficulty === 3 && p.$('[data-action="post-diff"][data-v="3"]').getAttribute('aria-pressed') === 'true', 'the pick is stored and drawn as picked');
   await p.click('[data-action="post-next"]');
-  expect(cur(w).phase === 'cardio', 'Next goes to the bike');
-  await p.click('[data-action="cardio-back"]');
-  expect(cur(w).phase === 'post', 'Back from the bike returns to the post screen');
-  await p.click('[data-action="post-next"]'); await p.click('[data-action="cardio-start"]'); await w.advance(500);
-  await p.click('[data-action="cardio-pause"]');
-  expect(cur(w).cardioRun && !cur(w).cardioRun.paused, 'a second tap within 1.2 s of Start does not pause the clock');
-  await w.advance(3 * 3600e3); await p.click('[data-action="cardio-save"]');
-  expect(!!cur(w) && !!p.$('[data-action="cardio-log-target"]'), 'Save with the clock left running for hours asks first, and logs nothing yet');
-  await p.click('[data-action="cardio-log-target"]');
   const S = w.stored(), last = S.sessions[S.sessions.length - 1];
-  expect(!S.current && last.cardio.min === 20 && last.post.difficulty === 3, 'Log 20 min saves the session with the target, not the clock', last.cardio);
+  expect(!S.current && last.post.difficulty === 3 && !last.cardio && S.program.dayIdx === 1, 'Save session logs it with the rating and moves the plan on', last.post);
 });
 test('A16-C2P3-map: setup: maxes typed without leaving the field, Back, the calculator asking for reps, a day swapped, and Finish opening Today', async () => {
   const w = new World(); const p = await w.tab('A').open();
@@ -3058,16 +3065,16 @@ test('A16-C2P4-map: setup: the Peak block stays off unless ticked, a weight type
   const S = w.stored();
   expect(S && S.setupDone && S.settings.includePeak === false && S.settings.plates.includes(55), 'the program is built with Peak off and the 55s in the plates', S && { peak: S.settings.includePeak, plates: S.settings.plates, toasts: p.toasts });
 });
-test('A16-C2P4-map: Today and the check-in: no deload card unless one is suggested outside a light week, the bike total counts a Monday, one red day after a green one is not two, a past session dated today, a red check-in in an easy week runs as planned, an older Undo keeps the older log', async () => {
-  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }, { cardioMin: 20 });
+test('A16-C2P4-map: Today and the check-in: no deload card unless one is suggested outside a light week, the cardio total counts a Monday, one red day after a green one is not two, a past session dated today, a red check-in in an easy week runs as planned, an older Undo keeps the older log', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 });
   const p = await w.tab('A').open();
   expect(!p.$('[data-action="deload-now"]'), 'no deload card when none is suggested');
   await start(p, 'green');
   await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
   await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]');
-  await p.change('#cardio-min', '25'); await p.click('[data-action="cardio-save"]');
+  await p.click('#tabbar [data-view="settings"]'); await p.change('#extra-cardio', '25'); await p.click('[data-action="extra-cardio"]'); await p.click('#tabbar [data-view="today"]');
   const week = txtOf(p.$('#main'));
-  expect(new Date(w.now).getDay() === 1 && /Easy cardio\s*25 min/.test(week), 'a bike ride logged on a Monday counts in this week\'s total', week.slice(week.indexOf('Easy cardio'), week.indexOf('Easy cardio') + 40));
+  expect(new Date(w.now).getDay() === 1 && /Cardio you logged\s*25 min/.test(week), 'a ride logged by hand on a Monday counts in this week\'s total', week.slice(week.indexOf('Cardio you logged'), week.indexOf('Cardio you logged') + 50));
   await start(p, 'red');
   expect(cur(w).mode === 'light' && !w.stored().program.lightRestOfWeek, 'one red check-in after a green session is the first red of the week: the rest of the week is not made light', w.stored().program.lightRestOfWeek);
   await p.click('[data-action="abandon"]'); await p.click('[data-action="abandon-confirm"]');
@@ -3684,7 +3691,7 @@ test('A19-P6: the post screen reads each lift against its max (A17 C1P6-D03)', a
     expect(txtOf(box) === `Today's estimate against your maxSquat~${Math.round(r.est)}max 365${mv ? ` \u2192 ${to}` : ''}${pct === 0 ? 'level' : (pct > 0 ? '+' : '') + pct.toFixed(1) + '%'}${mv ? '\u2192 the max once you save this session. The rest hold.' : ''}`, `RPE ${rpe}, ${dr} reps: the estimate, the max, where saving moves it and the difference`, txtOf(box));
     expect(cls === 'plain' ? !/green|yellow/.test(pc) : pc.split(' ').includes(cls), `RPE ${rpe}, ${dr} reps: ${cls}`, pc);
     expect(!mv || mv.getAttribute('class').split(' ').includes(to > 365 ? 'up' : 'down'), `RPE ${rpe}, ${dr} reps: a rise is marked up, a drop down`, mv && mv.getAttribute('class'));
-    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
+    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]');
     expect(!w.stored().current && w.stored().lifts.squat.oneRM === (mv ? to : 365), `RPE ${rpe}, ${dr} reps: saving stores the max the post screen showed (${mv ? to : 'unchanged'})`, w.stored().lifts.squat.oneRM);
   }
   expect(seen.has('green') && seen.has('yellow'), 'the cases cover an estimate at or over the max and one under the drop line', [...seen]);
@@ -4177,7 +4184,7 @@ test('A20: the post screen shows no new max where saving will not set one', asyn
     await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
     const box = p.$('#main .post-est'), mv = box && box.querySelector('.post-move'), control = /control/.test(what);
     expect(!!box && !!mv === control && /once you save this session/.test(txtOf(box)) === control, `${what}: ${control ? 'an arrow and the max it leads to' : 'the estimate and the max, no arrow'}`, txtOf(box));
-    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
+    await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]');
     expect(!w.stored().current && (w.stored().lifts.squat.oneRM !== 365) === control, `${what}: and saving ${control ? 'moves' : 'leaves'} the max`, w.stored().lifts.squat.oneRM);
   }
 });
@@ -4220,7 +4227,7 @@ test('A20: a max that saving moves has its row on the post screen even with no e
   await p.click('[data-action="finish-lifting"]'); if (p.$('[data-action="finish-confirm"]')) await p.click('[data-action="finish-confirm"]');
   const box = p.$('#main .post-est'), mv = box && box.querySelector('.post-move'), to = mv ? Number(mv.textContent.replace(/[^\d.]/g, '')) : null;
   expect(!E.sessionEstimate(cur(w), 'squat', 365) && !!mv && to > 365 && txtOf(box) === `Today's estimate against your maxSquat–max 365 → ${to}easy sets→ the max once you save this session. The rest hold.`, 'easy sets only: no estimate, but the row shows the max the session will set', txtOf(box));
-  await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]'); if (p.$('[data-action="cardio-skip"]')) await p.click('[data-action="cardio-skip"]');
+  await p.click('[data-action="post-diff"][data-v="2"]'); await p.click('[data-action="post-next"]');
   expect(w.stored().lifts.squat.oneRM === to && w.stored().lifts.bench.oneRM === 255 && w.stored().lifts.deadlift.oneRM === 425, 'saving stores that max, and the rest did hold', w.stored().lifts);
 });
 // Review of the A20 change: every seeded session of the pace test had one ratio and every set ticked, so the median, the
@@ -4253,6 +4260,261 @@ test('A20: the pace is the median of the last eight timed sessions, of the work 
   // an edit shows the record, not a clock
   await p.click('#tabbar [data-view="history"]'); await openRow(p, last.id); await p.click(`[data-action="edit-session"][data-id="${last.id}"]`);
   expect(/sets$/.test(txtOf(p.$('#main .sess-prog'))), 'a session being edited shows no minutes left', txtOf(p.$('#main .sess-prog')));
+});
+// ---------- Energy balance and the volume card (2026-12-15; tests named EB and VOL) ----------
+test('EB: the Eating control on Program is stored with its date and a log line, the plan follows it, and Today and History say so', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+  const notes = () => [...p.$$('#main .pv-note')].map(txtOf).join(' | '), weekCard = () => txtOf(p.$('[data-fold="today-week"]'));
+  expect(!/deficit/i.test(notes()) && /Eating\s*Maintenance: the plan as written/.test(weekCard()), 'at maintenance Today names it, and the plan carries no note', [notes(), weekCard()]);
+  await p.click('#tabbar [data-view="program"]');
+  const note = () => txtOf(p.$('.energy-note')), plan = () => txtOf([...p.$$('[data-fold="prog-week"] details')][0].querySelector('tr'));
+  expect(p.$('#energy').value === '' && /^Maintenance: the plan as written: full sets, bonus reps on a good day, and a set earned when a week goes well\. Strength still climbs at maintenance/.test(note()) && /4×8\+/.test(plan()), 'Program opens on Maintenance, the plan as written', [p.$('#energy').value, note(), plan()]);
+  await p.change('#energy', 'deficit');
+  let S = w.stored();
+  expect(S.settings.energy === 'deficit' && S.settings.energySince === iso(w.now) && /^Eating set to a deficit: /.test(S.log[0].msg), 'a deficit is stored with today\'s date and a line in the log', [S.settings.energy, S.settings.energySince, S.log[0]]);
+  expect(/^Deficit: one set fewer on every barbell lift/.test(note()) && /Build in a deficit holds muscle/.test(note()) && /Since /.test(note()) && /3×8(?!\+)/.test(plan()) && p.$('#energy').value === 'deficit', 'the note says what it does and the week plan shows it: 3 × 8, no bonus reps', [note(), plan()]);
+  expect(/Squat 5\/14 · Bench 7\/18 · Deadlift 3\/10/.test(txtOf(p.$('[data-fold="prog-sets"]'))) && / · deficit/.test(txtOf(p.$('[data-fold="prog-macro"] .fold-sum'))), 'the weekly sets and the macro card\'s summary follow', [txtOf(p.$('[data-fold="prog-sets"] .fold-sum')), txtOf(p.$('[data-fold="prog-macro"] .fold-sum'))]);
+  await p.click('#tabbar [data-view="today"]');
+  expect(/In a deficit: one set fewer on each barbell lift, loads as planned\./.test(notes()) && /Eating\s*Deficit: fewer sets, loads kept/.test(weekCard()), 'Today says why the session is shorter', [notes(), weekCard()]);
+  await checkin(p, 'green');
+  expect(/Loads and sets as planned\. In a deficit: one set fewer on each barbell lift, no bonus reps\./.test(txtOf(p.$('#main'))) && !/bonus reps if it moves well/.test(txtOf(p.$('#main'))), 'the check-in\'s result says what a green day means in a deficit, and promises no bonus reps', txtOf(p.$('#main .card p')));
+  await p.click('[data-action="start-session"]');
+  const c = cur(w), wi = workIdx(c.exercises[0]);
+  expect(c.energy === 'deficit' && wi.length === 3 && !c.exercises[0].sets.some(x => x.plus > 0), 'the session opened in a deficit: three squat sets, no bonus reps', [c.energy, wi.length]);
+  expect(p.toasts.length >= 0 && workIdx(c.exercises[1]).length === 2, 'and two sets of the second bench');
+  await p.click('#tabbar [data-view="program"]'); await p.change('#energy', 'surplus');
+  expect(p.toasted('Applies from the next session') && workIdx(cur(w).exercises[0]).length === 3 && cur(w).energy === 'deficit' && w.stored().settings.energy === 'surplus', 'changed with a session open: said so, and the open session keeps its sets', p.toasts.slice(-1));
+  await p.click('#tabbar [data-view="today"]');
+  // a swap made in the open session rebuilds that exercise as the session was opened: in a deficit still (two sets, no earned set)
+  const sw = p.$('select[data-action="swap"][data-ei="1"]'), other = sw && [...sw.querySelectorAll('option')].map(o => o.value).find(v => v && v !== cur(w).exercises[1].ex);
+  if (sw && other) { await p.change(sw, other); expect(cur(w).exercises[1].ex === other && workIdx(cur(w).exercises[1]).length === 2 && cur(w).energy === 'deficit', 'an exercise swapped after the change keeps the deficit\'s two sets: the new setting waits for the next session', [cur(w).exercises[1].ex, workIdx(cur(w).exercises[1]).length]); }
+  else expect(false, 'the second lift offers a swap', !!sw);
+  for (const [ei, e] of cur(w).exercises.entries()) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: 7, w: e.sets[si].w == null && e.load !== 'bw' ? 50 : undefined });
+  await finish(p, 2);
+  S = w.stored(); const done = S.sessions[S.sessions.length - 1];
+  expect(done.energy === 'deficit', 'the logged session keeps the setting it ran under', done.energy);
+  expect(/Eating\s*Surplus: the plan as written/.test(weekCard()) && !/In a deficit/.test(notes()), 'in a surplus Today names it and the deficit\'s note is gone', [weekCard(), notes()]);
+  // the deficit ended after a session trained in it: the next pass through the days gives the main lifts their set back, the second lifts after it
+  const ease = w.stored().program.easeBack, benchDay = E.buildSession(E.sanitizeState(w.stored(), { trusted: true }), 'full');
+  expect(ease === 3 && /Easing back from the deficit/.test(notes()) && workIdx(benchDay.exercises[0]).length === 4 && workIdx(benchDay.exercises[1]).length === 2, 'three days of the pass are left: bench day shows 4 main sets (back) and 2 on the second lift (not yet), and Today says so', { ease, notes: notes(), sets: benchDay.exercises.slice(0, 2).map(e => workIdx(e).length) });
+  await p.click('#tabbar [data-view="history"]');
+  expect(/ · deficit/.test(txtOf(p.$(`.session-item[data-id="${done.id}"] .hist-main .small`))), 'History\'s row names the deficit', txtOf(p.$(`.session-item[data-id="${done.id}"] .hist-main`)));
+  await p.click('#tabbar [data-view="program"]');
+  expect(/^Surplus: the plan as written, at the same careful pace\. After a week with no sign of fatigue, an earned set need not wait/.test(note()) && /rise no more than a fifth/.test(note()) && /Build is the block a surplus pays for most/.test(note()) && /^Eating set to a surplus: the plan as written; after a clean week an earned set need not wait\. Back from the deficit in two steps: the main lifts get their set back now, the second lifts after one pass through the days\.$/.test(w.stored().log.find(l => /^Eating/.test(l.msg)).msg), 'the surplus note and its log line, which says how the deficit\'s set comes back', [note(), w.stored().log.find(l => /^Eating/.test(l.msg)).msg]);
+  await p.change('#energy', '');
+  const raw = JSON.parse(w.raw()).settings;
+  expect(!raw.energy && !raw.energySince && /^Maintenance: /.test(note()) && /^Eating set to maintenance: the plan as written\.$/.test(w.stored().log[0].msg), 'back at maintenance nothing is stored for it', [raw.energy, raw.energySince, note()]);
+  // a select change clears a waiting Undo, as the dial does (its snapshot would put the old setting back)
+  const w2 = new World(); seed(w2, { blockIdx: 1, week: 2, dayIdx: 0, macroPos: 2 }); const q = await w2.tab('A').open(); await skipDay(q);
+  expect(!!w2.stored().undo, 'a skip leaves an Undo');
+  await q.click('#tabbar [data-view="program"]');
+  expect(/^Maintenance: /.test(txtOf(q.$('.energy-note'))) && !/Build block/.test(txtOf(q.$('.energy-note'))) && !/Since /.test(txtOf(q.$('.energy-note'))), 'in Strength the maintenance note says nothing about Build, and carries no date', txtOf(q.$('.energy-note')));
+  await q.change('#energy', 'deficit');
+  expect(!w2.stored().undo && /Heavy sets at low volume are what a cut is best spent on\./.test(txtOf(q.$('.energy-note'))), 'the Undo goes with the change; in Strength the note says what a cut is best spent on', txtOf(q.$('.energy-note')));
+  await q.change('#energy', 'deficit');
+  expect(w2.stored().log.filter(l => /^Eating set/.test(l.msg)).length === 1, 'choosing the same setting again logs nothing');
+});
+test('EB: a week reviewed in a deficit holds every lift and says why; the same week at maintenance adds, never on top of the plan\'s own step', async () => {
+  for (const energy of ['deficit', '']) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, { energy }); const p = await w.tab('A').open();
+    for (let d = 0; d < 4; d++) { await start(p, 'green'); for (const [ei, e] of cur(w).exercises.entries()) for (const si of workIdx(e)) await logSet(p, ei, si, { rpe: e.sets[si].rpeTarget, w: e.sets[si].w == null && e.load !== 'bw' ? 50 : undefined }); await finish(p, 1); await w.advance(26 * 3600e3); }
+    const S = w.stored(), lines = S.lastReport ? S.lastReport.lines : [];
+    if (energy) expect(S.program.week === 3 && S.program.setAdj.squat === 0 && S.program.setAdj.acc === 0 && lines.filter(l => /no sets are added in a deficit\.$/.test(l)).length === 3 && S.program.blockDeficit === true && S.program.macroDeficit === true, 'a deficit: the week ends with no set added and the review saying so', [S.program.setAdj, lines]);
+    else expect(S.program.week === 3 && S.program.setAdj.deadlift === 1 && S.program.setAdj.squat === 0 && lines.some(l => /^Deadlift: \+1 set next week/.test(l)) && lines.some(l => /^Squat(, Bench)?: recovering well, holding \(the plan adds a set of its own next week, so none goes on top; next week's review can add one\)\.$/.test(l)) && !S.program.blockDeficit, 'maintenance: the same week earns the deadlift a set at once; the squat\'s waits a week, because the plan itself adds one to week 3', [S.program.setAdj, lines]);
+  }
+});
+// A logged week for the volume card: four sessions (or fewer), each 3 x 5 squats and 2 x 5 bench with a warm-up, a set that
+// did not go up, two pulldown sets and a bodyweight set. Per session: squat 3 sets, bench 2, accessories 3.
+function volWeek(st, o) {
+  const days = o.days || [0, 1, 2, 3];
+  days.forEach((di, j) => {
+    const ts = o.t0 + j * 864e5, sq = o.w || 300;
+    st.sessions.push(Object.assign({ id: `v${o.id}_${j}`, ts, date: iso(ts), dayId: 'ABCD'[di], dayName: 'Squat day', blockName: 'Build', blockIdx: 0, mesoCount: 0, dayIdx: di, week: o.week, mode: 'full', post: { difficulty: 2 }, exercises: [
+      { ex: 'comp_squat', lift: 'squat', name: 'Competition Squat', role: 'primary', load: 'bar', slotKey: 'squat_primary', sets: [{ kind: 'warm', w: 135, reps: 5, done: true }].concat([1, 2, 3].map(() => ({ kind: 'work', w: sq, reps: 5, rpe: 8, done: true })), [{ kind: 'work', w: sq, reps: 5, done: true, actualReps: 0 }, { kind: 'work', w: sq, reps: 5 }]) },
+      { ex: 'comp_bench', lift: 'bench', name: 'Competition Bench', role: 'secondary', load: 'bar', slotKey: 'bench_secondary', sets: [1, 2].map(() => ({ kind: 'work', w: 200, reps: 5, actualW: 210, actualReps: 4, rpe: 8, done: true })) },
+      { ex: 'lat_pulldown', name: 'Lat Pulldown', role: 'accessory', load: 'machine', slotKey: 'back_vertical', repRange: [12, 15], sets: [1, 2].map(() => ({ kind: 'work', w: 100, reps: 12, done: true })) },
+      { ex: 'hanging_raise', name: 'Hanging Knee Raise', role: 'accessory', load: 'bw', slotKey: 'abs', optional: true, sets: [{ kind: 'work', w: null, reps: 12, done: true }] }] }, o.extra || {}));
+  });
+}
+function volSpy(o) { const keep = {}; for (const k of Object.keys(o)) { keep[k] = CTX2D_VOL[k]; CTX2D_VOL[k] = o[k]; } return () => Object.assign(CTX2D_VOL, keep); } // as chartSpy, on the volume charts' context
+test('VOL: History\'s volume card adds each program week\'s barbell load and working sets, names the week picked and compares whole training weeks', async () => {
+  const D = 864e5, W0 = T0 - 70 * D;
+  const w = new World(); seed(w, { blockIdx: 0, week: 4, dayIdx: 1, macroPos: 0 }, {}, {}, (st) => {
+    volWeek(st, { id: 1, t0: W0, week: 1, w: 300 });
+    volWeek(st, { id: 2, t0: W0 + 7 * D, week: 2, w: 330, extra: { energy: 'deficit' } });
+    volWeek(st, { id: 3, t0: W0 + 14 * D, week: 3, w: 300, days: [0, 1] });                      // two days, then a deload taken early
+    volWeek(st, { id: 4, t0: W0 + 21 * D, week: 3, w: 150, extra: { isDeload: true } });
+    volWeek(st, { id: 5, t0: W0 + 28 * D, week: 3, w: 300, days: [2, 3] });                      // the week it paused, resumed
+    volWeek(st, { id: 6, t0: W0 + 35 * D, week: 1, w: 150, extra: { isRest: true, blockName: 'Easy week' } });
+    volWeek(st, { id: 7, t0: W0 + 42 * D, week: 1, w: 150, extra: { isRest: true, blockName: 'Easy week' } }); // a second easy week: the days start again
+    volWeek(st, { id: 8, t0: W0 + 49 * D, week: 4, w: 300, days: [0] });                         // this week, one session in
+  });
+  const dots = [], rings = [], dashes = [], ticks = [], labels = []; let arc = null;
+  const fd = (t) => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso(t) + 'T00:00:00Z')); // a date as the app writes it
+  const undo = (() => { const k = ['fillText', 'beginPath', 'arc', 'fill', 'stroke', 'setLineDash']; const o = { fillText: (t, x) => { if (x === 4) ticks.push(String(t)); else labels.push(String(t)); }, beginPath: () => { arc = null; }, arc: (x, y, r) => { arc = [x, y, r]; }, fill: () => { if (arc) dots.push(arc); arc = null; }, stroke: () => { if (arc) rings.push(arc); arc = null; }, setLineDash: (a) => { dashes.push((a || []).join()); } }; Object.assign(CTX2D_VOL, o); return () => k.forEach(n => { delete CTX2D_VOL[n]; }); })();
+  try {
+    const p = await w.tab('A').open(); await p.click('#tabbar [data-view="history"]');
+    const card = () => p.$('#vol-card'), det = () => txtOf(p.$('.vol-detail')), rows = () => [...p.$$('.vol-t tr')].map(r => [...r.querySelectorAll('td')].map(txtOf).join(' '));
+    const cvs = [...p.$$('#vol-card canvas')];
+    expect(!!card() && card().getAttribute('data-fold') === 'hist-vol' && cvs.length === 2 && cvs.every(c => c.getAttribute('role') === 'img' && /for each week of the program\. Tap a week for its numbers\.$/.test(c.getAttribute('aria-label') || '')) && /^Barbell volume load/.test(cvs[0].getAttribute('aria-label')) && /^Working sets/.test(cvs[1].getAttribute('aria-label')), 'the card holds two named charts: barbell load and working sets', cvs.map(c => c.getAttribute('aria-label')));
+    expect(/one week of the program/.test(txtOf(card().querySelector('.chart-key'))) && !/4-week average/.test(txtOf(card().querySelector('.chart-key'))), 'under eight whole training weeks the weeks themselves are the line: no average yet', txtOf(card().querySelector('.chart-key')));
+    const order = [...p.$$('#main [data-fold]')].map(s => s.getAttribute('data-fold'));
+    expect(order.join() === 'hist-trend,hist-vol,hist-ready,hist-sessions', 'it sits under the 1RM card and above Readiness', order);
+    // eight runs: week 1, week 2, half of week 3, the deload, the other half, two easy weeks, this week
+    expect(/8 of 8/.test(det()) && /^Build wk 4/.test(det()) && /Week in progress: 1 of 4 sessions so far\./.test(det()) && !p.$('[data-action="vol-close"]'), 'it opens on the latest week, still in progress, with nothing picked', det());
+    expect(txtOf(p.$('.vol-detail .pt-title .small')) === `${fd(W0 + 49 * D)} · 1 session`, 'a week of one session shows its one date, not a range', txtOf(p.$('.vol-detail .pt-title')));
+    expect(labels.includes('6.2k') && labels.includes('8') && !labels.includes('6180'), 'the last week\'s value is labelled in the scale\'s own form: 6.2k lb, 8 sets', labels);
+    expect(rows().slice(1).join(' | ') === 'Squat 3 4,500 | Bench 2 1,680 | Deadlift 0 0 | Accessories 3 – | Total 8 6,180', 'one session: 3 squat sets at 300 x 5, 2 bench sets as lifted (210 x 4), 3 accessory sets with no load; the warm-up, the set with no rep and the set not done left out', rows());
+    expect(/Last full week: 26\.5k lb · 32 sets/.test(txtOf(card().querySelector('.fold-sum'))), 'folded, it quotes the last whole training week (week 2: 4 x (3 x 330 x 5 + 1,680) = 26,520)', txtOf(card().querySelector('.fold-sum')));
+    // the drawing: one dot per finished week on each chart, a ring and a dashed join for the week in progress, a scale from 0
+    expect(dots.length === 14 && rings.length === 2 && dashes.filter(d => d === '3,4').length === 2, 'seven dots and one ring on each chart; the open week is joined by a dashed line', { dots: dots.length, rings: rings.length, dashes });
+    expect(ticks.length === 10 && ticks[0] === '0' && ticks[1] === '7.5k' && ticks[4] === '30k' && ticks[5] === '0' && ticks[6] === '10' && ticks[9] === '40', 'each scale runs from 0 in four round steps, just over its highest week: to 30k lb and to 40 sets', ticks);
+    // a tap picks the nearest week on either chart
+    const xs = dots.slice(0, 7).map(d => d[0]);
+    dots.length = 0; labels.length = 0;
+    await p.trustedTap('#c-vol-load', [xs[1] + 2, 60]);
+    expect(dots.filter(a => a[2] === 7 && Math.abs(a[0] - xs[1]) < 1).length === 2 && labels.includes('26.5k') && labels.includes('32'), 'the picked week is ringed on both charts and labelled with its own value (26.5k lb, 32 sets)', labels);
+    expect(det().includes(`${fd(W0 + 7 * D)} – ${fd(W0 + 10 * D)} · 4 sessions`), 'its dates run from its first session to its last', det());
+    expect(/^Build wk 2/.test(det()) && /2 of 8/.test(det()) && /4 sessions · in a deficit/.test(det()) && !!p.$('[data-action="vol-close"]'), 'a tap on the second dot picks week 2, and names the deficit it ran under', det());
+    expect(rows().slice(1).join(' | ') === 'Squat 12 19,800 | Bench 8 6,720 | Deadlift 0 0 | Accessories 12 – | Total 32 26,520' && /Against Build wk 1, the training week before: load 7% up, the same sets\./.test(det()), 'week 2: its table, and the change against week 1 (24,720 to 26,520)', [rows(), det()]);
+    await p.trustedTap('#c-vol-sets', [xs[3] - 1, 40], 500);
+    expect(/^Build deload/.test(det()) && /A light week on purpose/.test(det()), 'a tap on the sets chart picks too: the deload, named as a light week', det());
+    await p.click('[data-action="vol-step"][data-dir="-1"]');
+    expect(/3 of 8/.test(det()) && /^Build wk 3/.test(det()) && /2 sessions/.test(det()) && /Part of a week: it was split or cut short \(an early deload, a restart after time off\), so it is not compared\./.test(det()), 'Earlier: the first half of week 3, a part of a week', det());
+    await p.click('[data-action="vol-step"][data-dir="1"]'); await p.click('[data-action="vol-step"][data-dir="1"]');
+    expect(/5 of 8/.test(det()) && /Part of a week/.test(det()), 'the half after the deload is a part too', det());
+    await p.click('[data-action="vol-step"][data-dir="1"]'); const e1 = det(); await p.click('[data-action="vol-step"][data-dir="1"]'); const e2 = det();
+    expect(/6 of 8/.test(e1) && /7 of 8/.test(e2) && /^Easy week/.test(e1) && /^Easy week/.test(e2) && /4 sessions/.test(e1) && /4 sessions/.test(e2), 'a second easy week is a week of its own, not one week of eight sessions', [e1, e2]);
+    await p.click('[data-action="vol-step"][data-dir="1"]');
+    expect(/8 of 8/.test(det()) && p.$('[data-action="vol-step"][data-dir="1"]').disabled, 'Later stops at the newest week', det());
+    // Earlier tapped twice quickly at the same place steps twice (as on the 1RM charts), and so does a second pick
+    await p.trustedTap('[data-action="vol-step"][data-dir="-1"]', [80, 500], 500); await p.trustedTap('[data-action="vol-step"][data-dir="-1"]', [80, 500], 120);
+    expect(/6 of 8/.test(det()), 'two quick taps on Earlier step two weeks', det());
+    await p.trustedTap('#c-vol-load', [xs[0], 60], 500); await p.trustedTap('#c-vol-load', [xs[0] + 1, 60], 120);
+    expect(/1 of 8/.test(det()), 'and a chart tapped twice quickly still picks', det());
+    await p.click('[data-action="vol-close"]');
+    expect(!p.$('[data-action="vol-close"]') && /8 of 8/.test(det()), 'Close goes back to the latest week with nothing picked');
+    await p.trustedTap('#c-vol-load', [xs[0], 60], 500); await p.click('#tabbar [data-view="today"]'); await p.click('#tabbar [data-view="history"]');
+    expect(!p.$('[data-action="vol-close"]') && /8 of 8/.test(det()), 'leaving History lets go of the week picked');
+    expect(JSON.parse(w.raw()).volSel === undefined && !/volSel/.test(w.raw()), 'the pick is never stored');
+  } finally { undo(); }
+  // eight whole training weeks: the latest four against the four before; an empty log says so
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0, mesoCount: 2 }, {}, {}, (st) => { for (let i = 0; i < 8; i++) volWeek(st, { id: 'a' + i, t0: T0 - (60 - i * 7) * D, week: (i % 4) + 1, w: i < 4 ? 300 : 240, extra: { mesoCount: i < 4 ? 0 : 1 } }); });
+  const avgLabels = [], lines = []; let nLine = 0;
+  const spyOff = volSpy({ fillText: (t, x) => { if (x !== 4) avgLabels.push(String(t)); }, beginPath: () => { nLine = 0; }, lineTo: () => { nLine++; }, stroke: () => { if (nLine) lines.push(nLine); nLine = 0; } });
+  let q; try { q = await w2.tab('A').open(); await q.click('#tabbar [data-view="history"]'); } finally { spyOff(); }
+  expect(/4-week average of training weeks/.test(txtOf(q.$('#vol-card .chart-key'))) && /each week/.test(txtOf(q.$('#vol-card .chart-key'))) && avgLabels.includes('21.1k') && avgLabels.includes('32') && !avgLabels.includes('5.3k') && lines.filter(n => n === 4).length === 2 && lines.filter(n => n === 7).length === 2, 'eight whole weeks: the four-week average is the labelled line on both charts (five points, ending at 21.1k lb and 32 sets) over the eight weeks themselves', { avgLabels, lines });
+  expect(/Latest 4 training weeks against the 4 before: load 15% down · sets level/.test(txtOf(q.$('#vol-card .trend-gain'))), 'eight whole weeks: 4 x 5,280 = 21,120 against 4 x 6,180 = 24,720, the same 32 sets', txtOf(q.$('#vol-card .trend-gain')));
+  expect(/Against Build wk 3, the training week before: /.test(txtOf(q.$('.vol-detail'))) && !/Week in progress/.test(txtOf(q.$('.vol-detail'))), 'the newest week is finished: compared, not in progress', txtOf(q.$('.vol-detail')));
+  // weeks out of the ordinary (independent review, 2026-12-15)
+  const card = async (program, mod) => { const wx = new World(); seed(wx, program, {}, {}, mod); const px = await wx.tab('A').open(); await px.click('#tabbar [data-view="history"]'); return { det: () => txtOf(px.$('.vol-detail')), sum: txtOf(px.$('#vol-card .fold-sum')), p: px }; };
+  // a session re-dated ahead of an earlier day of its week is still the same week
+  let v = await card({ blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, (st) => { volWeek(st, { id: 1, t0: W0, week: 1 }); volWeek(st, { id: 2, t0: W0 + 7 * D, week: 2, days: [0, 2, 1, 3] }); });
+  expect(/2 of 2/.test(v.det()) && /^Build wk 2/.test(v.det()) && /4 sessions/.test(v.det()) && /Last full week: 24\.7k lb · 32 sets/.test(v.sum), 'days logged out of order (0, 2, 1, 3) are one week of four sessions, not two halves', [v.det(), v.sum]);
+  // an early deload has ended and the week it paused is not yet resumed: its first half is a part, not a whole week
+  v = await card({ blockIdx: 0, week: 2, dayIdx: 2, macroPos: 0 }, (st) => { volWeek(st, { id: 1, t0: W0, week: 1 }); volWeek(st, { id: 2, t0: W0 + 7 * D, week: 2, days: [0, 1] }); volWeek(st, { id: 3, t0: W0 + 14 * D, week: 2, w: 150, extra: { isDeload: true } }); });
+  await v.p.click('[data-action="vol-step"][data-dir="-1"]');
+  expect(/2 of 3/.test(v.det()) && /Part of a week/.test(v.det()) && /Last full week: 24\.7k lb/.test(v.sum), 'the half done before an early deload is a part of a week even before the week resumes; the last full week is week 1', [v.det(), v.sum]);
+  // a week started again after time off: the half before the break is a part, and the restarted week is compared with week 1
+  v = await card({ blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, (st) => { volWeek(st, { id: 1, t0: W0, week: 1 }); volWeek(st, { id: 2, t0: W0 + 7 * D, week: 2, days: [0, 1] }); volWeek(st, { id: 3, t0: W0 + 20 * D, week: 2 }); });
+  expect(/3 of 3/.test(v.det()) && /Against Build wk 1, the training week before: load level, the same sets\./.test(v.det()), 'the week started again is compared with week 1, not with the half before the break', v.det());
+  await v.p.click('[data-action="vol-step"][data-dir="-1"]');
+  expect(/2 of 3/.test(v.det()) && /2 sessions/.test(v.det()) && /Part of a week/.test(v.det()), 'and that half is a part of a week', v.det());
+  // a week with a skipped day is a whole week; a second easy week whose first day was skipped does not reopen the first
+  v = await card({ blockIdx: 0, week: 1, dayIdx: 1, macroPos: 0, special: { type: 'rest', weeksLeft: 1, resumeDayIdx: 0 } }, (st) => {
+    volWeek(st, { id: 1, t0: W0, week: 1, days: [0, 1, 3] }); st.sessions.push({ id: 'vsk1', ts: W0 + 2.5 * D, date: iso(W0 + 2.5 * D), skipped: true, blockIdx: 0, mesoCount: 0, dayIdx: 2, week: 1, exercises: [] });
+    volWeek(st, { id: 2, t0: W0 + 7 * D, week: 1, w: 150, extra: { isRest: true, blockName: 'Easy week' } });
+    st.sessions.push({ id: 'vsk2', ts: W0 + 14 * D, date: iso(W0 + 14 * D), skipped: true, isRest: true, block: 'rest', blockIdx: 0, mesoCount: 0, dayIdx: 0, week: 1, exercises: [] }); st.sessions.sort((a, b) => a.ts - b.ts); });
+  expect(/2 of 2/.test(v.det()) && /^Easy week/.test(v.det()) && /A light week on purpose/.test(v.det()) && !/Week in progress/.test(v.det()), 'the first easy week is finished: a skipped first day of the second does not show it as in progress', v.det());
+  await v.p.click('[data-action="vol-step"][data-dir="-1"]');
+  expect(/1 of 2/.test(v.det()) && /3 sessions/.test(v.det()) && !/Part of a week/.test(v.det()), 'a week with one day skipped is a whole week of three sessions', v.det());
+  // a deload week in progress is open too
+  v = await card({ blockIdx: 0, week: 5, dayIdx: 2, macroPos: 0 }, (st) => { volWeek(st, { id: 1, t0: W0, week: 4 }); volWeek(st, { id: 2, t0: W0 + 7 * D, week: 5, w: 150, days: [0, 1], extra: { isDeload: true } }); });
+  expect(/2 of 2/.test(v.det()) && /^Build deload/.test(v.det()) && /Week in progress: 2 of 4 sessions so far\./.test(v.det()), 'a deload week two sessions in is a week in progress', v.det());
+  // a week only partly run in a deficit says so
+  v = await card({ blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, (st) => { volWeek(st, { id: 1, t0: W0, week: 1 }); st.sessions[0].energy = 'deficit'; });
+  expect(/4 sessions · partly in a deficit/.test(v.det()), 'one session of four in a deficit: "partly in a deficit"', v.det());
+  const w3 = new World(); seed(w3, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const r = await w3.tab('A').open(); await r.click('#tabbar [data-view="history"]');
+  expect(/No sessions yet/.test(txtOf(r.$('#vol-card'))) && !r.$('#vol-card canvas'), 'with nothing logged the card says so and draws no chart', txtOf(r.$('#vol-card')));
+});
+test('Settings ends with the Check for updates button alone (2026-12-15): no build, credit or device lines, and the counts behind them are cleared', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }); w.local.set(KEY + '.opens', JSON.stringify({ cold: 6, paint: 144, thaw: 781, thawMs: 45 }));
+  const p = await updateTab(w, { v: 'aaaaaa000001' }).open(); await p.click('#tabbar [data-view="settings"]');
+  const foot = p.$('#main .set-foot'), text = txtOf(p.$('#main'));
+  expect(!!foot && txtOf(foot) === 'Check for updates' && foot.querySelectorAll('button').length === 1 && !!foot.querySelector('button.btn[data-action="check-update"]') && !foot.querySelector('.sm'), 'the footer is one button of the usual size', foot && txtOf(foot));
+  expect(!/build [0-9a-f]{4}|Israetel|medical advice|Mid-session returns|Screen: \d/.test(text) && [...p.$$('#main > *')].pop() === foot, 'nothing else is under the last card', text.slice(-160));
+  expect(w.local.get(KEY + '.opens') == null, 'the stored counts of mid-session returns are removed at boot', w.local.get(KEY + '.opens'));
+  await p.click('[data-action="check-update"]');
+  await w.advance(200);
+  expect(p.toasted('You have the latest version (build aaaaaa0)'), 'the button still checks, and names the build only in its answer', p.toasts.slice(-2));
+});
+// ---------- In-session refinements from the reviews of 2026-12-15 (tests named R2) ----------
+test('R2: a cut undone by a rating says which way the sets on screen moved; sets easier than planned that cannot go up say so', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open(); await start(p, 'green');
+  const sq = cur(w).exercises[0], s1 = workIdx(sq)[0], planned = sq.sets[s1].w;
+  await logSet(p, 0, s1, { r: sq.sets[s1].reps - 1 }); // one rep short, no rating: a miss, and the fatigue stop cuts the rest
+  expect(cur(w).exercises[0].autoStopped === true && workIdx(cur(w).exercises[0]).length === 1, 'a first set one rep short with no rating cuts the remaining sets', workIdx(cur(w).exercises[0]).length);
+  p.toasts.length = 0;
+  await p.click(`#main button[data-action="rpe"][data-ei="0"][data-si="${s1}"]`); await p.click(p.sheet().querySelector('[data-action="rpe-pick"][data-v="8.5"]'));
+  const e = cur(w).exercises[0], next = e.sets[workIdx(e)[1]], shown = next.actualW != null ? next.actualW : next.w;
+  expect(!e.autoStopped && workIdx(e).length === sq.sets.filter(x => x.kind === 'work').length && shown < planned && /sets down to/.test(e.adjNote || ''), 'rated 8.5 it stopped short, not a miss: the sets are back, a little lighter, and the note says down', [shown, planned, e.adjNote]);
+  expect(!p.toasts.some(t => /remaining sets up to/.test(t)) && p.toasts.some(t => new RegExp(`remaining sets down to ${shown} lb`).test(t)), 'the toast says down too, as the note does (it used to say "up")', p.toasts);
+  // the second lift: three sets rated two under the plan, on a load whose next plate step is over the +2.5% cap
+  const be = cur(w).exercises[1], bi = workIdx(be), bw = be.sets[bi[0]].w, easy = Math.max(4, be.sets[bi[0]].rpeTarget - 2);
+  for (const si of bi.slice(0, 2)) await logSet(p, 1, si, { rpe: easy });
+  const b = cur(w).exercises[1], left = b.sets[bi[2]];
+  expect(bw < 200 && (left.actualW == null || left.actualW === bw) && /^Easier than planned.*: the weight stays, since the next plate step would pass the \+2\.5% cap\.$/.test(b.adjNote || '') && !/On target/.test(b.adjNote || ''), 'bench sets two under the plan that cannot go up say "easier than planned", not "on target"', [bw, b.adjNote]);
+});
+test('R2: after the opener the first triple is no cold first set: still two over its aim, it stops the exercise', async () => {
+  const w = new World(); seed(w, { blockIdx: 1, week: 3, dayIdx: 0, macroPos: 2 }); const p = await w.tab('A').open(); await start(p, 'green');
+  const e0 = cur(w).exercises[0], op = e0.sets.findIndex(x => x.kind === 'single'), t1 = workIdx(e0)[0], n = workIdx(e0).length;
+  await logSet(p, 0, op, { rpe: 9.5 });
+  const mid = cur(w).exercises[0], x1 = mid.sets[t1], w1 = x1.actualW != null ? x1.actualW : x1.w;
+  expect(op >= 0 && w1 < e0.sets[t1].w && !mid.autoStopped, 'an opener at RPE 9.5 brings the triples down and stops nothing', [w1, e0.sets[t1].w]);
+  await logSet(p, 0, t1, { rpe: Math.min(10, x1.rpeTarget + 2) });
+  const end = cur(w).exercises[0];
+  expect(end.autoStopped === true && workIdx(end).length === 1 && end.cut === n - 1 && /Fatigue stop: the last set was RPE/.test(end.adjNote || ''), 'the first triple, already lightened and still two over its aim, ends the exercise (one grinding triple fewer than before)', [end.autoStopped, workIdx(end).length, end.adjNote]);
+});
+test('R2: a working set removed from an accessory is a set not done: the weight holds, and Undo delete takes the count back', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }, {}, { acc: { leg_curl: { weight: 90, reps: 12 }, lat_pulldown: { weight: 120, reps: 12 } } });
+  const p = await w.tab('A').open(); await start(p, 'green');
+  const ei = cur(w).exercises.findIndex(e => e.ex === 'leg_curl'), idx = workIdx(cur(w).exercises[ei]);
+  expect(idx.length === 3 && cur(w).exercises[ei].sets[idx[0]].w === 90, 'leg curl: three sets at 90', idx.length);
+  await p.click(`#main button[data-action="edit-sets"][data-ei="${ei}"]`); await w.advance(900);
+  await p.click(`#main button.del[data-action="del-set"][data-ei="${ei}"][data-si="${idx[2]}"]`); await w.advance(900);
+  expect(cur(w).exercises[ei].del === 1 && workIdx(cur(w).exercises[ei]).length === 2, 'the removed set is counted on the exercise', cur(w).exercises[ei].del);
+  await p.click(`#main button[data-action="undo-del"][data-ei="${ei}"]`); await w.advance(900);
+  expect(!cur(w).exercises[ei].del && workIdx(cur(w).exercises[ei]).length === 3, 'Undo delete puts the set back and takes the count off', cur(w).exercises[ei].del);
+  await p.click(`#main button[data-action="edit-sets"][data-ei="${ei}"]`); await w.advance(900);
+  await p.click(`#main button.del[data-action="del-set"][data-ei="${ei}"][data-si="${idx[2]}"]`); await w.advance(900);
+  for (const si of workIdx(cur(w).exercises[ei])) await logSet(p, ei, si, { r: 15 });
+  await finish(p, 2);
+  const S = w.stored(), done = S.sessions[S.sessions.length - 1];
+  expect(S.acc.leg_curl.weight === 90 && done.exercises[ei].del === 1, 'two sets at the top of the range with the third removed: the weight holds at 90 (all three done would have made it 95)', [S.acc.leg_curl, done.exercises[ei].del]);
+});
+test('R2: with no opener the first working set still counts half; a swap after a deficit is chosen keeps the open session as it was; the dial is named when a deficit ends below zero', async () => {
+  // Build week 3, squat set 1 one RPE over its aim: the next sets take half the correction, as the engine's own arithmetic gives it
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open(); await start(p, 'green');
+  const sq = cur(w).exercises[0], i0 = workIdx(sq)[0], x0 = sq.sets[i0], st = E.sanitizeState(w.stored(), { trusted: true }), C = E.TUNE.correction;
+  await logSet(p, 0, i0, { rpe: x0.rpeTarget + 1 });
+  const half = E.liftCorrection([{ w: x0.w, reps: x0.reps, rpe: x0.rpeTarget + 1, first: true, planned: x0.reps }], x0.w, x0.reps, sq.rpeTarget, { down: C.floor, up: C.ceil, inc: st.settings.increment });
+  const whole = E.liftCorrection([{ w: x0.w, reps: x0.reps, rpe: x0.rpeTarget + 1, first: false, planned: x0.reps }], x0.w, x0.reps, sq.rpeTarget, { down: C.floor, up: C.ceil, inc: st.settings.increment });
+  const nx = cur(w).exercises[0].sets[workIdx(cur(w).exercises[0])[1]], shown = nx.actualW != null ? nx.actualW : nx.w;
+  expect(half.conf === 0.5 && shown === E.correctedLoad(st, half.w, x0.w, C.ceil) && shown > E.correctedLoad(st, whole.w, x0.w, C.ceil) && shown < x0.w, 'a first set one RPE over moves the next set half way (a session with no opener)', { shown, half: Math.round(half.w), whole: Math.round(whole.w), plan: x0.w });
+  // the session was opened at maintenance; a deficit chosen now waits for the next session, also for an exercise swapped in
+  const n1 = workIdx(cur(w).exercises[1]).length;
+  await p.click('#tabbar [data-view="program"]'); await p.change('#energy', 'deficit'); await p.click('#tabbar [data-view="today"]');
+  const sw = p.$('select[data-action="swap"][data-ei="1"]'), other = sw && [...sw.querySelectorAll('option')].map(o => o.value).find(v => v && v !== cur(w).exercises[1].ex);
+  expect(!!sw && !!other, 'the second lift offers a swap');
+  await p.change(sw, other);
+  expect(cur(w).exercises[1].ex === other && workIdx(cur(w).exercises[1]).length === n1 && !cur(w).energy && w.stored().settings.energy === 'deficit', 'the swapped-in exercise has the sets the session opened with, not the deficit\'s one fewer', [n1, workIdx(cur(w).exercises[1]).length]);
+  // a deficit ended with the dial below zero says the dial is still down
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0, volumeDial: -1 }, { energy: 'deficit' }); const q = await w2.tab('A').open();
+  await q.click('#tabbar [data-view="program"]'); await q.change('#energy', '');
+  expect(/^Eating set to maintenance: the plan as written\. The volume dial is still at -1: raise it here once you feel recovered\.$/.test(w2.stored().log[0].msg) && !w2.stored().program.easeBack, 'the log names the dial left at -1 (nothing was trained in this deficit, so nothing is eased)', w2.stored().log[0].msg);
+  const w3 = new World(); seed(w3, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, { energy: 'deficit' }); const r = await w3.tab('A').open();
+  await r.click('#tabbar [data-view="program"]'); await r.change('#energy', '');
+  expect(w3.stored().log[0].msg === 'Eating set to maintenance: the plan as written.', 'and says nothing about the dial when it is at 0', w3.stored().log[0].msg);
 });
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });
 // A test whose promise never settles empties the event loop: node then exits 0 with the later tests never run (C1P5-04).

@@ -222,7 +222,7 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
     expect(st.lifts.squat.ratedAtBlockStart === 0 && st.lifts.bench.ratedAtBlockStart === null, tag + ': ratedAtBlockStart 0 stays 0, missing stays null (C1P2-03)', [st.lifts.squat.ratedAtBlockStart, st.lifts.bench.ratedAtBlockStart]);
     expect(st.program.week === E.totalWeeks(E.BLOCKS[0]) && E.MACRO[st.program.macroPos].block === E.BLOCKS[st.program.blockIdx].id, tag + ': the week stays in its block, the macro position on its block', [st.program.week, st.program.macroPos]);
     expect(st.acc.lat_pulldown.suspect === 1200 && st.lastBackupKind === 'restore', tag + ': an accessory weight held as suspect, and a restore as the last backup', [st.acc.lat_pulldown, st.lastBackupKind]);
-    expect(st.current && st.current.cardioRun.paused === false, tag + ': a bike pause with no time cannot be timed, so it is not paused', st.current && st.current.cardioRun);
+    expect(st.current && st.current.phase === 'post' && !('cardioRun' in st.current) && !('cardioMin' in st.current) && st.current.post && st.current.post.difficulty === 0, tag + ': a session an older build left on the bike step opens on the step before it, with no bike clock', st.current && [st.current.phase, Object.keys(st.current).filter(k => /cardio/.test(k))]);
   }
   expect(!E.sanitizeState(Object.assign(clone(raw), { lifts: { squat: { oneRM: 365 }, bench: { oneRM: 0 }, deadlift: { oneRM: 425 } } })).setupDone, 'a program with a max of 0 is not set up');
   // Logged after the fact: a restart at exactly noon, and a session with the same time as the one moved.
