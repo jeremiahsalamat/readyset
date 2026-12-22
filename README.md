@@ -22,7 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2026-12-21 with build `3ff1a3323c47` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2026-12-22 with build `1ea5119025b1` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -30,7 +30,44 @@ into either.
 
 ## Status
 
-- 2026-12-21: all six test suites pass (70,305 / 353 / 1,404 / 1,404 / 64 / 155); page 427,645 B, gzip 124,372 B
+- 2026-12-22: all six test suites pass (70,356 / 353 / 1,462 / 1,462 / 64 / 155); page 436,320 B, gzip about 127,800 B
+  (budget 450 KB / 135 KB); build `1ea5119025b1`, committed and pushed on 2026-12-22 on the owner's
+  go-ahead: on GitHub Pages and on the claude.ai copy.
+- Changes of 2026-12-22 (owner's request: a rigorous check of the whole app, first the programming logic and the outlook
+  for progression; no audit report; tests named ACC, ALW, PLT and AP; one review of the app's side and one of the diff,
+  9 + 7 findings, all fixed; the new app tests were run against the old code and fail there):
+  - **Accessories progress by the plan** (`TUNE.accessory`, `acc.goal`, `accTop`): every session was written at the bottom
+    of the rep range and a tick logged just that, so doing what the plan said never earned weight (his log of 2026-12-18: every accessory set at 12). The planned reps now climb by one after a session done in full under RPE 9; the reps that earn weight are 15,
+    more where 5 lb is a big jump (45 lb: 17). Model: `dev/sim/accessory.js`.
+  - **Half the late-block credit in a deficit** (`TUNE.calibrate.allowanceDeficit`): ratings that only match the plan raised
+    a max about 2% a block, in a cut too. In simulated deficits missed and near-failure sets fall by about two fifths;
+    strength is equal in lens F and about 0.1 of a point lower in lens B (a fast recoverer up to half a point over 36 weeks).
+    At maintenance nothing changes: every simulated run is identical to the build before.
+  - The check-in waits for the layoff card's answer (started past it, the session ran at full loads and the offer was
+    gone). An easy week put in by hand clears the fatigue window as an early deload does. Restore followed by a corrected
+    typo no longer leaves the fatigue stop off. A max or Training Max raised mid-session takes reps and targets afresh for
+    exercises not started. Sets that come back keep their bonus set and exact targets. With only large plates the load
+    eases across a gap. Setting an accessory weight by hand ends the Undo that would have reverted it.
+  - Display: this week's set counts follow a trimmed or light week; "since this block began" (`lifts.*.beganRM`) no longer
+    restarts for all lifts when one max is set by hand; the post screen reads the day through the ratios saving will leave.
+  - Ten further check cycles the same day (random-use walks of the real app and engine, each a different area; a finding
+    counted only when reproduced). Fixed: **leaving a deficit in Build week 2** took all barbell sets from 19 to 29 in a
+    week, the returned set landing with the plan's own step; the second lifts now wait until week 3 is over (`easeLength`,
+    tests EASE; in simulation about 0.8 to 1.5 points less fatigue that week, equal strength). Removing every triple while the opener
+    stayed threw an error; sets restored after an odd order of ticks could show two bonus sets; a changed max that rounds
+    to the same bar weight left the old reps (all three from that day's own changes). A last independent review found six
+    more, fixed with tests: a week off cut the second lifts' wait short; an easy week in Peak did not clear the fatigue
+    window; with calibration off an easy week hid the block's earlier weeks from its max review (`program.blockSince`); the
+    week 3 review promised a set week 4 cannot give; Program's folded header counted the full plan in a light week; and
+    (older) tapping Deficit and back erased earned sets though nothing was trained in between. Clean: block replay, Undo, reload at any
+    moment, test-week outcomes, layoffs from every position, settings changed mid-session, states from four older builds,
+    damaged states, every preview and weekly count against what then ran, seven time zones.
+  - Measured and left alone: easy sets as counter-evidence to a max drop (no effect in simulation); a harder rating that
+    moves the next weight up a plate step (0.09% of cases: the set is trusted more, not read higher).
+  - Tried and not kept: no late-block credit for a flagged lift (no measurable effect), none at all in a deficit (hardly
+    fewer hard sets than half, for more strength given up).
+- Waiting for the owner, from 2026-12-22, on the iPhone: an accessory's planned reps rising from one session to the next.
+- 2026-12-21: all six test suites passed (70,305 / 353 / 1,404 / 1,404 / 64 / 155); page 427,645 B, gzip 124,372 B
   (budget 450 KB / 135 KB); build `3ff1a3323c47`, committed and pushed on 2026-12-21 on the owner's go-ahead: on GitHub Pages and on the
   claude.ai copy.
 - Changes of 2026-12-21 (owner's request: a check of the programming logic, the RPE adjustments and how sustainable the
@@ -212,7 +249,7 @@ readyset.html     artifact page (no html/head/body wrapper; dev/artifact_page.py
 docs/index.html   standalone app; docs/sw.js (service worker), docs/manifest.webmanifest,
                   docs/version.txt (the build id phones check) and docs/icon-*.png are built too
 tests/            engine_fuzz.js, app_units.js, app_behaviour.js, sw_budget.js, static_checks.js (see Tests)
-dev/sim/          the training simulators (sustain.js: two engines side by side with effort rising inside a
+dev/sim/          the training simulators (accessory.js: two engines side by side on the self-loaded exercises; sustain.js: two engines side by side with effort rising inside a
                   session); dev/reviews/ the review reports the rules came from
 dev/mutate.js     mutation check of the lines changed since the last commit (see Tests)
 dev/artifact_page.py  writes readyset.html as the complete document the claude.ai publisher takes (see Artifact)
@@ -475,6 +512,10 @@ Training rules (`src/engine.js`; change only with the simulator, see Tests):
   session), needing a set near failure, missed reps or a reading under `downSure` 0.95; a reading over `upAt` 1.02 raises
   it `smooth` 0.5 of the way, `upMax` 1.025 a session. Current values for the owner are in his own data, not here; the
   Program tab's Exercise choices card lists them.
+- `TUNE.accessory` (2026-12-22): `range` 3 (reps from the bottom of the range to the ones that earn weight), `widest` 8 (the
+  most, where a step is a big jump), `holdAt` 9 (a set rated this hard keeps the rep goal), `easeAt` 9.5 (takes one off).
+- `TUNE.calibrate.allowance` 0.03 (late-block sets are read up to this much higher when a max may rise) and
+  `allowanceDeficit` 0.015 (2026-12-22: the same in a deficit).
 - `TUNE.review.stagger` true (2026-12-15, every eating condition): no earned set is added in the week the written plan
   itself adds a set to that lift (Build week 3); the lift can earn it at the next review. Accessories earn their set from week 2's review on, not week 1's.
   With every week perfect, barbell sets then rise at most 20% from one training week to the next inside a block.

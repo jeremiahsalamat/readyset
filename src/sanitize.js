@@ -173,12 +173,13 @@
       const oneRM = num(get(src, 'oneRM'), 0, 2000, 0);
       d.lifts[k] = { oneRM, tm: oneRM ? E.roundTo(oneRM * s.tmPct, 2.5) : 0, est: numOrNull(get(src, 'est'), 0, 3000), estDate: dateStr(get(src, 'estDate'), null), blockStartRM: numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null,
         estAtBlockStart: numOrNull(get(src, 'estAtBlockStart'), 0, 3000), upKey: str(get(src, 'upKey'), 20, null) || null, dropKey: str(get(src, 'dropKey'), 20, null) || null, macroEst: numOrNull(get(src, 'macroEst'), 0, 3000), macroWasFlagged: bool(get(src, 'macroWasFlagged')),
+        beganRM: numOrNull(get(src, 'beganRM'), 0, 2000) || numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null,
         floorRM: numOrNull(get(src, 'floorRM'), 0, 2000) || numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null, lbHits: int(get(src, 'lbHits'), 0, 10, 0), lbKey: dateStr(get(src, 'lbKey'), null),
         stallRun: int(get(src, 'stallRun'), 0, 9, 0), rated: int(get(src, 'rated'), 0, 1e6, 0), macroRated: int(get(src, 'macroRated'), 0, 1e6, 0), easyRun: int(get(src, 'easyRun'), 0, 1000, 0), easyKey: dateStr(get(src, 'easyKey'), null), ratedAtBlockStart: int(get(src, 'ratedAtBlockStart'), 0, 1e6, null) };
     }
     const A = isObj(get(raw, 'acc')) ? get(raw, 'acc') : {};
     d.acc = {};
-    for (const k of Object.keys(A)) if (own(E.EX, k) && isObj(A[k])) { const w = numOrNull(get(A[k], 'weight'), 0, 2000); if (w != null) { d.acc[k] = { weight: w, updated: dateStr(get(A[k], 'updated'), null) }; const su = numOrNull(get(A[k], 'suspect'), 0, 2000); if (su != null) d.acc[k].suspect = su; const rp = numOrNull(get(A[k], 'reps'), 1, 30); if (rp != null) d.acc[k].reps = Math.round(rp); } } // reps: the lower end of the rep range the weight was last progressed in
+    for (const k of Object.keys(A)) if (own(E.EX, k) && isObj(A[k])) { const w = numOrNull(get(A[k], 'weight'), 0, 2000); if (w != null) { d.acc[k] = { weight: w, updated: dateStr(get(A[k], 'updated'), null) }; const su = numOrNull(get(A[k], 'suspect'), 0, 2000); if (su != null) d.acc[k].suspect = su; const rp = numOrNull(get(A[k], 'reps'), 1, 30); if (rp != null) d.acc[k].reps = Math.round(rp); const gl = numOrNull(get(A[k], 'goal'), 1, 40); if (gl != null && rp != null && gl > rp) d.acc[k].goal = Math.round(gl); } } // reps: the lower end of the rep range the weight was last progressed in; goal: the reps to aim for next time, when above it
 
     const P = isObj(get(raw, 'program')) ? get(raw, 'program') : {};
     const p = d.program;
@@ -205,7 +206,7 @@
     const FB = get(P, 'fatigueBase'); p.fatigueBase = {};
     if (isObj(FB)) { for (const k of LIFTS) { const n = numOrNull(get(FB, k), 0, 2000); if (n) p.fatigueBase[k] = n; } }
     const firstWeekFix = !isObj(FB) && p.mesoCount === 0 && p.blockIdx === 0 && p.week <= 2;
-    p.chronicSince = num(get(P, 'chronicSince'), 0, 4e12, 0); p.calibBaseTs = num(get(P, 'calibBaseTs'), 0, 4e12, 0);
+    p.blockSince = num(get(P, 'blockSince'), 0, 4e12, 0); p.chronicSince = num(get(P, 'chronicSince'), 0, 4e12, 0); p.calibBaseTs = num(get(P, 'calibBaseTs'), 0, 4e12, 0);
     p.macroPos = int(get(P, 'macroPos'), 0, E.MACRO.length - 1, 0);
     if (E.MACRO[p.macroPos].block !== E.BLOCKS[p.blockIdx].id) { const i = E.MACRO.findIndex(m => m.block === E.BLOCKS[p.blockIdx].id); p.macroPos = i >= 0 ? i : 0; }
     p.variantSet = oneOf(get(P, 'variantSet'), ['A', 'B'], 'A');
@@ -213,7 +214,7 @@
     p.runCeil = { squat: int(get(RC, 'squat'), 0, 3, 1), bench: int(get(RC, 'bench'), 0, 3, 1), deadlift: int(get(RC, 'deadlift'), 0, 3, 1) };
     p.macroRough = int(get(P, 'macroRough'), 0, 10, 0);
     p.stallMeso = int(get(P, 'stallMeso'), 0, 100000, null);
-    p.macroDialDown = bool(get(P, 'macroDialDown')); p.blockDeficit = bool(get(P, 'blockDeficit')); p.macroDeficit = bool(get(P, 'macroDeficit')); p.easeBack = int(get(P, 'easeBack'), 0, E.DAYS.length, 0); p.stallRest = int(get(P, 'stallRest'), 0, 2, 0); p.dialMovesBlock = int(get(P, 'dialMovesBlock'), 0, 20, 0); p.readinessLowWeeks = int(get(P, 'readinessLowWeeks'), 0, 20, 0);
+    p.macroDialDown = bool(get(P, 'macroDialDown')); p.blockDeficit = bool(get(P, 'blockDeficit')); p.macroDeficit = bool(get(P, 'macroDeficit')); p.easeBack = int(get(P, 'easeBack'), 0, 3 * E.DAYS.length, 0); p.stallRest = int(get(P, 'stallRest'), 0, 2, 0); p.dialMovesBlock = int(get(P, 'dialMovesBlock'), 0, 20, 0); p.readinessLowWeeks = int(get(P, 'readinessLowWeeks'), 0, 20, 0);
     p.readinessHist = (Array.isArray(get(P, 'readinessHist')) ? get(P, 'readinessHist') : []).map(x => num(x, 0, 100, null)).filter(x => x != null).slice(-12);
     const LAW = isObj(get(P, 'lastAddWeek')) ? get(P, 'lastAddWeek') : {};
     p.lastAddWeek = {}; for (const k of LIFTS) { const n = int(get(LAW, k), 0, 12, null); if (n != null) p.lastAddWeek[k] = n; }

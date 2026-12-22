@@ -468,6 +468,8 @@
   // not those logged before an inserted deload (the block resumes at the same week afterwards).
   function inBlock(s) { const P = state.program; return s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && !s.isRest && !s.isDeload && !(P.chronicSince && (s.ts || 0) < P.chronicSince); }
   function sessionsOfWeek() { const P = state.program; return state.sessions.filter(s => inBlock(s) && s.week === P.week); }
+  // For the block-end review: the whole block back to its start or to a layoff restart, an early deload or easy week in it or not.
+  function sessionsOfBlock() { const P = state.program; return state.sessions.filter(s => s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && !s.isRest && !s.isDeload && !(P.blockSince && (s.ts || 0) < P.blockSince)); }
   function sessionsOfMeso() { return state.sessions.filter(inBlock); }
   function readForMaxes(s) { return !!s && !s.skipped && inBlock(s) && (s.ts || 0) > (state.program.calibBaseTs || 0); } // what recalibrateBlock re-reads
   function newestSessionDate() { let d = null; for (const s of state.sessions) if (!s.skipped && (!d || s.date > d)) d = s.date; return d; } // skipping days is not training: a run of skips is still a layoff
@@ -488,6 +490,10 @@
   // The session preview: one row per exercise. Name and role on the left; sets × reps and the
   // working weight on the right; the RPE, the plates and an opener on small lines underneath.
   const ROLE = { primary: 'Main lift', secondary: 'Second lift', accessory: 'Accessory' };
+  // An accessory's reps: from the ones planned today (they climb the range from session to session) to the ones that earn weight.
+  function repsAim(e) { const x = e.sets.find(y => y.kind === 'work'), lo = x && x.reps > 0 ? x.reps : e.repRange[0], hi = repsTop(e); return lo < hi ? `${lo}–${hi}` : `${lo}`; }
+  // The reps that earn weight, at the weight on the sets now: a first weight, or one typed over the plan's, may need more than the plan's range said (engine accessoryProgress).
+  function repsTop(e) { const x = e.sets.find(y => y.kind === 'work'), w = x ? (x.actualW != null ? x.actualW : x.w) : null; return e.load === 'bw' ? e.repRange[1] : Math.max(e.repRange[1], E.accTop(w, e.load === 'db' ? state.settings.dbIncrement || 5 : 5, e.repRange[0])); }
   function previewPlan(plan) {
     const lb = (w, e) => `${w}<small>${e.load === 'db' ? ' lb ea' : ' lb'}</small>`;
     const rows = plan.exercises.map(e => {
@@ -498,7 +504,7 @@
         sr = '1 × 1'; wt = 'Max';
         sub.push(`Work up to a single at RPE 9, then ${work.length} × ${f.reps}${f.w ? ` @ ${f.w} lb` : ''}`);
       } else {
-        sr = `${work.length} × ${e.repRange ? `${e.repRange[0]}–${e.repRange[1]}` : `${f.reps}${work.some(x => x.plus > 0) ? '+' : ''}`}`;
+        sr = `${work.length} × ${e.repRange ? repsAim(e) : `${f.reps}${work.some(x => x.plus > 0) ? '+' : ''}`}`;
         wt = f.w ? lb(f.w, e) : e.load === 'bw' ? 'bodyweight' : '—';
         if (e.rpeTarget != null && e.pctTM != null) { const lastT = work[work.length - 1].rpeTarget; sub.push(lastT != null && lastT > e.rpeTarget ? `RPE ~${e.rpeTarget} rising to ${lastT}` : `RPE ~${e.rpeTarget}`); }
         if (e.load === 'bar' && f.w) sub.push(f.w <= state.settings.barWeight ? 'empty bar' : `${platesShort(f.w)} per side`);
@@ -751,6 +757,8 @@
   function pushWhy() { return state.program.pushOn ? 'while you push on past a deload suggestion' : 'while a deload suggestion waits for your answer'; }
   // Why the last review asked for a deload, in its own words: the report may be dismissed by now, the log keeps the line.
   function deloadWhy() { const l = state.log.find(x => x && /^Fatigue is stacking up \(/.test(x.msg)), m = l && /^Fatigue is stacking up \((.+)\)\. /.exec(l.msg); return m ? `Fatigue is stacking up: ${esc(m[1])}.` : 'Fatigue stacked up in your weekly review (see Program).'; }
+  // Days since the last session, when they call for the layoff rule and it has not been answered (0 when they do not).
+  function layoffPending() { const newest = newestSessionDate(), gap = newest ? daysBetween(newest, todayISO()) : 0; return window.AppCore.layoffOffer(gap, layoffHandled(newest).tier, E.positionLabel(state)) ? gap : 0; }
   function renderToday() {
     if (state.current) {
       if (state.current.phase === 'lift' || state.current.phase === 'edit') return renderSession();
@@ -772,8 +780,8 @@
     else if (P.pushOn && !lightWk) html += `<div class="callout warn">Pushing on past a deload suggestion: no bonus reps or earned sets, loads 2.5% down. Still heavy? "Deload now" is in Program.</div>`;
     // Coming back after a gap: offer the layoff rule once per gap (the book: ease back in, do not
     // resume where you left off, p.250).
-    const newest = newestSessionDate(), gap = newest ? daysBetween(newest, todayISO()) : 0;
-    if (window.AppCore.layoffOffer(gap, layoffHandled(newest).tier, pos)) {
+    const gap = layoffPending();
+    if (gap) {
       const what = gap < 14 ? (pos.isTest ? 'one more heavy week 5% lighter, then the test' : `${P.dayIdx > 0 ? 'this week starts again' : 'the coming week runs'} 5% lighter, earned sets cleared`) /* as layoffAdjust words it: on day 1 nothing is repeated (A19 C1P7-01) */ : gap < 21 ? `restart the ${E.BLOCKS[P.blockIdx].name} block at week 1, maxes 2.5% lower, first week 2.5% lighter` : gap < 42 ? `restart ${E.BLOCKS[P.blockIdx].test ? 'the last Strength block' : `the ${E.BLOCKS[P.blockIdx].name} block`} at week 1, maxes 5% lower, first week 5% lighter` : 'restart at Build week 1, maxes 10% lower (raise them by hand if the weights feel light)';
       html += `<div class="card"><h2 class="card-h">${gap} days since your last session</h2><p>Old loads after a layoff are how people get hurt. The rule for this gap: ${what}.</p>
         <div class="btnrow"><button class="btn primary" data-action="layoff-ease">Ease back in</button><button class="btn" data-action="layoff-skip">Carry on as planned</button></div></div>`;
@@ -850,6 +858,8 @@
     ui.backfill = null;
     startSession(mode, { date });
   }
+  // This week's working sets for a lift, the days still to come as Today will offer them (light after two reds, trimmed while a deload suggestion stands).
+  function weekSets(l) { return E.weeklySetsWith(state, l, { modeAhead: planModeNow(E.positionLabel(state)) }); }
   function renderWeekBrief() {
     const P = state.program, pos = E.positionLabel(state);
     // An easy week or an inserted deload shares the week number with the week around it, so the
@@ -859,7 +869,7 @@
     // today's day (the plan runs in order), so the second week does not show the first week's days as done (C1P7-01).
     let cut = -1; done.forEach((s, i) => { if (s.dayIdx >= P.dayIdx) cut = i; }); done = done.slice(cut + 1);
     const dots = E.DAYS.map((d, i) => { const s = done.find(x => x.dayIdx === i); const st = s ? (s.skipped ? 'skipped' : 'done') : i === P.dayIdx ? 'next' : 'to come'; return `<span class="pill ${s ? (s.skipped ? 'skipped' : 'green') : i === P.dayIdx ? 'accent' : ''}" title="${esc(d.name)}: ${st}" aria-label="${esc(d.name)}: ${st}">${DAYSHORT[d.id] || d.id}</span>`; }).join(' ');
-    const sets = LIFTS.map(l => `<div class="kpi"><span class="tiny">${LIFTNAME[l]}</span><span class="v num">${E.weeklySets(state, l)}<small>/ ${E.capFor(state, l)}</small></span></div>`).join('');
+    const sets = LIFTS.map(l => `<div class="kpi"><span class="tiny">${LIFTNAME[l]}</span><span class="v num">${weekSets(l)}<small>/ ${E.capFor(state, l)}</small></span></div>`).join('');
     const kcal = weekCardio();
     // This week's check-ins, as the week's review reads them (C1P7-D02): an average under readinessAbs over 3+
     // check-ins counts toward a deload, so the lifter sees it coming, and the line says what the review will do (R1-01).
@@ -1099,7 +1109,7 @@
       const swaps = editing ? [] : E.swapOptions(state, e.slotKey).filter(x => x !== e.ex);
       html += `<section class="ex" data-ei="${ei}">
         <div class="ex-head"><div><div class="name">${esc(e.name)}</div>
-          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${lastAim(e) > e.rpeTarget ? ` rising to ${lastAim(e)}` : ''}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${e.repRange[0]}–${e.repRange[1]} reps; all at ${e.repRange[1]} adds weight` : ''}</div>${(lt => lt ? `<div class="meta num">${esc(lt)}</div>` : '')(editing ? '' : lastTime(s, e))}</div>
+          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${lastAim(e) > e.rpeTarget ? ` rising to ${lastAim(e)}` : ''}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${repsAim(e)} reps${e.needsWeight || s.mode === 'light' || s.isDeload || s.isRest || s.isTest ? '' : `; all at ${repsTop(e)} adds weight`}` : ''}</div>${(lt => lt ? `<div class="meta num">${esc(lt)}</div>` : '')(editing ? '' : lastTime(s, e))}</div>
           <div class="ex-tools">${skipped ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Undo skip: ${esc(e.name)}">Undo skip</button>` : ''}${skipped ? '' : `<button class="fold-btn" data-action="ex-fold" data-ei="${ei}" data-v="closed" aria-expanded="true" aria-label="Fold ${esc(e.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`}</div></div>
         ${e.cue ? `<div class="ex-note">${esc(e.cue)}</div>` : ''}${e.note ? `<div class="ex-note">${esc(e.note)}</div>` : ''}
         ${e.adjNote && !editing ? `<div class="ex-note adj">${esc(e.adjNote)}</div>` : ''}
@@ -1328,7 +1338,10 @@
     const missedAny = evidence.some(x => x.missed);
     // The fatigue stop cut sets on a reading that has since been corrected (a typo fixed, an RPE
     // changed, the set unticked): the sets come back on their own.
-    if (e.autoCut > 0 && !(r && r.stop) && !typing) { putBackCut(e, e.autoCut); e.autoCut = 0; e.autoStopped = false; if (!quiet) toast(`${e.name}: the cut sets are back`); }
+    if (!(r && r.stop) && !typing) {
+      if (e.autoCut > 0) { putBackCut(e, e.autoCut); e.autoCut = 0; if (!quiet) toast(`${e.name}: the cut sets are back`); }
+      e.autoStopped = false; // also when you had put the sets back yourself: the stop is over, so the next bad set can call one, and the week's review does not count this exercise as cut
+    }
     const target = r ? E.correctedLoad(state, r.w, e.plannedW, up) : e.plannedW;
     const shown = e.sets.find(x => x.kind === 'work' && !x.done && !x.manualW), before = shown ? (shown.actualW != null ? shown.actualW : shown.w) : (e.target || e.plannedW); // what the next set showed until now: after a cut is undone that is the plan's weight, not the aim of the reading that cut it
     let changed = 0;
@@ -1385,9 +1398,9 @@
   // why: the toast, which names what changed (a max, the Training Max %, or the bar and plates).
   function rebaseSession(why) {
     const s = state.current; if (!s || s.phase !== 'lift') return;
-    let n = 0;
+    let n = 0; const now = planNow(s);
     for (let ei = 0; ei < s.exercises.length; ei++) {
-      const e = s.exercises[ei]; let r = window.AppCore.rebaseExercise(state, e, s.isTest);
+      const e = s.exercises[ei]; let r = window.AppCore.rebaseExercise(state, e, s.isTest, now.find(x => x.slotKey === e.slotKey));
       if (!r && e.cut > 0 && e.lift && !e.sets.some(x => x.kind === 'work')) { const p = cutPlan(e, true); if (p && p.w !== e.plannedW) { e.plannedW = p.w; r = { moved: 0, rebuilt: false }; } } // every work set was cut (a missed opener): the sets Restore brings back aim from the new plan (C1P6-04)
       if (!r) continue;
       n += r.moved;
@@ -1442,8 +1455,10 @@
   }
   // The plan's work set, for cut sets that come back when none is left to copy (a missed opener cut them all, C1P1-01).
   // fresh: the plan's weight as it is now (a max changed since), not the one the session opened with.
+  // The open session as the plan would write it now, under the mode and the Eating setting it opened with.
+  function planNow(s) { return E.buildSession(Object.assign({}, state, { settings: Object.assign({}, state.settings, { energy: s.energy || '' }) }), s.mode).exercises; }
   function cutPlan(e, fresh) {
-    const s = state.current, f = s && E.buildSession(state, s.mode).exercises.find(x => x.slotKey === e.slotKey && x.ex === e.ex);
+    const s = state.current, f = s && planNow(s).find(x => x.slotKey === e.slotKey && x.ex === e.ex);
     const x = f && f.sets.find(y => y.kind === 'work');
     return x ? { w: e.plannedW != null && !fresh ? e.plannedW : x.w, reps: x.reps, pct: x.pct } : null;
   }
@@ -1461,6 +1476,13 @@
     const work = e.sets.filter(x => x.kind === 'work');
     const s = state.current, peak = !!(s && E.BLOCKS[s.blockIdx] && E.BLOCKS[s.blockIdx].test); // the Peak block's sets carry no rise (engine: buildSession)
     if (!e.lift || e.pctTM == null || e.rpeTarget == null || !(work.some(x => x.rise > 0) || (reaims(s, e) && !peak))) return;
+    // Every planned set is there again: each one not lifted yet is the plan's own, its bonus reps and exact target included.
+    const f = reaims(s, e) && !(e.del > 0 || e.cut > 0) ? planNow(s).find(x => x.slotKey === e.slotKey && x.ex === e.ex) : null, fw = f ? f.sets.filter(x => x.kind === 'work') : [];
+    if (fw.length && fw.length === work.length && fw[0].w === e.plannedW && f.rpeTarget === e.rpeTarget && fw.every((y, i) => y.reps === work[i].reps)) {
+      const had = work.some(x => x.done && x.ind); // the bonus set is already lifted (sets ticked out of order): no second one
+      work.forEach((x, i) => { const y = fw[i]; if (y.rise > 0) x.rise = y.rise; else delete x.rise; if (!x.done) { x.rpeTarget = y.rpeTarget; x.ind = !had && !!y.ind; x.plus = had ? 0 : y.plus || 0; } });
+      return;
+    }
     work.forEach((x, i) => {
       const t = Math.min(10, Math.max(5, Math.round((e.rpeTarget + E.setRise(x.reps, e.rest) * i) * 2 + 1e-9) / 2)), r = t - e.rpeTarget; // the step between the targets as shown, as the engine stores it
       if (r > 0) x.rise = r; else delete x.rise;
@@ -1602,7 +1624,7 @@
     // green at or over the max, amber under the line where calibration lowers a max. A deload or easy week is not read into the maxes: no colour.
     // A max that saving moves has a row even with no estimate to show: sets all under RPE 6.5 give none, yet two such
     // sessions in a row can raise the max (the calibration's easy-sets rise), and "the rest hold" must be true.
-    const unread = s.isDeload || s.isRest, moves = calibPreview(s), est = {}; bestE1rm(s).forEach(x => { est[x.lift] = x.e1rm; });
+    const unread = s.isDeload || s.isRest, moves = {}, est = {}, after = calibPreview(s, moves); bestE1rm(s, after).forEach(x => { est[x.lift] = x.e1rm; });
     const rows = LIFTS.filter(l => est[l] != null || moves[l] != null).map(l => { const x = { lift: l, e1rm: est[l] }, max = state.lifts[l].oneRM, p = Math.round((x.e1rm / max - 1) * 1000) / 10, to = moves[l];
       if (est[l] == null) return `<span>${LIFTNAME[l]}</span><b class="num">\u2013</b><span class="small muted num">max ${max} <b class="post-move ${to > max ? 'up' : 'down'}">\u2192 ${to}</b></span><span class="pill">easy sets</span>`;
       return `<span>${LIFTNAME[x.lift]}</span><b class="num">~${Math.round(x.e1rm)}</b>${max > 0 ? `<span class="small muted num">max ${max}${to != null ? ` <b class="post-move ${to > max ? 'up' : 'down'}">\u2192 ${to}</b>` : ''}</span><span class="pill num ${unread ? '' : p >= 0 ? 'green' : x.e1rm < max * E.TUNE.calibrate.downAt ? 'yellow' : ''}">${p === 0 ? 'level' : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`}</span>` : '<span></span><span></span>'}`; }).join('');
@@ -1619,20 +1641,20 @@
   }
   // What saving this session will do to each max: the calibration itself, run on a copy of the lifts and the program
   // (it reads the session's rating too: a session that crushed you raises nothing), so the arrow is the engine's answer.
-  function calibPreview(s) {
-    const out = {};
-    if (!s || state.settings.autoCalibrate === false || (s.ts || 0) <= (state.program.calibBaseTs || 0)) return out;
+  // out: the maxes that move. Returns the copy, whose ratios are the ones the session is then read with.
+  function calibPreview(s, out) {
+    if (!s || state.settings.autoCalibrate === false || (s.ts || 0) <= (state.program.calibBaseTs || 0)) return null;
     try {
       const copy = { settings: state.settings, lifts: JSON.parse(JSON.stringify(state.lifts)), program: JSON.parse(JSON.stringify(state.program)), ratio: JSON.parse(JSON.stringify(state.ratio || {})) }; // the variations' ratios too: without them a variation was previewed on the catalog's share
       E.calibrate(copy, s);
       for (const l of LIFTS) if (copy.lifts[l].oneRM !== state.lifts[l].oneRM) out[l] = copy.lifts[l].oneRM;
-    } catch (e) { return {}; }
-    return out;
+      return copy;
+    } catch (e) { return null; }
   }
   // Today's estimate per lift, the same statistic the calibration reads (weighted mean of the rated sets).
-  function bestE1rm(s) {
-    const out = [];
-    for (const l of LIFTS) { const r = E.sessionEstimate(s, l, state.lifts[l].oneRM); if (r) out.push({ lift: l, e1rm: r.est }); }
+  function bestE1rm(s, after) {
+    const out = [], opts = after ? { mult: (id) => E.multOf(after, id) } : undefined; // read through the ratios saving will leave: a hard day on a variation that its ratio answers is not shown as a low max
+    for (const l of LIFTS) { const r = E.sessionEstimate(s, l, state.lifts[l].oneRM, opts); if (r) out.push({ lift: l, e1rm: r.est }); }
     return out;
   }
 
@@ -1645,8 +1667,8 @@
     for (const e of s.exercises) {
       if (e.lift || s.skippedSlots.includes(e.slotKey)) continue;
       const prevW = state.acc[e.ex] ? state.acc[e.ex].weight : null, prevSuspect = state.acc[e.ex] ? state.acc[e.ex].suspect : null;
-      const p = reducedDay ? null : E.accessoryProgress(state, { load: e.load, repRange: e.repRange, prevW, prevSuspect, cut: e.cut, del: e.del, sets: e.sets.map(x => ({ kind: x.kind, done: x.done, w: x.actualW != null ? x.actualW : x.w, reps: x.reps, actualReps: x.actualReps, okW: x.okW })) });
-      if (p) { const rec = p.suspect ? { weight: p.weight, updated: s.date, suspect: p.suspect } : { weight: p.weight, updated: s.date }, rr = p.suspect ? (state.acc[e.ex] || {}).reps : e.repRange[0]; if (rr > 0) rec.reps = rr; state.acc[e.ex] = rec; if (p.suspect) addLog(`${e.name}: ${p.suspect} looks like a typo; next time stays ${p.weight}. Real? Change it in Settings.`); }
+      const p = reducedDay ? null : E.accessoryProgress(state, { load: e.load, repRange: e.repRange, prevW, prevSuspect, cut: e.cut, del: e.del, sets: e.sets.map(x => ({ kind: x.kind, done: x.done, w: x.actualW != null ? x.actualW : x.w, reps: x.reps, actualReps: x.actualReps, rpe: x.rpe, okW: x.okW })) });
+      if (p) { const old = state.acc[e.ex] || {}, rec = p.suspect ? Object.assign({ weight: p.weight, updated: s.date, suspect: p.suspect }, old.goal > 0 ? { goal: old.goal } : {}) : { weight: p.weight, updated: s.date }, rr = p.suspect ? (state.acc[e.ex] || {}).reps : e.repRange[0]; if (rr > 0) rec.reps = rr; if (p.goal > rr) rec.goal = p.goal; state.acc[e.ex] = rec; if (p.suspect) addLog(`${e.name}: ${p.suspect} looks like a typo; next time stays ${p.weight}. Real? Change it in Settings.`); }
       else { const d = e.sets.find(x => x.done && x.actualW > 0); if (d && !state.acc[e.ex]) state.acc[e.ex] = { weight: d.actualW, updated: s.date }; }
     }
     // Calibrate the maxes from what was actually lifted today.
@@ -1695,7 +1717,7 @@
         title = `Week ${P.week} review`;
       }
       if (willEndMeso) {
-        const mr = E.mesoReview(state, sessionsOfMeso(), !!pos.block.test);
+        const mr = E.mesoReview(state, sessionsOfBlock(), !!pos.block.test);
         for (const l of LIFTS) if (mr.oneRM[l]) { E.applyTM(state, l, mr.oneRM[l]); if (pos.block.test) state.lifts[l].est = mr.oneRM[l]; }
         mr.log.forEach(l => { addLog(l); lines.push(l); });
         title = `${pos.block.name} block complete`;
@@ -1744,7 +1766,7 @@
   // ---------- Program ----------
   // Each 1RM against where this block started (the calibration's own record): progress without opening History.
   function blockMoves() {
-    const parts = LIFTS.filter(l => state.lifts[l].blockStartRM > 0 && state.lifts[l].oneRM > 0).map(l => { const d = Math.round((state.lifts[l].oneRM - state.lifts[l].blockStartRM) * 10) / 10; return `${LIFTNAME[l]} <b class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? (d > 0 ? '+' : '\u2212') + Math.abs(d) : 'level'}</b>`; });
+    const parts = LIFTS.filter(l => state.lifts[l].beganRM > 0 && state.lifts[l].oneRM > 0).map(l => { const d = Math.round((state.lifts[l].oneRM - state.lifts[l].beganRM) * 10) / 10; return `${LIFTNAME[l]} <b class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? (d > 0 ? '+' : '\u2212') + Math.abs(d) : 'level'}</b>`; });
     return parts.length ? `<p class="small num block-moves"><span class="muted">1RM since this block began:</span> ${parts.join(' \u00b7 ')}</p>` : '';
   }
   // What the energy setting does to the plan, and what it means for the block you are in.
@@ -1772,7 +1794,7 @@
     const macroWeeks = macro.reduce((n, m) => n + E.totalWeeks(E.BLOCKS.find(x => x.id === m.block)), 0) + 1;
     const mode = planModeNow(pos); // the days still to come run as Today will offer them (light after two reds, trimmed while pushing on)
     const week = [0, 1, 2, 3].map(d => { const saved = P.dayIdx; P.dayIdx = d; try { return E.buildSession(state, d >= saved ? mode : 'full'); } finally { P.dayIdx = saved; } }); // a throw must not leave the position moved
-    const sets = LIFTS.map(l => { const n = E.weeklySets(state, l), cap = E.capFor(state, l); return `<div class="stack"><div class="row between small"><span>${LIFTNAME[l]} pattern</span><span class="num"><b>${n}</b> / ${cap} sets</span></div><div class="bar"><i style="width:${Math.min(100, n / cap * 100)}%"></i></div></div>`; }).join('');
+    const sets = LIFTS.map(l => { const n = weekSets(l), cap = E.capFor(state, l); return `<div class="stack"><div class="row between small"><span>${LIFTNAME[l]} pattern</span><span class="num"><b>${n}</b> / ${cap} sets</span></div><div class="bar"><i style="width:${Math.min(100, n / cap * 100)}%"></i></div></div>`; }).join('');
     const adj = LIFTS.map(l => `<tr><td>${LIFTNAME[l]}</td><td class="num">${state.lifts[l].oneRM}</td><td class="num">${state.lifts[l].tm}</td><td class="num">${P.setAdj[l] > 0 ? '+' : ''}${P.setAdj[l]}</td><td class="num">${P.loadAdj[l] ? (P.loadAdj[l] > 0 ? '+' : '') + Math.round(P.loadAdj[l] * 1000) / 10 + '%' : '—'}</td><td>${P.flags[l] ? '⚑'.repeat(P.flags[l]) : ''}</td></tr>`).join('');
     const slotKeys = Object.keys(E.SWAPS).filter(k => E.SWAPS[k].length > 1);
     const blk = pos.isRest || pos.isDeload ? null : pos.block;
@@ -1796,8 +1818,8 @@
         <p class="small energy-note">${energyNote(pos)}</p>
         <label class="f dial-row"><span>Volume dial <span class="muted" style="font-weight:500">adds or removes a set on every barbell exercise. It drops with chronic fatigue; a clean Build block earns it back.</span></span><select id="dial" data-action="dial"><option value="-2" ${dial === -2 ? 'selected' : ''}>−2 (two fewer per exercise)</option><option value="-1" ${dial === -1 ? 'selected' : ''}>−1</option><option value="0" ${dial === 0 ? 'selected' : ''}>0 (as written)</option><option value="1" ${dial === 1 ? 'selected' : ''}>+1</option><option value="2" ${dial === 2 ? 'selected' : ''}>+2 (two more per exercise)</option></select></label>`, { sum: `Now: ${pos.isRest ? 'Easy week · ' : ''}${esc(pos.label)}${dial ? ` · dial ${dial > 0 ? '+' : ''}${dial}` : ''}${en !== 'maintain' ? ` · ${en}` : ''}` })
       + foldCard('prog-week', "This week's plan", week.map((s, di) => `<details ${di === P.dayIdx ? 'open' : ''}><summary class="row between" style="padding:6px 26px 6px 0;min-height:44px"><b>${esc(s.dayName)}</b><span class="small muted">${((t) => `${t.req} min${t.opt ? ` (+${t.opt} optional)` : ''}`)(planMinutes(s))}</span></summary>
-          <div class="tablewrap"><table class="wk-plan">${s.exercises.map(e => { const work = e.sets.filter(x => x.kind === 'work' || x.kind === 'backoff'), f = work[0] || e.sets[0], op = e.sets.find(x => x.kind === 'single'), tst = e.sets.some(x => x.kind === 'test'); return `<tr><td>${esc(e.name)}${e.optional ? ' <span class="muted small">(opt.)</span>' : ''}</td><td class="num">${tst ? 'single + ' : op ? `1×1 + ` : ''}${work.length}×${e.repRange ? `${e.repRange[0]}–${e.repRange[1]}` : f.reps}${work.some(x => x.plus > 0) ? '+' : ''}</td><td class="num">${op ? `${op.w} / ` : ''}${f.w != null ? f.w : (e.load === 'bw' ? 'bw' : '—')}</td><td class="muted small">${e.pctTM != null ? pctLabel(e) : ''}</td></tr>`; }).join('')}</table></div></details>`).join(''), { sum: `${week.length} sessions, about ${Math.max(...week.map(s => planMinutes(s).req))} min at most, plus optional extras` })
-      + foldCard('prog-sets', 'Weekly working sets', `${sets}<p class="small muted">Competition lift plus close variations. The cap is the weekly total sets can't pass; sets are added only while you recover.</p>`, { closed: true, sum: LIFTS.map(l => `${LIFTNAME[l]} ${E.weeklySets(state, l)}/${E.capFor(state, l)}`).join(' · ') })
+          <div class="tablewrap"><table class="wk-plan">${s.exercises.map(e => { const work = e.sets.filter(x => x.kind === 'work' || x.kind === 'backoff'), f = work[0] || e.sets[0], op = e.sets.find(x => x.kind === 'single'), tst = e.sets.some(x => x.kind === 'test'); return `<tr><td>${esc(e.name)}${e.optional ? ' <span class="muted small">(opt.)</span>' : ''}</td><td class="num">${tst ? 'single + ' : op ? `1×1 + ` : ''}${work.length}×${e.repRange ? repsAim(e) : f.reps}${work.some(x => x.plus > 0) ? '+' : ''}</td><td class="num">${op ? `${op.w} / ` : ''}${f.w != null ? f.w : (e.load === 'bw' ? 'bw' : '—')}</td><td class="muted small">${e.pctTM != null ? pctLabel(e) : ''}</td></tr>`; }).join('')}</table></div></details>`).join(''), { sum: `${week.length} sessions, about ${Math.max(...week.map(s => planMinutes(s).req))} min at most, plus optional extras` })
+      + foldCard('prog-sets', 'Weekly working sets', `${sets}<p class="small muted">Competition lift plus close variations. The cap is the weekly total sets can't pass; sets are added only while you recover.</p>`, { closed: true, sum: LIFTS.map(l => `${LIFTNAME[l]} ${weekSets(l)}/${E.capFor(state, l)}`).join(' · ') })
       + foldCard('prog-maxes', 'Maxes and adjustments', `<div class="tablewrap"><table class="maxes-t"><tr><th>Lift</th><th class="num">1RM</th><th class="num">TM</th><th class="num">Sets</th><th class="num">Load</th><th>Flags</th></tr>${adj}</table></div>
         ${blockMoves()}<p class="small muted">Sets and Load: this week's changes. A flag marks a hard week (missed reps, a crushing session, lasting soreness); two flags each on two lifts suggest a deload.</p>
         ${state.current ? '<p class="small muted">Deload and easy-week changes wait until this session is finished.</p>' : `<div class="btnrow">${pos.isRest || pos.isDeload || pos.isTest ? '' : '<button class="btn" data-action="deload-now-confirm">Deload now</button>'}${pos.isRest || pos.isDeload ? '' : '<button class="btn" data-action="rest-now-confirm">Easy week</button>'}</div>`}
@@ -2047,8 +2069,8 @@
     const out = [];
     const nextFrom = (x, y) => { // the weight a logged exercise leads to; a deliberate edit gets no typo check
       const reduced = x.isDeload || x.isRest || x.isTest || x.mode === 'light';
-      const p = reduced ? null : E.accessoryProgress(state, { load: y.load, repRange: y.repRange, prevW: null, prevSuspect: null, cut: y.cut, del: y.del, sets: y.sets.map(z => ({ kind: z.kind, done: z.done, w: z.actualW != null ? z.actualW : z.w, reps: z.reps, actualReps: z.actualReps, okW: z.okW })) });
-      if (p) return y.repRange && y.repRange[0] > 0 ? { weight: p.weight, updated: x.date, reps: y.repRange[0] } : { weight: p.weight, updated: x.date };
+      const p = reduced ? null : E.accessoryProgress(state, { load: y.load, repRange: y.repRange, prevW: null, prevSuspect: null, cut: y.cut, del: y.del, sets: y.sets.map(z => ({ kind: z.kind, done: z.done, w: z.actualW != null ? z.actualW : z.w, reps: z.reps, actualReps: z.actualReps, rpe: z.rpe, okW: z.okW })) });
+      if (p) return y.repRange && y.repRange[0] > 0 ? Object.assign({ weight: p.weight, updated: x.date, reps: y.repRange[0] }, p.goal > y.repRange[0] && !((x.ts || 0) <= (state.program.chronicSince || 0)) ? { goal: p.goal } : {}) : /* a session from before a layoff restart (or an early deload) does not bring back the reps it cleared */ { weight: p.weight, updated: x.date };
       const d = y.sets.find(z => z.done && z.actualW > 0); // the first weight, as completeSession takes a starting weight (C1P7-02)
       return d ? { weight: d.actualW, updated: x.date } : null;
     };
@@ -2339,13 +2361,13 @@
       if (v === old) { ui.pendingMax = null; return; }
       if (old > 0 && Math.abs(v / old - 1) > 0.15 && !(ui.pendingMax && ui.pendingMax.ok)) { ui.pendingMax = { l, v }; return 'confirm'; } // a dropped or doubled digit is asked about first
       ui.pendingMax = null; state.undo = null; // the Undo snapshot holds the maxes: it cannot outlive a hand-set one
-      E.applyTM(state, l, v); state.lifts[l].est = null; markCalibBase(); addLog(`${LIFTNAME[l]} 1RM set to ${v} by hand.`); rebaseSession();
+      E.applyTM(state, l, v); state.lifts[l].est = null; state.lifts[l].beganRM = v; markCalibBase(); addLog(`${LIFTNAME[l]} 1RM set to ${v} by hand.`); rebaseSession();
     }
     else if (key === 'tmPct') { if ([0.85, 0.875, 0.9, 0.925].includes(n)) { state.undo = null; s.tmPct = n; s.tmPctChosen = n; LIFTS.forEach(l => E.applyTM(state, l, state.lifts[l].oneRM)); addLog(`Training Max set to ${Math.round(n * 1000) / 10}% by hand.`); rebaseSession(`Remaining sets rebased to the Training Max at ${Math.round(n * 1000) / 10}%`); } }
     else if (key === 'autoCalibrate') { s.autoCalibrate = !!val; if (val) { state.undo = null; markCalibBase(); } }
     else if (key.startsWith('acc:')) { const k = key.split(':')[1]; if (!Object.prototype.hasOwnProperty.call(E.EX, k)) return;
       if (!(n >= 0 && n <= 2000)) { if (Number.isFinite(n)) toast('A weight from 0 to 2000 lb'); return 'reset'; } // said, and the field shows what was kept (A19 C1P7-03)
-      state.acc[k] = { weight: n, updated: null }; }
+      state.undo = null; state.acc[k] = { weight: n, updated: null }; } // the Undo snapshot holds the accessory weights too
     else if (key === 'includePeak') s.includePeak = !!val;
     else if (key === 'warmupSets') s.warmupSets = !!val;
     else if (key === 'notify') { if (val) enableNotify(); else { s.notify = false; postSw({ type: 'rest-cancel' }); } }
@@ -2427,7 +2449,7 @@
       case 'setup-plate': { const dr = draft(), p = Number(d.p); if (dr.plates.includes(p) && dr.plates.length === 1) { toast('Keep at least one plate size'); break; } dr.plates = dr.plates.includes(p) ? dr.plates.filter(x => x !== p) : dr.plates.concat(p); render(); break; }
       case 'setup-day': { const dr = draft(); dr.days = dr.days.includes(d.d) ? dr.days.filter(x => x !== d.d) : dr.days.concat(d.d); render(); break; }
       case 'setup-finish': finishSetup(); break;
-      case 'checkin': startCheckin(); break;
+      case 'checkin': if (layoffPending()) { toast('Choose how to come back first'); scrollToY(0); break; } startCheckin(); break; // after a week or more off the old loads run only when you say so: started past the card, the session ran in full and the offer was gone
       case 'ci': { const c = ui.checkin; if (d.k.startsWith('g:')) c.groups[d.k.slice(2)] = Number(d.v); else c[d.k] = Number(d.v); render(); break; }
       case 'ci-submit': submitCheckin(); break;
       case 'ci-cancel': ui.checkin = null; render(); scrollToY(0); break;
@@ -2732,7 +2754,7 @@
         const dial = state.program.volumeDial || 0, dialNote = dial < 0 && res.to !== 'deficit' ? ` The volume dial is still at ${dial}: raise it here once you feel recovered.` : '';
         addLog(res.to === 'deficit' ? 'Eating set to a deficit: one set fewer on each barbell lift, none added, loads kept.'
           : (res.to === 'surplus' ? 'Eating set to a surplus: the plan as written; after a clean week an earned set need not wait.' : 'Eating set to maintenance: the plan as written.')
-            + (res.eased ? ' Back from the deficit in two steps: the main lifts get their set back now, the second lifts after one pass through the days.' : '') + (res.cleared ? ' Sets earned before the deficit are earned again, not brought back mid-block.' : '') + dialNote);
+            + (res.eased ? ' Back from the deficit in two steps: the main lifts get their set back now, the second lifts after ' + (state.program.easeBack > E.DAYS.length ? 'Build week 3, when the plan adds a set of its own.' : 'one pass through the days.') : '') + (res.cleared ? ' Sets earned before the deficit are earned again, not brought back mid-block.' : '') + dialNote);
         if (state.current && state.current.phase !== 'edit') toast('Applies from the next session');
         save(); render();
       }

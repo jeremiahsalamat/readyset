@@ -134,15 +134,25 @@
   // on the plan. Warm-ups are built again for a new plan, or when the plates can no longer make
   // one, unless a warm-up was already lifted (or it is a test, or warm-ups are off). Returns null for
   // an exercise this does not apply to, else { moved: sets moved, rebuilt: warm-ups rebuilt }.
-  function rebaseExercise(state, e, isTest) {
+  // fresh: the same exercise as the plan writes it now (app.js rebaseSession), for one with no working set lifted yet.
+  function rebaseExercise(state, e, isTest, fresh) {
     const S = state.settings;
     if (!e.lift || !E.EX[e.ex].tm) return null;
     const tm = state.lifts[e.lift].tm, mult = E.multOf(state, e.ex);
     const first = e.sets.find(x => x.kind === 'work');
     if (!first || first.pct == null) return null;
     let moved = 0, rebuilt = false;
-    const planned = E.loadRound(state, tm * mult * first.pct), same = planned === e.plannedW;
-    if (same) { // what is not lifted yet must still be a weight the plates make
+    // Not started: the whole plan is taken afresh, reps, bonus reps and targets with the weight. Reps kept from the old
+    // weight put the last set past its cap (190 x 8 rising to RPE 10 after a Training Max raise, where the plan is 190 x 7).
+    const work = e.sets.filter(x => x.kind === 'work'), fw = !isTest && fresh && fresh.ex === e.ex ? fresh.sets.filter(x => x.kind === 'work') : [];
+    const whole = fw.length === work.length && !e.sets.some(x => x.kind !== 'warm' && (x.done || x.manualW || x.actualReps != null));
+    const planned = whole ? fw[0].w : E.loadRound(state, tm * mult * first.pct), same = planned === e.plannedW;
+    if (whole) { // also when the weight comes out the same: a lower max at one bar weight can still take a rep off
+      e.plannedW = planned; e.rpeTarget = fresh.rpeTarget; e.pctTM = fresh.pctTM; e.note = fresh.note || null;
+      work.forEach((x, i) => { const f = fw[i]; if (!same || x.reps !== f.reps) moved++; Object.assign(x, { w: f.w, reps: f.reps, pct: f.pct, ind: !!f.ind, plus: f.plus || 0, rpeTarget: f.rpeTarget, actualW: null }); if (f.rise > 0) x.rise = f.rise; else delete x.rise; });
+      const op = e.sets.find(x => x.kind === 'single'), fo = fresh.sets.find(x => x.kind === 'single');
+      if (op && op.pct != null) { op.w = fo ? fo.w : E.loadRound(state, tm * mult * op.pct); if (fo) op.rpeTarget = fo.rpeTarget; op.actualW = null; if (!same) moved++; }
+    } else if (same) { // what is not lifted yet must still be a weight the plates make
       e.sets.forEach(x => { if (x.done || x.manualW || x.pct == null || x.kind === 'work') return; x.w = E.loadRound(state, tm * mult * x.pct); }); // the opener single
     } else {
       e.plannedW = planned;
