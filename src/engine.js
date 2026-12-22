@@ -274,7 +274,44 @@
     // while the week's barbell sets still rise no more than surplusRise (20%), and the accessories, the cheapest
     // volume to recover from and the kind that builds muscle, may earn their extra set in Strength as well as Build.
     energy: { deficitSets: -1, deficitPlus: 0, surplusWithStep: true, surplusRise: 0.20, surplusAccStrength: true },
+    // Sustainable sets (2026-12-21). At one weight, effort climbs from set to set: the chart's RPE describes the
+    // first set only. rise is the RPE each further set is expected to cost with a full rest: half a point, from
+    // trained lifters benching 75% for six sets with 4 minutes' rest and stopping three reps short, who lost about
+    // half a rep of reserve a set (Refalo et al. 2023); 0.1 more when the rest is under shortRest seconds (reps fall
+    // faster on short rests: Willardson & Burkett 2005, 2006), three quarters of it for sets of lowReps or fewer (a
+    // judgment: no study gives it). The plan is written so the LAST set of an exercise stays at cap (capDeficit in a
+    // deficit, where effort near failure costs recovery a cut cannot spare): reps come off first (repsOff at most),
+    // then load (never under loadFloor of the plan), because the weight on the bar drives strength and how near
+    // failure a set ends does not (Robinson et al. 2024; Grgic et al. 2022), while sets at failure cost a day or two
+    // more recovery (Moran-Navarro et al. 2017). Each set carries its own target and the rise it was given, so a later
+    // set rated on its target reads as the same max as the first. The Peak block is left as written. In simulation
+    // with effort rising within a session (dev/sim/sustain.js): half or fewer of the sets with missed reps, a quarter
+    // of the fatigue stops, equal strength; cap 8.5 at maintenance cost strength where nearness to failure counts.
+    sustain: { rise: 0.5, shortRest: 150, shortRise: 0.1, lowReps: 5, lowRepsF: 0.75, cap: 9, capDeficit: 8.5, repsOff: 2, loadFloor: 0.95 },
+    // A lifter's own strength in a variation, as a share of the catalog's multiplier (state.ratio[ex].f). The
+    // catalog says an overhead press is 62% of a bench; that is an average, and no study gives the spread between
+    // people (one that predicted a shoulder press from the bench was off by 7% for the typical lifter and warned of
+    // large differences between them: Wong et al. 2013). Read from the
+    // variation's own sets after each session against the lift's max: a low reading is followed at once on a
+    // variation nothing else reads (the overhead press, the RDL), half way on a close one (the max takes the other
+    // half), 5% a session at most; a high one moves it half way, 2.5% at most. Bounded to min..max of the catalog's.
+    ratio: { min: 0.80, max: 1.12, downAt: 0.97, downMax: 0.95, downSure: 0.95, upAt: 1.02, upMax: 1.025, smooth: 0.5 },
   };
+  // The RPE one more set at the same weight is expected to cost (TUNE.sustain).
+  function setRise(reps, restSec) {
+    const U = TUNE.sustain; let r = U.rise + (restSec > 0 && restSec < U.shortRest ? U.shortRise : 0);
+    if (reps <= U.lowReps) r *= U.lowRepsF;
+    return r;
+  }
+  // The rating a later set is read at. The expected rise is an allowance, never a credit: a set rated on its own (higher)
+  // target reads as the first set did, and one rated no harder than the first set is read as rated, not as easier than
+  // it. So a lifter who rates every set the same is read exactly as before the rise existed. first: the exercise's
+  // first work set's rating (its target, when that set has none).
+  function freshRpe(rpe, rise, first) { return rise > 0 ? Math.min(rpe, Math.max(Number.isFinite(first) ? first : rpe, rpe - rise)) : rpe; }
+  // The multiplier a variation is loaded and read with: the catalog's, times what this lifter's own sets have shown.
+  function ratioOf(state, exId) { const r = state && state.ratio && state.ratio[exId], R = TUNE.ratio; return r && r.f > 0 ? Math.min(R.max, Math.max(R.min, r.f)) : 1; }
+  function multOf(state, exId) { const ex = EX[exId]; return ex && ex.tm ? ex.mult * ratioOf(state, exId) : 1; }
+  const learnsRatio = (exId) => !!(EX[exId] && EX[exId].tm) && !String(exId).startsWith('comp_'); // every TM-loaded exercise but the competition lift itself
   // The same state read at maintenance (the program is shared, not copied): for checks that must hold once a deficit ends.
   function fedView(state) { return Object.assign({}, state, { settings: Object.assign({}, state.settings, { energy: '' }) }); }
   // Change the eating setting. Leaving a deficit after training in it this block: the sets earned before it are not
@@ -492,11 +529,12 @@
         if (!rest && !isDeload && !isTest) sets = Math.max(2, sets + (block.test ? Math.min(0, P.volumeDial || 0) : (P.volumeDial || 0)) + (deficit || (easing && slot.role !== 'primary') ? TUNE.energy.deficitSets : 0)); // a positive dial never reaches the Peak; a deficit takes a set off every barbell exercise, never under two
         sets = Math.max(1, Math.round(sets * volF + 1e-9));
         if (volF < 1 && sets < 2 && base.sets >= 3) sets = 2;
-        const pct = (base.pct + adj) * intF;
-        const intended = tmOf(state, lift) * ex.mult * pct; // the load the plan asks for, before the plates
-        const w = barRound(intended, bar, inc, S.plates);
-        const oneRM = state.lifts[lift].oneRM * ex.mult;
-        const pct1rm = oneRM > 0 ? w / oneRM : 1;
+        let pct = (base.pct + adj) * intF;
+        const mult = multOf(state, exId); // the catalog's multiplier times this lifter's own ratio for the variation
+        const intended = tmOf(state, lift) * mult * pct; // the load the plan asks for, before the plates
+        let w = barRound(intended, bar, inc, S.plates);
+        const oneRM = state.lifts[lift].oneRM * mult;
+        let pct1rm = oneRM > 0 ? w / oneRM : 1;
         // When the plates land well over the planned load (more than 10%: the empty bar on a light
         // lifter's OHP or close-grip), or round a set up to within half a rep of failure (chart RPE
         // 9.5+ and a full point over the plan: coarse plates on a small load), fewer reps keep the
@@ -504,6 +542,24 @@
         let reps = base.reps;
         const planRpe = oneRM > 0 ? plannedRPE(Math.min(1, intended / oneRM), base.reps) : 10, nearFail = (r) => r >= 9.5 && r >= planRpe + 1;
         if (w > intended && oneRM > 0 && (w > intended * 1.1 || nearFail(plannedRPE(pct1rm, reps)))) { const want = Math.max(8, planRpe); while (reps > 3 && plannedRPE(pct1rm, reps) > want) reps--; }
+        // Sustainable sets: effort climbs set by set at one weight, so the plan is judged by its LAST set. When that
+        // would pass the cap, reps come off first (two at most), then load (5% at most): TUNE.sustain.
+        const training = !rest && !isDeload && !isTest && !block.test, U = TUNE.sustain, capRpe = deficit ? U.capDeficit : U.cap; // the Peak's few heavy sets stay as written
+        const lastRpe = (r) => 10 - expectedRIR(pct1rm, r) + setRise(r, item.rest) * (sets - 1);
+        const over = (r) => Math.round(lastRpe(r) * 2 + 1e-9) / 2 > capRpe; // to the half point a target is shown in: 9.2 is "RPE 9"
+        let eased = null;
+        if (training && oneRM > 0 && sets > 1 && over(reps)) {
+          eased = { reps, w };
+          while (over(reps) && reps > Math.max(3, base.reps - U.repsOff)) reps--;
+          for (let guard = 0; guard < 40 && over(reps); guard++) { // then load, one plate step at a time, never under the floor
+            const lower = barRound(w - inc, bar, inc, S.plates);
+            if (!(lower < w) || lower < intended * U.loadFloor - 1e-9) break;
+            w = lower; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; // pct follows the weight, so a mid-session rebase (appcore.js) lands on the same plates
+          }
+          if (reps === eased.reps && w === eased.w) eased = null;
+        }
+        const rise = training ? setRise(reps, item.rest) : 0, first1 = 10 - expectedRIR(pct1rm, reps);
+        const tgt = (i) => Math.min(10, Math.max(5, Math.round((first1 + rise * i) * 2 + 1e-9) / 2)); // each set's own target: the chart's for the first, the expected rise on top
         const rpe = plannedRPE(pct1rm, reps);
         if (rpe >= 9.5 && w === bar && w > intended) item.note = 'The empty bar is near your max here: keep two reps in reserve, or pin a dumbbell variation in Program.';
         else if (w > intended && nearFail(rpe)) item.note = 'The nearest weight your plates make is heavy for this plan: keep two reps in reserve.';
@@ -511,23 +567,30 @@
         const plusOk = mode === 'full' && !isDeload && !isTest && !rest && block.plus > 0 && slot.role === 'primary';
         const dl = lift === 'deadlift'; // at most one bonus rep, with a rep held back: 6s were chosen over 8s because the erectors pay for reps
         const plusMax = deficit ? Math.min(block.plus, TUNE.energy.deficitPlus) : block.plus; // in a deficit the reps stay as planned: the load is the signal, and effort near failure costs recovery it cannot spare
-        const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, plusMax) : plusMax, Math.floor(expectedRIR(pct1rm, reps) - (dl ? 1 : 0)) - 1)) : 0;
+        // They go on the LAST set, judged by the reps it is expected to have left: extra reps on the first set spend the
+        // reserve every later set needs, and nothing follows the last one.
+        const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, plusMax) : plusMax, Math.floor(expectedRIR(pct1rm, reps) - rise * (sets - 1) - (dl ? 1 : 0) + 1e-9) - 1)) : 0;
+        const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`;
+        if (easedNote && !item.note) item.note = easedNote;
         if (S.warmupSets !== false) for (const st of warmups(w, bar, inc, schemeRole, S.plates)) item.sets.push({ w: st.w, reps: st.reps, kind: 'warm' });
         if (base.opener && slot.role === 'primary' && mode !== 'light' && !isDeload && !isTest && !rest) {
-          const layF = 1 + (P.layoffPct || 0), ow = barRound(tmOf(state, lift) * ex.mult * base.opener.pct * (mode === 'trim' ? TUNE.trim.load : 1) * layF, bar, inc, S.plates);
+          const layF = 1 + (P.layoffPct || 0), ow = barRound(tmOf(state, lift) * mult * base.opener.pct * (mode === 'trim' ? TUNE.trim.load : 1) * layF, bar, inc, S.plates);
           const lastWarm = item.sets.filter(x => x.kind === 'warm').reduce((m, x) => Math.max(m, x.w || 0), bar);
           const ws = S.warmupSets !== false ? openerWarm(ow, lastWarm, bar, inc, S.plates) : null;
           if (ws) item.sets.push({ w: ws, reps: 1, kind: 'warm' });
           const chartOp = oneRM > 0 ? plannedRPE(ow / oneRM, 1) : base.opener.rpe, opRpe = Math.abs(chartOp - base.opener.rpe) > 0.5 ? chartOp : base.opener.rpe; // the chart's number when a lowered Training Max moves it
           item.sets.push({ w: ow, reps: 1, pct: base.opener.pct * (mode === 'trim' ? TUNE.trim.load : 1) * layF, kind: 'single', rpeTarget: opRpe });
           const opLeft = Math.round(10 - opRpe);
-          item.note = `Opener: one single at about RPE ${opRpe} (about ${opLeft} clean rep${opLeft === 1 ? '' : 's'} left), then the working sets. Set the safeties.`;
+          item.note = `Opener: one single at about RPE ${opRpe} (about ${opLeft} clean rep${opLeft === 1 ? '' : 's'} left), then the working sets. Set the safeties.${easedNote ? ' ' + easedNote : ''}`;
         }
         for (let i = 0; i < sets; i++) {
-          const ind = i === 0 && plus > 0;
-          item.sets.push({ w, reps, pct, kind: 'work', ind, plus: ind ? plus : 0, rpeTarget: rpe });
+          const ind = i === sets - 1 && plus > 0;
+          const st = { w, reps, pct, kind: 'work', ind, plus: ind ? plus : 0, rpeTarget: tgt(i) };
+          if (rise > 0 && tgt(i) > tgt(0)) st.rise = tgt(i) - tgt(0); // the expected climb this set's rating is read against: the step between the targets as shown, so a set rated on its target reads exactly as the first
+          item.sets.push(st);
         }
         item.pctTM = pct; item.rpeTarget = rpe;
+        if (mult !== ex.mult) item.mult = Math.round(mult * 10000) / 10000; // the multiplier this session was planned with (readers fall back to the catalog's)
       } else {
         // ----- Self-loaded (belt squat, dumbbells, machines): double progression -----
         let sch, volF = 1, intF = 1;
@@ -642,12 +705,13 @@
     const rows = (evidence || []).filter(x => x.w > 0 && x.reps > 0 && x.reps <= MAX_EVIDENCE_REPS && !(x.planned > 0 && x.reps > x.planned + 8) && Number.isFinite(x.rpe) && x.rpe >= C.minRpe && x.rpe <= 10);
     if (!rows.length) return null;
     let num = 0, den = 0;
+    const row0 = rows.find(x => !(x.rise > 0) && (x.planned || x.reps) === reps), first0 = row0 ? row0.rpe : targetRPE; // the first work set's rating (the opener single is not one)
     for (const x of rows) {
       // Clearly hard: 1.5 RPE over its aim. Bonus reps raise the RPE by design; reps left undone count as RPE (a set
       // stopped at 4 of 8 at RPE 8.5 was not half a point over, it was the clearest hard set there is), as the weekly review reads it.
       const planned = x.planned || x.reps, hard = x.missed || x.rpe + Math.max(0, planned - x.reps) >= (x.target != null ? x.target : targetRPE) + Math.max(0, x.reps - planned) + 1.5;
       const wt = (x.first ? (hard ? C.firstSetHardWeight : C.firstSetWeight) : 1) * (x.rpe < 6 ? C.lowRpeWeight : x.rpe < 7 ? 0.5 : 1);
-      num += wt * e1rm(x.w, x.reps, x.rpe); den += wt;
+      num += wt * e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
     }
     const est = num / den;
     const ideal = est * pctForRTF(reps + Math.max(0, 10 - targetRPE));
@@ -661,14 +725,14 @@
     for (const x of rows) {
       const tgt = x.target != null ? x.target : targetRPE;
       const nearFloor = x.w <= floor + Math.max(floor * 0.01, (caps.inc || 0) / 2) + 1e-9; // the loaded weight is the floor rounded to the plates
-      if (!x.first && nearFloor && (x.missed || x.rpe >= tgt + C.floorHard)) floor *= C.floorStep;
+      if (!x.first && nearFloor && (x.missed || x.rpe >= Math.min(10, tgt + C.floorHard))) floor *= C.floorStep; // a later set's own target can sit at 9 or over: a 10 there is still too hard
     }
     const hitFloor = w < floor - 1e-9;
     w = Math.max(floor, Math.min(ceil, w));
     // RTS-style stop: a miss, a later set still 2+ over target after a correction, or the floor.
     const last = rows.reduce((a, b) => ((b.at || 0) > (a.at || 0) ? b : a), rows[rows.length - 1]); // the set logged last (by its time, when the caller gives one), not the last in the list: sets can be ticked out of order
     const missed = rows.some(x => x.missed);
-    const over = rows.length >= 2 && !last.first && last.w < plannedW * 0.995 && last.rpe >= (last.target != null ? last.target : targetRPE) + C.stopOver && last.rpe >= C.stopMin;
+    const over = rows.length >= 2 && !last.first && last.w < plannedW * 0.995 && last.rpe >= Math.min(9.5, (last.target != null ? last.target : targetRPE) + C.stopOver) && last.rpe >= C.stopMin; // 9.5 always counts: against a later set's own target of 8 or more, "two over" could never be rated
     const stop = missed || over || hitFloor;
     // why: what fired the stop, for the note that says so ('miss', 'over' or 'floor').
     return { w, est, ideal, conf, hitFloor, stop, why: missed ? 'miss' : over ? 'over' : hitFloor ? 'floor' : null, delta: w / plannedW - 1 };
@@ -692,9 +756,11 @@
     const clamp = (opts && opts.clamp) || [0.7, 1.3];
     const detail = opts && opts.detail ? [] : null;
     let num = 0, den = 0, n = 0, confHigh = 0;
+    const only = opts && opts.only; // one exercise read on its own, in catalog terms (the variation's ratio is learned from it)
     for (const e of sess.exercises || []) {
-      if (e.lift !== lift || !EX[e.ex] || !EX[e.ex].tm || EX[e.ex].mult < 0.8) continue;
+      if (only ? e !== only : (e.lift !== lift || !EX[e.ex] || !EX[e.ex].tm || EX[e.ex].mult < 0.8)) continue;
       if ((sess.skippedSlots || []).includes(e.slotKey)) continue;
+      const mult = only ? EX[e.ex].mult : opts && opts.mult ? opts.mult(e.ex) : (e.mult > 0 ? e.mult : EX[e.ex].mult); // calibration passes the lifter's ratios as they stand; other readers use the multiplier marked on the session
       const work = (e.sets || []).filter(x => (x.kind === 'work' || x.kind === 'single' || x.kind === 'test') && x.done);
       const firstWork = work.find(x => x.kind === 'work');
       const name = e.name || EX[e.ex].name;
@@ -712,14 +778,16 @@
           if (detail) detail.push({ name, w, reps, rpe: Number.isFinite(rpe) ? rpe : null, skip: !Number.isFinite(rpe) ? 'no RPE' : rpe < minRpe ? 'too easy' : reps > MAX_EVIDENCE_REPS ? 'too many reps' : tooMany ? 'reps far over plan' : 'no weight' });
           return;
         }
-        const raw = e1rm(w, reps, rpe) / EX[e.ex].mult;
+        const first0 = firstWork && !(firstWork.rise > 0) && Number.isFinite(firstWork.rpe) ? firstWork.rpe : e.rpeTarget;
+        const fresh = asTen || missedSet(x) || !(x.rise > 0) ? rpe : Math.max(4, freshRpe(rpe, x.rise, first0)); // the rating with the expected set-to-set rise allowed for (freshRpe); a miss is read as it is
+        const raw = e1rm(w, reps, fresh) / mult;
         // A set lifted under 60% or over 140% of its planned weight is a typo (a dropped or doubled
         // digit), not a reading, unless the lifter kept the number when asked (okW): the calibration
         // leaves it out. The chart passes its own clamp.
         if (!(opts && opts.clamp) && x.w > 0 && x.okW !== w && (w < x.w * 0.6 || w > x.w * 1.4)) { if (detail) detail.push({ name, w, reps, rpe, skip: 'looks like a typo' }); return; }
         let implied = raw;
         if (ref > 0) implied = Math.min(ref * clamp[1], Math.max(ref * clamp[0], implied));
-        const comp = String(e.ex).startsWith('comp_'); // the competition lift itself; a same-multiplier variation (the other bar position) is still a variation
+        const comp = only || String(e.ex).startsWith('comp_'); // the competition lift itself; a same-multiplier variation (the other bar position) is still a variation
         const wt = (comp ? 1 : 0.5) * (x === firstWork ? 0.5 : 1) * (rpe < 6 ? 0.35 : rpe < 7 ? 0.5 : 1);
         num += wt * implied; den += wt; n++;
         if (rpe >= 7.5 || (x.rpeTarget != null && x.rpeTarget >= 7)) confHigh += wt;
@@ -736,17 +804,91 @@
     const wk = Math.min(sess.week, block.weeks);
     return block.weeks > 1 ? TUNE.calibrate.allowance * (wk - 1) / (block.weeks - 1) : 0;
   }
+  // ---------- A variation's own ratio ----------
+  // One session's reading of each variation against its lift's max, as it stood before this session's calibration.
+  // The catalog's multiplier is an average; this is the lifter. Rules in TUNE.ratio. A light session teaches nothing
+  // unless reps were missed, as for a max. Nothing is written to the session: calibrate reads the lift's own estimate
+  // through the corrected ratios (opts.mult), and the app marks each exercise with the multiplier it was read with.
+  function learnRatios(state, sess) {
+    const moved = [], R = TUNE.ratio;
+    if (!sess || sess.isTest || sess.isDeload || sess.isRest || sess.skipped) return moved;
+    const crushed = sess.post && sess.post.difficulty === 4;
+    for (const e of sess.exercises || []) {
+      if (!e || !learnsRatio(e.ex) || !e.lift || !state.lifts[e.lift] || e.pctTM == null) continue;
+      if ((sess.skippedSlots || []).includes(e.slotKey)) continue;
+      const cur = state.lifts[e.lift].oneRM; if (!(cur > 0)) continue;
+      const f = ratioOf(state, e.ex), far = EX[e.ex].mult < 0.8;
+      const r = sessionEstimate(sess, e.lift, cur * f, { only: e });
+      if (r) {
+        const obs = r.est / cur, missed = (e.sets || []).some(x => x.kind === 'work' && x.done && missedSet(x));
+        let next = f;
+        if (obs < f * R.downAt && (missed || r.confHigh >= 1 || obs < f * R.downSure) && (sess.mode !== 'light' || missed)) next = Math.max(far ? obs : f + (obs - f) * R.smooth, f * R.downMax);
+        else if (obs > f * R.upAt && !missed && !crushed && r.n >= 2 && r.confHigh > 0 && sess.mode !== 'light') next = Math.min(f + (obs - f) * R.smooth, f * R.upMax);
+        next = Math.round(Math.min(R.max, Math.max(R.min, next)) * 1000) / 1000;
+        if (next !== f) {
+          state.ratio = (typeof state.ratio === 'object' && state.ratio) || {};
+          const was = state.ratio[e.ex] || {};
+          state.ratio[e.ex] = Object.assign({}, was, { f: next, n: (was.n || 0) + 1, date: sess.date || null });
+          moved.push({ ex: e.ex, lift: e.lift, was: f, had: was, obs, cur, est: r.est });
+        }
+      }
+    }
+    return moved;
+  }
+  // Once the session's calibration has moved the maxes: a bad (or good) day must not be counted twice. Where the
+  // lift's max moved the same way as a ratio learned from the same session, the ratio gives back what the max already
+  // took, so that max x ratio lands on what the variation's sets read and no further. Returns the log lines.
+  function settleRatios(state, moved, quiet) {
+    const lines = [], R = TUNE.ratio;
+    for (const m of moved || []) {
+      const rec = state.ratio && state.ratio[m.ex], now = state.lifts[m.lift] && state.lifts[m.lift].oneRM; if (!rec || !(now > 0)) continue;
+      const want = m.obs * m.cur / now; let f = rec.f;
+      if (f < m.was && now < m.cur) f = Math.min(m.was, Math.max(f, want));
+      else if (f > m.was && now > m.cur) f = Math.max(m.was, Math.min(f, want));
+      f = Math.round(Math.min(R.max, Math.max(R.min, f)) * 1000) / 1000;
+      if (f === m.was) { if (m.had && m.had.f > 0) state.ratio[m.ex] = m.had; else delete state.ratio[m.ex]; continue; } // the max took all of it
+      rec.f = f;
+      const pc = (v) => Math.round(EX[m.ex].mult * v * 100);
+      if (!quiet && pc(f) !== pc(m.was)) lines.push(`${EX[m.ex].name}: now loaded as ${pc(f)}% of your ${m.lift}, was ${pc(m.was)}% (your sets read about ${Math.round(m.est * EX[m.ex].mult)}).`);
+    }
+    return lines;
+  }
+  // Ratios from a log that predates them (an older backup, the first open after the update): every past session is
+  // read once, oldest first, against the max it was lifted under. base is the ratio as the current block began, which
+  // a replay of the block starts from.
+  function seedRatios(state) {
+    state.ratio = {};
+    const P = state.program || {}, inBlock = (s) => s.mesoCount === (P.mesoCount || 0) && s.blockIdx === (P.blockIdx || 0) && !s.isRest && (s.ts || 0) > (P.calibBaseTs || 0);
+    const list = (state.sessions || []).filter(s => s && !s.skipped).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    let based = false; const base = () => { if (based) return; based = true; for (const k of Object.keys(state.ratio)) state.ratio[k].base = state.ratio[k].f; };
+    for (const s of list) {
+      if (inBlock(s)) base();
+      const probe = { ratio: state.ratio, lifts: {} };
+      for (const l of ['squat', 'bench', 'deadlift']) probe.lifts[l] = { oneRM: s.calib && s.calib[l] && s.calib[l][0] > 0 ? s.calib[l][0] : (state.lifts[l] || {}).oneRM };
+      const moved = learnRatios(probe, s);
+      for (const l of ['squat', 'bench', 'deadlift']) if (s.calib && s.calib[l] && s.calib[l][1] > 0) probe.lifts[l].oneRM = s.calib[l][1]; // the max that session left
+      settleRatios(probe, moved, true);
+    }
+    base();
+    return state.ratio;
+  }
+  // A replay of the block (the app's recalibrateBlock) starts from the ratios as the block began.
+  function resetRatiosToBase(state) {
+    for (const k of Object.keys(state.ratio || {})) { const r = state.ratio[k]; if (r.base > 0) r.f = r.base; else delete state.ratio[k]; }
+  }
   function calibrate(state, sess) {
     const log = [];
     if (state.settings.autoCalibrate === false || sess.isTest || sess.isDeload || sess.isRest || sess.skipped) return log;
     const crushed = sess.post && sess.post.difficulty === 4;
     const names = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
     const allow = 1 + fatigueAllowance(sess);
+    const ratioMoves = learnRatios(state, sess);
     for (const lift of ['squat', 'bench', 'deadlift']) {
       const L = state.lifts[lift];
       const cur = L.oneRM;
       if (!(cur > 0)) continue;
-      const r = sessionEstimate(sess, lift, cur);
+      const mult = (id) => multOf(state, id);
+      const r = sessionEstimate(sess, lift, cur, { mult });
       const K = TUNE.calibrate;
       const weekKey = `${sess.mesoCount || 0}-${sess.week || 0}`;
       if (!r) {
@@ -754,8 +896,8 @@
         // still prove a floor. Two sessions in a row whose floor clears the max by 4% raise it
         // (2.5% at most, once a week). That is slow: a lighter session (the lift's variation day) that
         // does not clear restarts the count, so the note below is what tells a lifter to raise a low max.
-        const lb = sessionEstimate(sess, lift, cur, { minRpe: 4, floorRpe: K.minRpe });
-        if (!lb) { if (sessionEstimate(sess, lift, cur, { minRpe: 4, clamp: [0.5, 1.5] })) log.push(`${names[lift]}: sets far from plan left out as likely typos; 1RM stays ${cur}. Real? Fix them in History.`); continue; }
+        const lb = sessionEstimate(sess, lift, cur, { minRpe: 4, floorRpe: K.minRpe, mult });
+        if (!lb) { if (sessionEstimate(sess, lift, cur, { minRpe: 4, clamp: [0.5, 1.5], mult })) log.push(`${names[lift]}: sets far from plan left out as likely typos; 1RM stays ${cur}. Real? Fix them in History.`); continue; }
         const over = lb.est > cur * K.upFastAt;
         L.lbHits = over ? (L.lbKey === sess.date ? (L.lbHits || 1) : (L.lbHits || 0) + 1) : 0; L.lbKey = sess.date;
         if (over && L.lbHits >= 2 && !crushed && L.upKey !== weekKey) {
@@ -809,6 +951,7 @@
         else L.upKey = weekKey;
       }
     }
+    for (const line of settleRatios(state, ratioMoves)) log.push(line);
     return log;
   }
 
@@ -845,11 +988,13 @@
         if (s.mode !== 'light' && (e.autoStopped || e.cut > 0 || e.del > 0 || (s.skippedSlots || []).includes(e.slotKey) || e.sets.some(x => x.kind === 'work' && !x.done))) shortWork[e.lift] = true;
         if (!work.length && !opMiss) continue;
         const missed = work.filter(missedSet).length;
+        const first0 = work[0] && !(work[0].rise > 0) && Number.isFinite(work[0].rpe) ? work[0].rpe : e.rpeTarget; // the first work set's rating
         // Bonus reps raise the RPE by design: compare after taking the extra reps back out. A set
         // stopped short (not a miss) is compared as if the reps it left undone had been done: its RPE
         // plus the reps short, at most 10, so stopping short never reads as easier than planned.
         const deltas = work.filter(x => Number.isFinite(x.rpe) && x.rpeTarget != null && !((x.actualReps != null ? x.actualReps : x.reps) > x.reps + 8) && !(x.manualW && x.actualW != null && x.w > 0 && x.actualW < x.w * 0.97))
-          .map(x => { const got = x.actualReps != null ? x.actualReps : x.reps; return x.rpe + (missedSet(x) ? 0 : Math.max(0, Math.min(10 - x.rpe, x.reps - got))) - Math.min(Math.max(0, got - x.reps), Math.max(x.plus || 0, 2)) - x.rpeTarget; });
+          .map(x => { const got = x.actualReps != null ? x.actualReps : x.reps, late = x.rise > 0 && !missedSet(x); // a later set is compared as it is read (freshRpe) against the first set's target: rated like the first set it is on target, not "easier than planned"
+            return (late ? freshRpe(x.rpe, x.rise, first0) : x.rpe) + (missedSet(x) ? 0 : Math.max(0, Math.min(10 - x.rpe, x.reps - got))) - Math.min(Math.max(0, got - x.reps), Math.max(x.plus || 0, 2)) - (late ? x.rpeTarget - x.rise : x.rpeTarget); });
         const rpeDelta = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : 0;
         const g = EX[e.ex].group === 'push' ? 'push' : EX[e.ex].group === 'legs' ? 'legs' : 'hinge';
         per[e.lift].push({ role: e.role, missed: missed + opMiss, rpeDelta, rated: deltas.length, difficulty: s.post ? s.post.difficulty : 2, soreness: s.soreness ? s.soreness[g] : null, light: s.mode === 'light' });
@@ -1135,7 +1280,8 @@
             const rpe = x.rpe != null ? x.rpe : null;
             if (isTestBlock && rpe != null && rpe < 7 && reps >= 1 && w > topEasy) topEasy = w;
             if (rpe == null || rpe < 7 || rpe > 10 || !(reps > 0) || reps > MAX_EVIDENCE_REPS || !(w > 0)) continue;
-            const read = e1rm(w, reps, rpe);
+            const w0 = (e.sets || []).find(y => y.kind === 'work' && y.done), first0 = w0 && !(w0.rise > 0) && Number.isFinite(w0.rpe) ? w0.rpe : e.rpeTarget;
+            const read = e1rm(w, reps, x.kind === 'work' && x.rise > 0 && !missedSet(x) ? Math.max(4, freshRpe(rpe, x.rise, first0)) : rpe); // a later set is read with its expected rise allowed for, as calibration reads it
             if (!isTestBlock) best = Math.max(best, read);
             else if (w > topW || (w === topW && read > best)) { topW = w; best = read; } // the heaviest rated single: the best of several noisy readings runs high
           }
@@ -1184,6 +1330,7 @@
   // never across a block start, a deload taken early, a layoff restart or a max set by hand.
   function markReplayBase(state) {
     for (const k of ['squat', 'bench', 'deadlift']) { const L = state.lifts[k]; L.blockStartRM = L.oneRM; L.estAtBlockStart = L.est == null ? null : L.est; L.ratedAtBlockStart = L.rated || 0; L.upKey = null; L.dropKey = null; L.lbHits = 0; L.lbKey = null; L.easyRun = 0; L.easyKey = null; }
+    for (const k of Object.keys(state.ratio || {})) state.ratio[k].base = state.ratio[k].f;
   }
 
   // ---------- Program position ----------
@@ -1461,6 +1608,7 @@
       acc: {},
       program: { blockIdx: 0, week: 1, dayIdx: 0, mesoCount: 0, macroPos: 0, variantSet: 'A', setAdj: { squat: 0, bench: 0, deadlift: 0, acc: 0 }, runCeil: { squat: 1, bench: 1, deadlift: 1 }, loadAdj: { squat: 0, bench: 0, deadlift: 0 }, flags: { squat: 0, bench: 0, deadlift: 0 }, swaps: {}, special: null, nextBlockOverride: null, pendingDeload: false, lightRestOfWeek: false, startedAt: null, volumeDial: 0, blockClean: true, readinessBase: null, calibDrops: {}, fatigueBase: {}, chronicSince: 0, macroRough: 0 },
       learned: {},
+      ratio: {},
       current: null,
       sessions: [],
       log: [],
@@ -1470,5 +1618,5 @@
 
   root.Engine = { RM, pctForRTF, rtfForPct, e1rm, expectedRIR, plannedRPE, roundTo, floorTo, loadStep, barRound, loadRound, correctedLoad, openerWarm, plateLoad, EX, SWAPS, BLOCKS, MACRO, REST, TEST, CAPS, ACC_CAP, DAYS, MODES,
     readinessScore, sorenessFromGroups, buildSession, warmups, exerciseName, swapOptions, missedSet, liftCorrection, sessionEstimate, calibrate, fatigueAllowance, weeklyReview, weeklySets, mesoReview, applyTM, advanceDay, startDeloadNow, startActiveRest,
-    positionLabel, position, totalWeeks, accessoryProgress, cardioKcal, defaultState, estimateMinutes, minutesLeft, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase, energyOf, setEnergy };
+    positionLabel, position, totalWeeks, accessoryProgress, cardioKcal, defaultState, estimateMinutes, minutesLeft, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase, energyOf, setEnergy, setRise, freshRpe, ratioOf, multOf, learnRatios, settleRatios, seedRatios, resetRatiosToBase };
 })(typeof window !== 'undefined' ? window : globalThis);

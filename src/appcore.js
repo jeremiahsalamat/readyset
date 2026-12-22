@@ -109,9 +109,9 @@
       else if (w === 0) { msg = '0 lb.'; use = x.w; }
       else {
         let ref = x.w != null ? x.w : (e.target || e.plannedW || null), lo = 0.6, hi = 1.4;
-        if (x.open && e.lift && state.lifts[e.lift]) { ref = state.lifts[e.lift].oneRM * ((E.EX[e.ex] || {}).mult || 1); lo = 0.75; hi = 1.15; }
+        if (x.open && e.lift && state.lifts[e.lift]) { ref = state.lifts[e.lift].oneRM * (E.EX[e.ex] ? E.multOf(state, e.ex) : 1); lo = 0.75; hi = 1.15; }
         else if (!e.lift) { lo = 0.5; hi = 2; }
-        else if (x.kind === 'test' && ref > 0 && state.lifts[e.lift] && state.lifts[e.lift].oneRM > 0) hi = Math.min(hi, state.lifts[e.lift].oneRM * ((E.EX[e.ex] || {}).mult || 1) * 1.15 / ref); // a test line you make is a floor for the new max (mesoReview), so over 115% of the max is asked about, as on the open single
+        else if (x.kind === 'test' && ref > 0 && state.lifts[e.lift] && state.lifts[e.lift].oneRM > 0) hi = Math.min(hi, state.lifts[e.lift].oneRM * (E.EX[e.ex] ? E.multOf(state, e.ex) : 1) * 1.15 / ref); // a test line you make is a floor for the new max (mesoReview), so over 115% of the max is asked about, as on the open single
         if (ref > 0 && (w < ref * lo || w > ref * hi)) { msg = `${w} lb against ${x.open ? 'your 1RM of' : 'a planned'} ${Math.round(ref * 2) / 2} lb.`; use = x.open ? null : Math.round(ref * 4) / 4; } // the top single has no plan: it is checked against the max
       }
       if (msg) return carried != null && use != null ? { field: 'w', v: w, msg, use: carried, carried: true } : { field: 'w', v: w, msg, use };
@@ -137,7 +137,7 @@
   function rebaseExercise(state, e, isTest) {
     const S = state.settings;
     if (!e.lift || !E.EX[e.ex].tm) return null;
-    const tm = state.lifts[e.lift].tm, mult = E.EX[e.ex].mult;
+    const tm = state.lifts[e.lift].tm, mult = E.multOf(state, e.ex);
     const first = e.sets.find(x => x.kind === 'work');
     if (!first || first.pct == null) return null;
     let moved = 0, rebuilt = false;
@@ -148,7 +148,7 @@
       e.plannedW = planned;
       e.sets.forEach(x => { if (x.done || x.manualW || x.pct == null) return; x.w = E.loadRound(state, tm * mult * x.pct); x.actualW = null; moved++; });
       const one = state.lifts[e.lift].oneRM * mult; // the planned effort follows the new max, so the auto-correction aims right
-      if (one > 0 && e.pctTM != null) { const nr = E.plannedRPE(planned / one, first.reps); e.rpeTarget = nr; e.sets.forEach(x => { if (!x.done && x.kind === 'work') x.rpeTarget = nr; }); }
+      if (one > 0 && e.pctTM != null) { const nr = E.plannedRPE(planned / one, first.reps), exact = 10 - E.expectedRIR(planned / one, first.reps); e.rpeTarget = nr; e.sets.forEach(x => { if (!x.done && x.kind === 'work') x.rpeTarget = x.rise > 0 ? Math.min(10, Math.max(5, Math.round((exact + x.rise) * 2 + 1e-9) / 2)) : nr; }); } // each set keeps the rise it was planned with
     }
     const unloadable = same && e.sets.some(x => x.kind === 'warm' && !x.done && !x.manualW && x.w != null && E.loadRound(state, x.w) !== x.w);
     if ((!same || unloadable) && !isTest && !e.sets.some(x => x.kind === 'warm' && x.done) && S.warmupSets !== false) {

@@ -25,7 +25,7 @@
     if (!isObj(x)) return null;
     const kind = oneOf(get(x, 'kind'), ['warm', 'work', 'backoff', 'test', 'single'], 'work');
     const reps = int(get(x, 'reps'), 0, 50, 5);
-    return {
+    const out = {
       w: numOrNull(get(x, 'w'), 0, 2000), reps, pct: numOrNull(get(x, 'pct'), 0, 2), kind,
       ind: bool(get(x, 'ind')), plus: int(get(x, 'plus'), 0, 5, 0), rpeTarget: numOrNull(get(x, 'rpeTarget'), 1, 10), open: bool(get(x, 'open')),
       done: bool(get(x, 'done')), actualW: numOrNull(get(x, 'actualW'), 0, 2000), actualReps: numOrNull(get(x, 'actualReps'), 0, 50) == null ? null : int(get(x, 'actualReps'), 0, 50, null),
@@ -34,6 +34,8 @@
       timerSrc: bool(get(x, 'timerSrc')), autoReps: bool(get(x, 'autoReps')), autoW: bool(get(x, 'autoW')),
       okW: numOrNull(get(x, 'okW'), 0, 2000), okR: numOrNull(get(x, 'okR'), 0, 50),
     };
+    const rise = numOrNull(get(x, 'rise'), 0, 5); if (rise > 0 && kind === 'work') out.rise = Math.round(rise * 100) / 100; // the set-to-set rise this set's rating is read against (engine: TUNE.sustain)
+    return out;
   }
   // A stored session keeps the name of what was lifted then (low-bar, sumo...), but only one of the
   // catalog's own names for that exercise: never free text.
@@ -61,6 +63,9 @@
       needsWeight: bool(get(e, 'needsWeight')), startHint: ex.startHint || null, adjNote: str(get(e, 'adjNote'), 240, null) || null, note: str(get(e, 'note'), 240, null) || null,
       autoStopped: bool(get(e, 'autoStopped')), fold: oneOf(get(e, 'fold'), ['open', 'closed'], undefined),
     };
+    // The multiplier a variation was planned and read with, when the lifter's own ratio moved it off the catalog's.
+    const R = E.TUNE.ratio, m = ex.tm ? numOrNull(get(e, 'mult'), ex.mult * R.min, ex.mult * R.max) : null;
+    if (m != null && Math.abs(m - ex.mult) > 1e-6 && !String(exId).startsWith('comp_')) out.mult = Math.round(m * 10000) / 10000;
     return out;
   }
   // The check-in's answers stay with the session (History and the artifact store read them).
@@ -248,6 +253,20 @@
         if (!cuts) { p.setAdj[k] = 0; p.flags[k] = 0; restored.push(k); }
       }
     }
+    // Each variation's own ratio (engine: TUNE.ratio). A state saved before they existed (an older backup, the first
+    // open after the update) gets them read from its own log, once.
+    const RT = get(raw, 'ratio');
+    if (isObj(RT)) {
+      const R = E.TUNE.ratio; d.ratio = {};
+      for (const k of Object.keys(RT)) {
+        if (!own(E.EX, k) || !E.EX[k].tm || k.startsWith('comp_') || !isObj(RT[k])) continue;
+        const f = numOrNull(get(RT[k], 'f'), R.min, R.max); if (f == null) continue;
+        const o = { f: Math.round(f * 1000) / 1000, n: int(get(RT[k], 'n'), 0, 1e6, 0), date: dateStr(get(RT[k], 'date'), null) };
+        const b = numOrNull(get(RT[k], 'base'), R.min, R.max); if (b != null) o.base = Math.round(b * 1000) / 1000;
+        d.ratio[k] = o;
+      }
+    } else if (s.autoCalibrate === false) d.ratio = {}; // calibration off: nothing is read from the sets, the ratios included
+    else { try { E.seedRatios(d); } catch (e) { d.ratio = {}; } }
     d.log = (Array.isArray(get(raw, 'log')) ? get(raw, 'log') : []).slice(0, 300).filter(isObj).map(l => ({ date: dateStr(get(l, 'date'), '2000-01-01'), msg: str(get(l, 'msg'), 300) })).filter(l => l.msg);
     const LR = get(raw, 'lastReport');
     const liftName = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };

@@ -118,7 +118,8 @@ const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0, 0).getTime();
     expect(e.plannedW > oldPlan && r.moved === w2.length - 2, 'a new max moves the plan and the sets not lifted or typed', { r, oldPlan, now: e.plannedW });
     expect(w2[0].w === lifted && w2[0].done && w2[1].actualW === typed && w2[1].manualW, 'a lifted set and a typed weight stay as they are');
     expect(w2[2].actualW === null && w2[2].w === E.loadRound(st, st.lifts.squat.tm * w2[2].pct), 'a correction on a set not lifted yet gives way to the new plan', w2[2]);
-    expect(w2.slice(2).every(x => x.rpeTarget === e.rpeTarget) && e.rpeTarget === E.plannedRPE(e.plannedW / st.lifts.squat.oneRM, w2[0].reps), 'the planned effort follows the new max');
+    { const exact = 10 - E.expectedRIR(e.plannedW / st.lifts.squat.oneRM, w2[0].reps);
+    expect(w2.slice(2).every(x => x.rpeTarget === Math.min(10, Math.max(5, Math.round((exact + (x.rise || 0)) * 2 + 1e-9) / 2))) && w2.slice(2).some(x => x.rise > 0) && e.rpeTarget === E.plannedRPE(e.plannedW / st.lifts.squat.oneRM, w2[0].reps), 'the planned effort follows the new max, each set keeping its set-to-set rise', w2.map(x => [x.rpeTarget, x.rise])); }
     expect(r.rebuilt && JSON.stringify(e.sets.filter(x => x.kind === 'warm').map(x => x.w)) !== JSON.stringify(warmBefore.map(x => x.w)), 'warm-ups are built for the new plan', r);
   }
   {
@@ -407,6 +408,17 @@ process.on('exit', (code) => { if (!finished && code === 0) { console.log('FAIL 
     expect(threw && Date.now() - t1 < 1000, 'timed: a call that never settles is given up');
   }
   finished = true;
-  console.log(`${checks} checks, ${fails} failures`);
+  // ---------- rebaseExercise with a variation's own ratio (2026-12-21) ----------
+{
+  const st = mk(); st.ratio = { paused_squat: { f: 0.9, n: 1 } }; st.program.dayIdx = 2;
+  const e = E.buildSession(st, 'full').exercises.find(x => x.ex === 'paused_squat'), first = e.sets.find(x => x.kind === 'work');
+  e.plannedW = first.w;
+  expect(Math.abs(E.multOf(st, 'paused_squat') - 0.85 * 0.9) < 1e-9 && first.w === E.loadRound(st, st.lifts.squat.tm * 0.85 * 0.9 * first.pct) && first.w < E.loadRound(st, st.lifts.squat.tm * 0.85 * first.pct), 'a variation with its own ratio is planned from it, lighter than the catalog would', [first.w, e.mult]);
+  E.applyTM(st, 'squat', 395);
+  const r = C.rebaseExercise(st, e, false), w2 = e.sets.filter(x => x.kind === 'work');
+  expect(r.moved === w2.length && w2.every(x => x.w === E.loadRound(st, st.lifts.squat.tm * E.multOf(st, 'paused_squat') * x.pct)) && w2[0].w < E.loadRound(st, st.lifts.squat.tm * 0.85 * w2[0].pct), 'a new max mid-session rebases the variation on its own ratio, not the catalog\'s', w2.map(x => x.w));
+  expect(e.rpeTarget === E.plannedRPE(e.plannedW / (395 * E.multOf(st, 'paused_squat')), w2[0].reps), 'and its planned effort is read against the variation\'s own max', e.rpeTarget);
+}
+console.log(`${checks} checks, ${fails} failures`);
   process.exit(fails ? 1 : 0);
 })();

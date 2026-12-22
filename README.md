@@ -22,7 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2026-12-15 with build `7ae59db84790` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2026-12-21 with build `3ff1a3323c47` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -30,8 +30,51 @@ into either.
 
 ## Status
 
-- 2026-12-15: all six test suites pass (70,269 / 350 / 1,372 / 1,372 / 64 / 155); page 415,726 B, gzip 120,800 B
-  (budget 450 KB / 135 KB); build `7ae59db84790`, committed and pushed on 2026-12-15: on GitHub Pages and on the claude.ai
+- 2026-12-21: all six test suites pass (70,305 / 353 / 1,404 / 1,404 / 64 / 155); page 427,645 B, gzip 124,372 B
+  (budget 450 KB / 135 KB); build `3ff1a3323c47`, committed and pushed on 2026-12-21 on the owner's go-ahead: on GitHub Pages and on the
+  claude.ai copy.
+- Changes of 2026-12-21 (owner's request: a check of the programming logic, the RPE adjustments and how sustainable the
+  prescribed sets are, with his backup of that day as the case; no audit report; tests named SUS and RAT; a literature
+  check by a research agent, an independent review of the diff, simulator trials in `dev/sim/sustain.js`):
+  - **What his log showed.** The overhead press was loaded at the table's 62% of his bench while his own sets read about
+    56%, so it was an eight-rep max prescribed for three or four sets of eight, missed week after week, and no rule
+    learned from it. And every set of an exercise carried the first set's RPE: Build weeks 3 and 4 opened at RPE 8.5 for
+    four to six sets of eight, which puts the last sets at failure (the bench missed its fifth set of six planned on
+    2026-12-15).
+  - **Sets planned by their last set** (`TUNE.sustain`): effort is expected to rise half an RPE point a set at one weight
+    (Refalo et al. 2023), each set has its own target, and the last set of every barbell exercise stays at RPE 9 or
+    under, 8.5 in a deficit: reps come off first, then load. Build for a 337.5 squat is now 3x8, 4x8, 4x7, 4x6 at the same
+    weights. Bonus reps sit on the last set. Readings take the expected rise back out, so a later set rated on its
+    target no longer reads as a lower max; missed reps are read as they are. Peak, deload, easy and test weeks unchanged.
+  - **Each variation's own ratio** (`TUNE.ratio`, `state.ratio`): a variation is loaded and read at the table's share times
+    what the lifter's own sets show, learned after every session and read once from the existing log (his overhead
+    press: 56% of bench, so 3x7 at 120 lb next, not 135 for eights). The Program tab's Exercise choices card lists them.
+    This closes the "variation you are weaker at holds the max low" limit of 2026-12-15.
+  - The rise is an allowance, never a credit: a later set rated no harder than the first is read as rated, so a lifter
+    who rates every set the same (as the owner's log mostly does) is read exactly as before and gets no weight added.
+    The independent review found that and six more, all fixed and tested (REV): the fatigue stop could no longer fire
+    against a later set's higher target (a 9.5 now always counts); a bad day lowered a ratio and the max for the same
+    reading (the ratio now gives back what the max took); ratios were seeded with calibration off; a Peak session got
+    a rise when a set was removed; the post screen previewed a max change without the ratios; Undo left what a
+    session taught a ratio.
+  - Simulator, with effort made to rise inside a session (12 seeds, four lifter types, 36 weeks, new rules against the
+    2026-12-15 engine): sets with missed reps down by four fifths or more (a half to two thirds for a lifter whose
+    effort rises half again as fast as assumed, nine tenths with an overhead press 8% under the table), fatigue stops
+    to about a third, sessions rated very hard about halved, strength gain equal under both lenses, mean fatigue equal
+    or up to two tenths of a point lower. In the standard lenses, which have no rise at all, fatigue is equal or lower
+    and gain equal in lens F, 0.17 points lower in lens B (reps trimmed for a rise that world does not have). Tried
+    and not kept: a rise of 0.3 or 0.4 (more misses), a cap of 8.5 at maintenance (less fatigue, but a tenth less gain
+    where nearness to failure counts), a deficit cap of 9 (the misses return) or 8 (nothing over 8.5 in lens B).
+  - Simulator reference lines at maintenance (36 weeks, seed 7, lens B / F): normal +1.6/1.2/1.3 fat 4.3, +3.1/4.2/3.1
+    fat 4.6; fragile +0.6/-0.6/0.3 fat 7.4, +1.4/1.0/1.2 fat 6.9; robust +3.0/3.6/3.4 fat 2.7, +4.4/6.2/4.3 fat 2.7;
+    noisy +2.1/1.7/1.5 fat 3.8, +3.1/4.2/3.0 fat 4.0. One seed is noisy (the fragile lifter's days over the line swing
+    by 30 between seeds); the 12-seed averages above are the comparison.
+  - Not built, and why: learning each lifter's own set-to-set rise (ratings that copy the target shown, as the owner's
+    mostly do, would hide it; missed reps already reach the max and the ratio).
+- Waiting for the owner, from 2026-12-21, on the iPhone: the first session's targets rising set by set and
+  the note under a lift whose reps were trimmed, the overhead press at its new weight, and the ratio line on Program
+  (Exercise choices). Rate the last sets as they feel: a last set well over its target is what lowers a load.
+- Earlier: 2026-12-15, all six test suites passed (70,269 / 350 / 1,372 / 1,372 / 64 / 155); page 415,726 B, gzip 120,800 B; build `7ae59db84790`, committed and pushed on 2026-12-15: on GitHub Pages and on the claude.ai
   copy.
 - Changes of 2026-12-15 (owner's requests through the day; no audit report; tests named EB, VOL and R2; three
   independent reviews, 11 + 11 + 16 findings, the real ones fixed; simulator trials; two mutation runs over the
@@ -169,7 +212,8 @@ readyset.html     artifact page (no html/head/body wrapper; dev/artifact_page.py
 docs/index.html   standalone app; docs/sw.js (service worker), docs/manifest.webmanifest,
                   docs/version.txt (the build id phones check) and docs/icon-*.png are built too
 tests/            engine_fuzz.js, app_units.js, app_behaviour.js, sw_budget.js, static_checks.js (see Tests)
-dev/sim/          the training simulators; dev/reviews/ the review reports the rules came from
+dev/sim/          the training simulators (sustain.js: two engines side by side with effort rising inside a
+                  session); dev/reviews/ the review reports the rules came from
 dev/mutate.js     mutation check of the lines changed since the last commit (see Tests)
 dev/artifact_page.py  writes readyset.html as the complete document the claude.ai publisher takes (see Artifact)
 ```
@@ -419,6 +463,18 @@ Training rules (`src/engine.js`; change only with the simulator, see Tests):
   week with no fatigue signal, an earned set need not wait for the plan's own step-up while next week's barbell sets stay
   within 20% of this week's), `surplusAccStrength` true (accessories may then earn their set in Strength too). Maintenance
   is the plan as written.
+- `TUNE.sustain` (2026-12-21, sustainable sets): `rise` 0.5 (the RPE each further set at one weight is expected to cost),
+  `shortRise` 0.1 more when the exercise's rest is under `shortRest` 150 s, times `lowRepsF` 0.75 for sets of `lowReps` 5 or
+  fewer; `cap` 9 and `capDeficit` 8.5 (the highest RPE the LAST set of an exercise is planned at, to the half point);
+  `repsOff` 2 (reps that may come off the scheme to hold it, never under 3), then `loadFloor` 0.95 (load, 5% at most). Each
+  work set stores its own `rpeTarget` and `rise`; readings take the rise back out, except on a set with missed reps. Bonus
+  reps sit on the last set. Not applied in the Peak block or in deload, easy and test weeks.
+- `TUNE.ratio` (2026-12-21, each variation's own ratio, `state.ratio[exercise] = { f, n, date, base }`; a variation is
+  loaded and read at the catalog's multiplier times `f`): bounds `min` 0.80 and `max` 1.12; a reading under `downAt` 0.97
+  of the ratio lowers it (at once for the overhead press and the RDL, half way for a close variation, `downMax` 0.95 a
+  session), needing a set near failure, missed reps or a reading under `downSure` 0.95; a reading over `upAt` 1.02 raises
+  it `smooth` 0.5 of the way, `upMax` 1.025 a session. Current values for the owner are in his own data, not here; the
+  Program tab's Exercise choices card lists them.
 - `TUNE.review.stagger` true (2026-12-15, every eating condition): no earned set is added in the week the written plan
   itself adds a set to that lift (Build week 3); the lift can earn it at the next review. Accessories earn their set from week 2's review on, not week 1's.
   With every week perfect, barbell sets then rise at most 20% from one training week to the next inside a block.

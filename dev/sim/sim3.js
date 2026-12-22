@@ -82,7 +82,7 @@ function run(opts) {
     const rpe = 10 - (rtf - reps) + gauss() * PH.noise + sessBias * (opts.sessBiasSD || 0) + (opts.ratingBias || 0);
     return Math.max(5, Math.min(11, Math.round(rpe * 2) / 2));
   };
-  const train = (l, mult, w, reps, rpe, exId) => {
+  const train = (l, mult, w, reps, rpe, exId, restSec) => {
     const rel = w / (cap(l) * mult);
     const rir = Math.max(0, 10 - rpe);
     // Stimulus model. Default is sim3's. 'load' (the corrected copy) drops the RIR dependence for
@@ -107,7 +107,7 @@ function run(opts) {
     b.fit += PH.kFit * stim * Math.max(0, (PH.ceiling - 1 - b.fit - b.struct) / (PH.ceiling - 1));
     b.fat += PH.kFat * fatigue / 10;
     if (opts.cross) { const o = l === 'squat' ? 'deadlift' : l === 'deadlift' ? 'squat' : null; if (o) body[o].fat += opts.cross * PH.kFat * fatigue / 10; }
-    if (opts.acutePerSet) acute[l] += opts.acutePerSet;
+    if (opts.acutePerSet) acute[l] += typeof opts.acutePerSet === 'function' ? opts.acutePerSet(reps, restSec, trueRpe) : opts.acutePerSet; // a function models the set-to-set rise: capacity lost to each set until the session ends
     if (C && rel >= 0.6) {
       const frac = String(exId).startsWith('comp_') ? 1 : mult >= 0.8 ? 0.75 : 0.4; // fractional set counting (Pelland): specific sets count most
       const loadF = C.loadTerm === false ? 1 : Math.max(0.6, Math.min(1.2, 0.6 + (rel - 0.6) / 0.3 * 0.6)); // heavier is more specific to 1RM
@@ -167,11 +167,14 @@ function run(opts) {
         if (x.kind === 'warm') { x.actualW = x.w; x.actualReps = x.reps; continue; }
         const testLine = opts.appLike && e.lift && pos.isTest && e.role === 'primary';
         if (!e.lift || (e.pctTM == null && !testLine)) { x.actualW = acc[e.ex]; x.actualReps = x.reps; continue; }
-        const mult = E.EX[e.ex].mult;
+        const mult = (opts.trueMult && opts.trueMult[e.ex]) || E.EX[e.ex].mult; // the lifter's real ratio for the variation, when it is not the catalog's
         let w = x.actualW != null ? x.actualW : x.w;
         if (x.open) { w = Math.round(cap(e.lift) * 0.97 / 5) * 5; }
         if (!(w > 0) || !(cap(e.lift) > 0)) throw new Error('BAD');
-        let rpe = rpeFor(e.lift, mult, w, x.reps), reps = x.reps; const rpeBase = Math.min(10, rpe);
+        let rpe = rpeFor(e.lift, mult, w, x.reps), reps = x.reps;
+        if (opts.anchor && x.rpeTarget != null && Math.abs(rpe - x.rpeTarget) <= opts.anchor && trueRpe < 10) rpe = x.rpeTarget; // a lifter who taps the target shown unless the set was clearly off it
+        const rpeBase = Math.min(10, rpe);
+        if (x.kind === 'work' && !pos.isDeload && !pos.rest && !pos.isTest) { M.workSets = (M.workSets || 0) + 1; if (trueRpe >= 9.5) M.trueGrinds = (M.trueGrinds || 0) + 1; if (trueRpe - 10 >= 0.5) M.misses = (M.misses || 0) + 1; if (E.EX[e.ex].mult < 0.8) { M.farSets = (M.farSets || 0) + 1; if (trueRpe - 10 >= 0.5) M.farMisses = (M.farMisses || 0) + 1; } }
         // Missed reps come from the lifter's real effort, not the rating: noise that pushes a rating
         // past 10 is a set rated 10, not a failed one (A14-C3-10). The legacy lens keeps the old rule.
         const short = opts.appLike ? Math.round(Math.max(0, trueRpe - 10)) : Math.round(rpe - 10);
@@ -183,7 +186,7 @@ function run(opts) {
         else if (x.ind && x.plus && rpe <= 7.5) { const extra = Math.min(x.plus, Math.round(8 - rpe)); reps = x.reps + extra; rpe = Math.min(10, rpe + extra); trueRpe += extra; }
         x.actualReps = reps; x.rpe = rpe; x.actualW = w;
         if (rpe >= 9.5) M.grinds++;
-        train(e.lift, mult, w, reps, opts.trueTrain ? Math.max(0, Math.min(10, trueRpe)) : rpe, e.ex); // trueTrain: stimulus and fatigue from the real effort, not the rating
+        train(e.lift, mult, w, reps, opts.trueTrain ? Math.max(0, Math.min(10, trueRpe)) : rpe, e.ex, e.rest); // trueTrain: stimulus and fatigue from the real effort, not the rating
         sc(x);
         worst = Math.max(worst, rpeBase - (x.rpeTarget || rpeBase)); overSum += rpeBase - (x.rpeTarget || rpeBase); overN++;
         M.rpeOverSum += rpeBase - (x.rpeTarget || rpeBase); M.rpeOverN++;
@@ -197,7 +200,7 @@ function run(opts) {
         } else if ((x.kind === 'work' || x.kind === 'single') && !pos.isDeload && !pos.rest && !pos.isTest) {
           // as recalcExercise runs it: opener counts, misses flagged (the engine's own rule when it has one), Peak ceiling, the fatigue stop cuts the rest
           // a set that did not go up is read as one rep at RPE 10, a miss (recalcExercise); only lens M makes one
-          evidence.push({ w, reps: reps || 1, rpe, first: x === work[0] && !e.sets.some(y => y.kind === 'single' && y.done), missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.kind === 'single' ? x.rpeTarget : null, planned: x.reps }); // after the opener the first triple counts in full (recalcExercise)
+          evidence.push({ w, reps: reps || 1, rpe, first: x === work[0] && !e.sets.some(y => y.kind === 'single' && y.done), missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.rpeTarget != null ? x.rpeTarget : null, rise: x.kind === 'work' ? (x.rise || 0) : 0, planned: x.reps }); // after the opener the first triple counts in full (recalcExercise)
           const C = E.TUNE.correction;
           const up = pos.block.test ? C.ceilPeak : (mode === 'light' && C.ceilLight != null) ? C.ceilLight : C.ceil;
           const c = E.liftCorrection(evidence, e.plannedW, work[0].reps, e.rpeTarget, { down: C.floor, up, inc: st.settings.increment });

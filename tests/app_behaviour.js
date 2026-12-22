@@ -3282,7 +3282,7 @@ test('A17-C1P8-01: Program\'s week plan shows the days still to come as Today wi
     for (let d = 0; d < 4; d++) {
       const s2 = clone(st); s2.program.dayIdx = d; const plan = E.buildSession(s2, d >= P.dayIdx ? mode : 'full'), e = plan.exercises[0], f = e.sets.find(x => x.kind === 'work');
       const row = days[d] && days[d].querySelector('tr'), cells = row ? Array.from(row.querySelectorAll('td')).map(c => c.textContent) : [];
-      expect(cells[1] === `${e.sets.filter(x => x.kind === 'work' || x.kind === 'backoff').length}×${f.reps}${f.plus ? '+' : ''}` && cells[2] === String(f.w), `${name} day ${d}: the plan matches buildSession(${d >= P.dayIdx ? mode : 'full'})`, cells);
+      expect(cells[1] === `${e.sets.filter(x => x.kind === 'work' || x.kind === 'backoff').length}×${f.reps}${e.sets.some(x => x.plus > 0) ? '+' : ''}` && cells[2] === String(f.w), `${name} day ${d}: the plan matches buildSession(${d >= P.dayIdx ? mode : 'full'})`, cells);
     }
     if (sets) { const c = Array.from(days[P.dayIdx].querySelector('tr').querySelectorAll('td')).map(x => x.textContent); expect(c[1].startsWith(sets + '×'), `${name}: the light day shows ${sets} sets`, c); }
   }
@@ -4268,7 +4268,7 @@ test('EB: the Eating control on Program is stored with its date and a log line, 
   expect(!/deficit/i.test(notes()) && /Eating\s*Maintenance: the plan as written/.test(weekCard()), 'at maintenance Today names it, and the plan carries no note', [notes(), weekCard()]);
   await p.click('#tabbar [data-view="program"]');
   const note = () => txtOf(p.$('.energy-note')), plan = () => txtOf([...p.$$('[data-fold="prog-week"] details')][0].querySelector('tr'));
-  expect(p.$('#energy').value === '' && /^Maintenance: the plan as written: full sets, bonus reps on a good day, and a set earned when a week goes well\. Strength still climbs at maintenance/.test(note()) && /4×8\+/.test(plan()), 'Program opens on Maintenance, the plan as written', [p.$('#energy').value, note(), plan()]);
+  expect(p.$('#energy').value === '' && /^Maintenance: the plan as written: full sets, bonus reps on a good day, and a set earned when a week goes well\. Strength still climbs at maintenance/.test(note()) && /4×8/.test(plan()), 'Program opens on Maintenance, the plan as written', [p.$('#energy').value, note(), plan()]);
   await p.change('#energy', 'deficit');
   let S = w.stored();
   expect(S.settings.energy === 'deficit' && S.settings.energySince === iso(w.now) && /^Eating set to a deficit: /.test(S.log[0].msg), 'a deficit is stored with today\'s date and a line in the log', [S.settings.energy, S.settings.energySince, S.log[0]]);
@@ -4515,6 +4515,114 @@ test('R2: with no opener the first working set still counts half; a swap after a
   const w3 = new World(); seed(w3, { blockIdx: 0, week: 2, dayIdx: 0, macroPos: 0 }, { energy: 'deficit' }); const r = await w3.tab('A').open();
   await r.click('#tabbar [data-view="program"]'); await r.change('#energy', '');
   expect(w3.stored().log[0].msg === 'Eating set to maintenance: the plan as written.', 'and says nothing about the dial when it is at 0', w3.stored().log[0].msg);
+});
+// ---- 2026-12-21: sustainable sets and each variation's own ratio, as the app shows and stores them ----
+test('SUS: each set shows its own rising target, on-target ratings keep the weight, and a removed set renumbers the rest', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 4, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+  const plan0 = E.buildSession(w.stored(), 'full').exercises[0], pw = plan0.sets.filter(x => x.kind === 'work');
+  expect(pw.length === 4 && pw[0].reps === 6 && pw[3].rpeTarget > pw[0].rpeTarget && pw[3].rpeTarget <= 9 && /^6 reps a set, not 7: effort climbs set by set/.test(plan0.note || ''), 'Build week 4 squat for a 365 max: 4 x 6, not 4 x 7, the last set at RPE 9 or under, and a note says why', [pw.map(x => [x.reps, x.rpeTarget]), plan0.note]);
+  expect(new RegExp(`RPE ~${pw[0].rpeTarget} rising to ${pw[3].rpeTarget}`).test(txtOf(p.$('#main .pv-list'))), 'Today\'s preview gives the first and the last target', txtOf(p.$('#main .pv-list')).slice(0, 200));
+  await start(p, 'green');
+  const ex = () => cur(w).exercises[0], wi = () => workIdx(ex()), sets = () => wi().map(i => ex().sets[i]);
+  const shown = () => [...p.$$('#main .ex[data-ei="0"] button.rpe')].map(txtOf);
+  expect(JSON.stringify(shown()) === JSON.stringify(pw.map(x => `~${x.rpeTarget}`)) && new RegExp(`aim RPE ${pw[0].rpeTarget} rising to ${pw[3].rpeTarget}`).test(txtOf(p.$('#main .ex[data-ei="0"] .meta'))) && /6 reps a set, not 7/.test(txtOf(p.$('#main .ex[data-ei="0"]'))), 'the session shows each set\'s own target, the range in the header and the note', [shown(), txtOf(p.$('#main .ex[data-ei="0"] .meta'))]);
+  expect(JSON.stringify(sets().map(x => x.rise || 0)) === '[0,0.5,1,1.5]', 'each work set is stored with the rise it is read against', sets().map(x => x.rise));
+  const w0 = sets()[0].w;
+  await logSet(p, 0, wi()[0], { rpe: pw[0].rpeTarget }); await logSet(p, 0, wi()[1], { rpe: pw[1].rpeTarget });
+  expect(sets().slice(2).every(x => (x.actualW != null ? x.actualW : x.w) === w0) && /^On target/.test(ex().adjNote || ''), 'two sets rated on their own targets leave the weight alone and read "On target"', [ex().adjNote, sets().map(x => x.actualW)]);
+  // remove the third set: the fourth becomes the third, with the third's rise and target; Undo puts both back
+  await p.click(`#main .ex[data-ei="0"] [data-action="edit-sets"]`);
+  await p.click(`#main button.del[data-action="del-set"][data-ei="0"][data-si="${wi()[2]}"]`);
+  expect(sets().length === 3 && sets()[2].rise === 1 && sets()[2].rpeTarget === pw[2].rpeTarget, 'after a set is removed the next one takes its place in the count: its rise and its target', sets().map(x => [x.rise, x.rpeTarget]));
+  await p.click('#main [data-action="undo-del"][data-ei="0"]');
+  expect(JSON.stringify(sets().map(x => x.rise || 0)) === '[0,0.5,1,1.5]' && sets()[3].rpeTarget === pw[3].rpeTarget && sets()[2].rpeTarget === pw[2].rpeTarget, 'Undo puts the set back and the count with it', sets().map(x => [x.rise, x.rpeTarget]));
+});
+test('RAT: a missed overhead press lowers its own ratio, the session keeps the multiplier it was read with, and Program says so', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 3, dayIdx: 3, macroPos: 0 }); const p = await w.tab('A').open();
+  await p.click('#tabbar [data-view="program"]');
+  expect(!p.$('.ratio-note'), 'with every variation on the table\'s share, Program lists none');
+  await p.click('#tabbar [data-view="today"]');
+  await start(p, 'green');
+  const ei = cur(w).exercises.findIndex(e => e.ex === 'ohp'), wi = workIdx(cur(w).exercises[ei]), x0 = cur(w).exercises[ei].sets[wi[0]], wBefore = x0.w;
+  expect(ei >= 0 && wi.length >= 3 && cur(w).exercises[ei].mult === undefined, 'the overhead press opens on the catalog\'s multiplier', [ei, wi.length]);
+  for (const e2 of cur(w).exercises.map((e, i) => i).filter(i => i !== ei && cur(w).exercises[i].lift)) for (const si of workIdx(cur(w).exercises[e2])) await logSet(p, e2, si, { rpe: cur(w).exercises[e2].sets[si].rpeTarget });
+  await logSet(p, ei, wi[0], { rpe: x0.rpeTarget });
+  await logSet(p, ei, wi[1], { r: x0.reps - 1, rpe: 10 });
+  expect(cur(w).exercises[ei].autoStopped === true, 'the missed second set stops the exercise, as before', cur(w).exercises[ei].adjNote);
+  await finish(p, 2);
+  const S = w.stored(), last = S.sessions[S.sessions.length - 1], oe = last.exercises.find(e => e.ex === 'ohp'), f = S.ratio && S.ratio.ohp && S.ratio.ohp.f;
+  expect(f < 1 && f >= 0.95 && S.lifts.bench.oneRM === 255, 'saving the session lowers the overhead press\'s own ratio (5% at most) and leaves the bench max alone', [S.ratio, S.lifts.bench.oneRM]);
+  expect(oe.mult === Math.round(0.62 * f * 10000) / 10000 && (last.calibLines || []).some(l => /^Overhead Press: now loaded as \d+% of your bench, was 62%/.test(l)) && S.log.some(l => /^Overhead Press: now loaded as/.test(l.msg)), 'the session keeps the multiplier it was read with, and the log says what changed', [oe.mult, last.calibLines]);
+  await p.click('#tabbar [data-view="program"]');
+  expect(/^Loaded from your own sets: Overhead Press \d+% of your bench \(the table says 62%\)\./.test(txtOf(p.$('.ratio-note'))), 'Program\'s Exercise choices card lists the ratio that differs from the table', txtOf(p.$('.ratio-note')));
+  const st2 = E.sanitizeState(JSON.parse(JSON.stringify(S)), { trusted: true }); Object.assign(st2.program, { week: 3, dayIdx: 3 });
+  const next = E.buildSession(st2, 'full').exercises.find(e => e.ex === 'ohp');
+  expect(next.sets.find(x => x.kind === 'work').w < wBefore && JSON.stringify(st2.ratio) === JSON.stringify(S.ratio), 'the same day planned again is lighter, and the stored ratio survives a reload', [wBefore, next.sets.find(x => x.kind === 'work').w]);
+});
+test('SUS: the bonus-rep mark follows the last set into the plan tables and the check-in', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A').open();
+  const pw = E.buildSession(w.stored(), 'full').exercises[0].sets.filter(x => x.kind === 'work');
+  expect(pw[pw.length - 1].plus > 0 && !pw[0].plus && /3 × 8\+/.test(txtOf(p.$('#main .pv-list .pv-row'))), 'Build week 1: the + is on the last set, and Today\'s preview still shows 3 × 8+', txtOf(p.$('#main .pv-list .pv-row')));
+  await p.click('#tabbar [data-view="program"]');
+  expect(/3×8\+/.test(txtOf([...p.$$('[data-fold="prog-week"] details')][0].querySelector('tr'))), 'the Program tab\'s week plan shows it too', txtOf([...p.$$('[data-fold="prog-week"] details')][0].querySelector('tr')));
+  await p.click('#tabbar [data-view="today"]');
+  await checkin(p, 'green');
+  expect(/A \+ on the last set means bonus reps if it still moves well\./.test(txtOf(p.$('#main'))), 'a green check-in says where the bonus reps are', txtOf(p.$('#main .card p')));
+  await p.click('[data-action="start-session"]');
+  const si = cur(w).exercises[0].sets.findIndex(x => x.plus > 0), lastWork = workIdx(cur(w).exercises[0]).slice(-1)[0];
+  expect(si === lastWork && /bonus set/.test(p.$(`#main .ex[data-ei="0"] .set[data-si="${si}"]`).innerHTML) && p.$(`#r-0-${si}`).getAttribute('placeholder') === `${pw[0].reps}+`, 'in the session the last work set is the bonus set, its reps field reading "8+"', [si, lastWork]);
+});
+test('RAT: editing the session that moved a ratio re-reads it from where the block began (no second helping)', async () => {
+  const w = new World(); seed(w, { blockIdx: 0, week: 2, dayIdx: 3, macroPos: 0 }); const p = await w.tab('A').open();
+  await start(p, 'green');
+  const ei = cur(w).exercises.findIndex(e => e.ex === 'ohp'), wi = workIdx(cur(w).exercises[ei]), x0 = cur(w).exercises[ei].sets[wi[0]], t1 = cur(w).exercises[ei].sets[wi[1]].rpeTarget;
+  await logSet(p, ei, wi[0], { rpe: x0.rpeTarget });
+  await logSet(p, ei, wi[1], { r: x0.reps - 2, rpe: 10 });
+  await finish(p, 2);
+  if (p.$('[data-action="dismiss-report"]')) await p.click('[data-action="dismiss-report"]');
+  const S = w.stored(), id = S.sessions[S.sessions.length - 1].id, f = S.ratio.ohp && S.ratio.ohp.f;
+  expect(f < 1 && S.ratio.ohp.base === undefined, 'the missed overhead press lowered its ratio inside this block', S.ratio);
+  // the second set was a typo: all its reps were done, at the planned effort
+  await p.click('#tabbar [data-view="history"]');
+  await openRow(p, id);
+  await p.click(`[data-action="edit-session"][data-id="${id}"]`);
+  await p.change(`#r-${ei}-${wi[1]}`, String(x0.reps));
+  await p.click(`#main button[data-action="rpe"][data-ei="${ei}"][data-si="${wi[1]}"]`);
+  await p.click(p.sheet().querySelector(`[data-action="rpe-pick"][data-v="${t1}"]`));
+  await p.click('[data-action="edit-save"]');
+  if (p.$('#overlay [data-action="check-keep"]')) { await p.click('#overlay [data-action="check-keep"]'); await p.click('[data-action="edit-save"]'); }
+  const T = w.stored(), es = T.sessions.find(x => x.id === id), oe = es.exercises.find(e => e.ex === 'ohp');
+  expect(es.edited && !(T.ratio && T.ratio.ohp) && oe.mult === undefined, 'with the miss corrected the replay starts from the block\'s own ratios: the overhead press is back on the table\'s share, and the session says so', [T.ratio, oe.mult]);
+});
+test('REV: a Peak session gets no rise when a set is removed, the post screen previews through the ratios, and Undo takes a ratio back', async () => {
+  // Peak week 1: three triples on one target. Removing the last set and putting it back leaves them flat.
+  const w = new World(); seed(w, { blockIdx: 2, week: 1, dayIdx: 0, macroPos: 4 }); const p = await w.tab('A').open();
+  await start(p, 'green');
+  const sets = () => workIdx(cur(w).exercises[0]).map(i => cur(w).exercises[0].sets[i]), t0 = sets().map(x => x.rpeTarget);
+  expect(sets().length >= 2 && sets().every(x => !(x.rise > 0)) && new Set(t0).size === 1, 'Peak sets open flat: one target, no rise', sets().map(x => [x.rpeTarget, x.rise]));
+  await p.click(`#main .ex[data-ei="0"] [data-action="edit-sets"]`);
+  await p.click(`#main button.del[data-action="del-set"][data-ei="0"][data-si="${workIdx(cur(w).exercises[0]).slice(-1)[0]}"]`);
+  await p.click('#main [data-action="undo-del"][data-ei="0"]');
+  expect(JSON.stringify(sets().map(x => x.rpeTarget)) === JSON.stringify(t0) && sets().every(x => !(x.rise > 0)) && !/rising to/.test(txtOf(p.$('#main .ex[data-ei="0"] .meta'))), 'after a delete and its Undo they are still flat (the app used to give them a rise the plan never had)', sets().map(x => [x.rpeTarget, x.rise]));
+  // A lifter whose close-grip runs at 90% of the table: a day lifted on target previews no max change, as saving then does.
+  const w2 = new World(); seed(w2, { blockIdx: 0, week: 3, dayIdx: 3, macroPos: 0 }, null, { ratio: { close_grip: { f: 0.9, n: 3, base: 0.9 } } }); const q = await w2.tab('A').open();
+  await start(q, 'green');
+  expect(cur(w2).exercises[0].ex === 'close_grip' && cur(w2).exercises[0].mult === Math.round(0.9 * 0.9 * 10000) / 10000, 'the close-grip opens on the lifter\'s own multiplier', cur(w2).exercises[0].mult);
+  for (const ei of [0, 1]) for (const si of workIdx(cur(w2).exercises[ei])) await logSet(q, ei, si, { rpe: cur(w2).exercises[ei].sets[si].rpeTarget });
+  await q.click('[data-action="finish-lifting"]'); if (q.$('[data-action="finish-confirm"]')) await q.click('[data-action="finish-confirm"]');
+  await q.click('[data-action="post-diff"][data-v="2"]');
+  expect(!q.$('#main .post-move'), 'the post screen shows no arrow to a lower bench max (it used to preview 255 down to 242.5)', txtOf(q.$('#main')).slice(0, 300));
+  await q.click('[data-action="post-next"]');
+  expect(w2.stored().lifts.bench.oneRM === 255 && w2.stored().ratio.close_grip.f === 0.9, 'and saving leaves the bench max and the ratio where they were', [w2.stored().lifts.bench.oneRM, w2.stored().ratio]);
+  // A past session logged with missed overhead press reps moves the ratio; Undo takes the session and the ratio back.
+  const w3 = new World(); seed(w3, { blockIdx: 0, week: 3, dayIdx: 3, macroPos: 0 }); const r = await w3.tab('A').open();
+  await r.click('[data-action="backfill-open"]'); await r.change('#bf-date', iso(w3.now - 2 * 864e5)); await r.click('[data-action="backfill-start"]');
+  const ei = cur(w3).exercises.findIndex(e => e.ex === 'ohp'), wi = workIdx(cur(w3).exercises[ei]), x0 = cur(w3).exercises[ei].sets[wi[0]];
+  await logSet(r, ei, wi[0], { rpe: x0.rpeTarget }); await logSet(r, ei, wi[1], { r: x0.reps - 2, rpe: 10 });
+  await finish(r, 2);
+  expect(w3.stored().sessions.length === 1 && w3.stored().ratio.ohp && w3.stored().ratio.ohp.f < 1, 'the past session lowered the overhead press ratio', w3.stored().ratio);
+  await r.click('[data-action="undo"]');
+  expect(w3.stored().sessions.length === 0 && !w3.stored().ratio.ohp, 'Undo removes the session and what it taught the ratio', w3.stored().ratio);
 });
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });
 // A test whose promise never settles empties the event loop: node then exits 0 with the later tests never run (C1P5-04).

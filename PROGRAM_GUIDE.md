@@ -10,7 +10,7 @@ Page numbers refer to that book. Where the app makes a choice the book leaves op
 
 | Block | Weeks | Main lifts | Loads (as % of 1RM, TM = 90%) | Sets per lift per session | Then |
 |---|---|---|---|---|---|
-| Build A, then Build B | 4 + 4 | sets of 7-8 (deadlift: sets of 6, then 5) | 70% → 77% (+~3%/week) | 3 → 4, plus earned sets on the competition lift | 1 deload week each |
+| Build A, then Build B | 4 + 4 | sets of 8, then 7 and 6 as the load climbs (deadlift: sets of 6, then 5) | 70% → 77% (+~3%/week) | 3 → 4, plus earned sets on the competition lift | 1 deload week each |
 | Strength A, then Strength B | 3 + 3 | sets of 5, 4, 3; week 3 opens with one single at ~RPE 8 | 77% → 86% (the single ~92%) | 4 (3 in week 3), plus earned sets | 1 deload week each |
 | Peak & Test (optional, off by default) | 2 | triples then doubles | 86% → 90% | 3 | test week: one single at RPE 9 per lift |
 | Easy week | 1 (2 after a rough macro) | variations, half sets, half loads | | | the next macro |
@@ -23,6 +23,10 @@ how coaches get a full year out of the same structure without the lifts going st
 The Peak & Test block is off by default. The book says peaking is "only a good idea if you've got
 something to show for it" (p.285); without it the maxes come from your logged sets, and the
 Strength block's opener single already gives you a heavy single every six weeks.
+
+The Build block is written as 8s with a 7 in its last week; from week 3 the main lifts usually run a
+rep or two under that, because each exercise is planned by its last set (see "Sets you can finish"
+below).
 
 Deadlifts use sets of 5-6 in Build rather than 7-8: the book's hypertrophy range runs 6-10 (p.338),
 and high-rep deadlifts are where form breaks down and lower-back fatigue piles up out of all
@@ -137,6 +141,64 @@ lowered Training Max comes back first: each clean block restores 2.5 points, up 
 you chose. This is what turns "this lifter
 cannot recover from the written volume" into a program change rather than a repeated deload.
 
+## Sets you can finish: each exercise is planned by its last set
+
+At one weight, effort climbs from set to set. Trained lifters benching 75% of their max for six sets,
+stopping three reps short of failure and resting four minutes, went from about ten reps on the first
+set to seven on the last: roughly half a rep of reserve lost per set, with full rests and nowhere
+near failure (Refalo et al. 2023). Shorter rests lose more (Willardson & Burkett 2005, 2006; Senna et
+al. 2016), pressing loses more than squatting (Sánchez-Medina & González-Badillo 2011), and a fixed
+percentage held for five sets regularly ends at failure (Cowley et al. 2025). A rep-max chart knows
+none of this: its RPE describes the first set. A plan that reads "4 × 8 at RPE 8.5" off the chart is
+really 8.5, 9, 9.5, 10, and a fifth set fails. That is what the app used to prescribe in Build weeks
+3 and 4, and with an earned set or two on top it is what happened.
+
+So the plan now expects the rise and is judged by its last set:
+
+- **The expected rise** is half an RPE point per set with a full rest, 0.6 when the exercise's rest
+  is under two and a half minutes (the second lifts, at the default two), and three quarters of
+  either for sets of five reps or fewer. Half a point is the Refalo figure; the other two are
+  judgments in the direction the studies point, since nobody has measured them for sets stopped
+  short of failure.
+- **Each set has its own target.** A second lift planned at RPE 7 for four sets shows 7, 7.5, 8, 9.
+  Rating the last set 9 there is on target, not a hard day.
+- **The last set stays at RPE 9 or under** (to the half point a target is shown in), 8.5 in a
+  deficit. When the written reps would take it past that, reps come off first, two at most and never
+  under three, then load, 5% at most. The note under the exercise says so ("7 reps a set, not 8").
+  Reps go before load because the weight on the bar is what drives strength, and how close to
+  failure a set ends is not: across the trials, strength gains were the same over a wide range of
+  reps in reserve (Robinson et al. 2024; Grgic et al. 2022), while sets taken to failure cost a day
+  or two more recovery for the same volume (Morán-Navarro et al. 2017; Pareja-Blanco et al. 2020).
+  A load step that also adds a set is thereby paid for in reps, not in grinding.
+- **Bonus reps sit on the last set**, not the first, and only when that set is expected to have two
+  or more reps left. Extra reps on a first set spend the reserve every later set needs; nothing
+  follows the last one.
+- **Readings allow for the rise.** In the session, in calibration, in the weekly review and on the
+  History chart, a later set rated on its own target reads as the same max as the first set did.
+  Before this a lifter who rated honestly watched every fourth set "prove" a lower max. The rise is
+  an allowance, never a credit: a set rated no harder than the first set is read as rated, so
+  rating every set the same reads exactly as it always did, adds no weight and counts as on target,
+  not as easier than planned. A set with missed reps gets no allowance at all: failing is failing,
+  and it is read as it is.
+- The Peak block, deload, easy and test weeks are left as written: few sets, heavy or light on purpose.
+
+For a 337.5 lb squat this turns Build's 3×8, 4×8, 4×8, 4×7 into 3×8, 4×8, 4×7, 4×6 at the same
+weights (235, 245, 250, 260): the bar still goes up every week, and the last set of week 4 is an
+8.5, not a missed rep. The deadlift's sixes and fives and the whole Strength block already end under
+the cap and do not change.
+
+The numbers were chosen in the simulator with effort made to rise inside a session (`dev/sim/sustain.js`:
+lifters whose real rise is 0.6, 1 and 1.5 times the app's figure, who rate honestly or simply tap
+the target shown; 12 seeds of four lifter types, 36 weeks). Against the rules before it, the sets
+with missed reps fell by four fifths or more where the real rise is the app's figure or smaller, by
+a half to two thirds where it is half again as large, and by nine tenths for a lifter whose overhead
+press is 8% under the table's share; fatigue stops fell to about a third and sessions rated very
+hard about halved; strength gain was the same, under both ways of modelling it; average fatigue was
+the same or up to two tenths of a point lower, with about a tenth fewer days over the fatigue line. A cap of 8.5 at maintenance lowered
+fatigue a little further at no cost when strength was modelled as following load alone, but cost
+about a tenth of the gain when nearness to failure was allowed to matter, as it does for muscle
+(Robinson et al. 2024), so 9 stays for fed training and 8.5 is the deficit's.
+
 ## How it adapts
 
 ### Before a session: the check-in (6 taps)
@@ -147,7 +209,7 @@ before the next session, or the first one ever, asks one overall soreness questi
 
 | Score | What happens | Why |
 |---|---|---|
-| 50+ green | As planned. The first set of the main lift may take bonus reps: up to +2 in Build, +1 in Strength, none in Peak, and never past RPE 9. Deadlift takes +1 at most, with a rep held back | Rep PRs are "the most common" powerlifting PRs (p.86); failure is avoided (p.97) |
+| 50+ green | As planned. The last set of the main lift may take bonus reps when the plan expects it to have two or more left (in practice Build week 1, sometimes Strength week 1): up to +2 in Build, +1 in Strength, none in Peak, and never past RPE 9. Deadlift takes +1 at most, with a rep held back | Rep PRs are "the most common" powerlifting PRs (p.86); failure is avoided (p.97) |
 | 35-49 yellow | The session stands, trimmed: loads 2.5% down, no bonus reps, no earned extra sets. Same reps, same planned sets | "Most of those times, an overload is quite possible" (p.96); a small load nudge keeps the overload without the grind |
 | under 35 red | Light session recommended (Build: half the sets at 90% load; Strength: 70% / 70%; Peak: half the sets at 80%), or rest and keep the session for next time | The book's light-session recipe (pp.148-149). Light beats a day off for both fatigue and fitness (p.179) |
 
@@ -221,6 +283,10 @@ with reps left: it is not a failure, and it counts like any set through its reps
 RPE 7 reads as a set of 8 to failure). The same rule holds everywhere below: the first-set weight,
 the fatigue stop, the floor, calibration, the History detail and the weekly review.
 
+- Each set is read against its own target, with the expected set-to-set rise taken out (see "Sets
+  you can finish"): sets rated 7, 7.5, 8, 8.5 on a plan of 7, 7.5, 8, 8.5 all say the same thing, and the
+  weight stays. So do sets all rated 7: a later set is never read as easier than the first one was
+  rated. A set with missed reps is read as it is.
 - The first working set counts half: it often feels heaviest for reasons that are not fitness.
   One hard first set therefore moves the next set about half way; a second hard set confirms it
   and the full correction lands. A first set that was clearly hard (1.5+ RPE over target, or reps
@@ -246,7 +312,7 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   still a full RPE over target, or missed, lowers the floor another 7.5%: it brakes one bad reading
   without pinning the weight there.
 - **The fatigue stop.** The RTS-style rule most coaches use: missed reps (not a set stopped short), a set after the first that is still two
-  or more RPE over target (and at least RPE 8.5, so an easy day planned at RPE 5 is not cut short by
+  or more RPE over its own target, or rated 9.5 or 10 whatever its target (and at least RPE 8.5, so an easy day planned at RPE 5 is not cut short by
   an RPE 7 set) after the weight has already been corrected down, or the floor being reached, ends the
   exercise (the set it reads is the one you logged last, whatever order you ticked them in). The remaining sets are cut automatically, with a Restore button if you know
   better, and the note under the exercise says which of the three it was. The same note names bonus reps you took. A cut you make yourself
@@ -266,7 +332,7 @@ The number you typed at setup is only a starting point. After each training sess
 reads every working set with an RPE on a competition lift (or a close barbell variation such as
 close-grip bench or paused squat), turns each into an implied 1RM, and takes a confidence-weighted
 average: variations half weight (so a day of variation sets alone needs more sets to move a max),
-first sets half weight, RPE 6.5 half weight (sets under RPE 6.5 are left out of the average; see below). Rating every set 1 RPE too high ends up with loads about 3% lighter than they could be.
+first sets half weight, RPE 6.5 half weight (sets under RPE 6.5 are left out of the average; see below). Each set is read with its expected set-to-set rise taken out, so a later set on its target reads as the first did; missed reps are read as they are. Rating every set 1 RPE too high ends up with loads about 3% lighter than they could be.
 
 When you finish lifting, the app shows each lift's estimate for today beside its current 1RM and the
 difference between them: green at or over the 1RM, amber more than 3% under it (the drop line below),
@@ -325,6 +391,34 @@ saving stores. The Program tab shows each 1RM against where the block began ("1R
   the current block, puts the maxes back to where the block started and re-reads every session of
   the block in date order, so the correction lands exactly as if it had been logged that way. A past
   session dated before a max you set by hand does not move that max.
+
+**A variation's own ratio.** A variation is loaded as a share of its lift's Training Max: the
+overhead press as 62% of the bench, a paused squat as 85% of the squat. Those shares are averages,
+and people differ: the one study that predicted a shoulder press from a bench press was off by 7%
+for the typical lifter and warned of large differences between them (Wong et al. 2013). A lifter
+whose press is 56% of their bench was handed an eight-rep max for four sets of eight every week, and
+nothing learned from it, because the press says nothing about the bench. Each variation now keeps
+its own ratio, read from its own sets after every session against the lift's max as it stood before
+that session:
+
+- A reading more than 3% under the ratio, with a set near failure or missed reps behind it, lowers
+  it: at once for a variation nothing else reads (the overhead press, the Romanian deadlift), half
+  way for a close one (the lift's max takes the other half, below), 5% a session at most.
+- A reading more than 2% over raises it half way, 2.5% a session at most, and needs two rated sets,
+  one near failure, no missed reps and a session that did not crush you.
+- A light session teaches nothing unless reps were missed. The ratio stays within 80-112% of the
+  table's share. The competition lifts have none.
+- Calibration then reads a close variation through its own ratio, so a variation you are weaker at
+  than the table assumes no longer holds that lift's max a few percent low.
+- A bad day is counted once. Where the lift's max falls in the same session, the ratio gives back
+  what the max already took, so the variation is never assumed weaker than its own sets read.
+- With calibration switched off in Settings nothing is read from your sets, the ratios included.
+  Undoing or editing a session takes back what it taught a ratio.
+
+The log says when a ratio moves ("Overhead Press: now loaded as 56% of your bench, was 59%"), the
+Program tab's Exercise choices card lists the ones that differ from the table, and a log from
+before ratios existed is read once, oldest first, so the first session after the update is already
+right-sized. Editing a session of the current block re-reads the ratios with the maxes.
 
 The History tab shows the weekly average of those implied maxes per lift against your 1RM over
 time (the dashed line, stepping where a session, a test or you changed it), which is the honest
@@ -575,6 +669,7 @@ only when you mean to lose or gain over weeks.
 | What | In a deficit | Why |
 |---|---|---|
 | Loads (% of Training Max) | unchanged | The weight on the bar is the signal that keeps strength and muscle. Strength and size hold for months on a third of the volume, or less, as long as the load stays (Bickel et al. 2011; Spiering et al. 2021) |
+| Last set of each lift | planned at RPE 8.5 or under (9 when fed); a rep comes off where it would pass | Strength does not need sets near failure (Robinson et al. 2024), failure costs a day or two more recovery (Morán-Navarro et al. 2017), and the contest-prep advice is to keep failure off heavy compound lifts (Helms et al. 2015). No study has measured whether a deficit makes effort rise faster within a session; the lower cap is a margin, not a measured effect |
 | Barbell sets | one fewer on every barbell exercise, never under two | Recovery is poorer when underfed: muscle protein synthesis falls by about a quarter within days (Areta et al. 2014), and a deficit of about 500 kcal a day is enough to stop lean mass being gained at all (Murphy & Koehler 2022). The sets that cost the most recovery are the ones to give up |
 | Accessories | as written | They cost little to recover from, and they keep each muscle near ten sets a week, the level at which trained lifters lost little or no lean mass while dieting (Roth, Schoenfeld & Behringer 2022) |
 | Bonus reps | none | The reps stay as planned, with reps in reserve; effort near failure costs recovery a cut cannot spare |
@@ -715,10 +810,17 @@ on the studies and on the time budget, not on it.
   a year at best once past the intermediate stage. Your own log is the only evidence that counts.
 - The readiness score weights are a design choice (sleep 30%, energy 25%, soreness 25%,
   motivation 20%); the book names these signals but gives no formula.
-- A variation you are weaker at than the table assumes (close-grip at 85% of your bench where the
-  app assumes 90%, say) reads as a weak bench on its day and holds that max a few percent low. The
-  app cannot tell which it is. If one variation always reads low in History's chart details, swap
-  it in Program or raise the max by hand.
+- The set-to-set rise (half an RPE point a set) is one study's figure for the bench press with long
+  rests, applied to every lift, and the adjustments for short rests and low reps are judgments. Your
+  own rise may be smaller or larger: the app does not learn it. If your last sets keep landing well
+  over their targets, say so in the ratings and the loads come down; ratings that copy the target hide it
+  until reps are missed.
+- A variation's ratio is learned from that variation's sets where it sits in the week (an overhead
+  press after close-grip bench is a tired overhead press). Moved to another day or done fresh it
+  will read higher for a few sessions.
+- A ratio and a max are read from the same sets, so for a close variation the app splits a low
+  reading between them and lets the competition lift settle it. For a few weeks after a real change
+  in either, both can sit a percent or two off.
 - A max that was lowered comes back slowly when the sets that follow are easy ones: they prove a
   floor, not a max. If the weights feel light for a week or two after a drop, raise it in Settings.
 - With calibration on and no RPEs logged, nothing can move: no max, no earned set, no stall rule.
