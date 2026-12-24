@@ -22,7 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2026-12-22 with build `1ea5119025b1` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2026-12-23 with build `b4214e4cc2e6` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -30,6 +30,40 @@ into either.
 
 ## Status
 
+- 2026-12-23: all six test suites pass (70,469 / 353 / 1,545 / 1,545 / 64 / 155); page 454,613 B, gzip about 133,400 B
+  (budget 450 KB / 135 KB, so little room is left); build `b4214e4cc2e6`, committed and pushed on 2026-12-23 on the owner's go-ahead: on GitHub Pages and on the claude.ai copy.
+- Changes of 2026-12-23 (owner's request: every part of the app, the programming logic above all, for better progress and fatigue
+  management, then a second run on the engine alone; no audit report; six independent reviews by agent, every finding reproduced
+  before it was fixed; tests named SOSO, CLAMP, FLOOR, LOW, RESTART, SKIP, PLUS, DELOAD, WB and SS in the engine suite, SKIP, BEST
+  and AF in the app suite; the new tests were run against the old code and fail there):
+  - **A so-so day asked for more work than a good one.** Since 2026-12-21 the lighter load of a trimmed day, a pushed-on week or the
+    week back after time off passed the last-set cap with the rep back on: Build week 4 was 8% more barbell work on a so-so day and
+    13% more in the "5% lighter" week. Such a day now takes its reps from the same day at full load.
+  - **Build's effort climbs evenly** (`TUNE.sustain.capByWeek`): last sets at RPE 7, 8, 8.5, 9; it was 7, 9, 8.5, 9.
+  - **A deload can be skipped, by choice** (`TUNE.fresh`, `deloadOffer`, `skipDeload`): five weeks in nineteen are light whether or
+    not there is fatigue. Today offers it only with readiness 60+, maxes held, three clean blocks behind and no deficit.
+  - **The Strength deload keeps its load** (50% of the sets at 85%, was 70% / 70%).
+  - **Readings.** Once a hard first set has brought the weight down, a later set on its own target no longer lowers it again.
+    Easy sets are read one rep harder than rated, not all as 6.5, so a max entered too low climbs back. Without a missed rep a max
+    cannot fall more than 10% under the best of the last five block starts (`lifts.*.starts`). The late-block credit no longer blocks a drop.
+  - **Weekly review and blocks.** No set is earned in a week whose sets lowered that lift's max. The first week after a long break
+    corrects the max without counting as fatigue. A block with more than a day a week skipped gives no volume back. A deficit left
+    inside an easy week is eased out of too. Easy week 1 sets no longer lead to a cut where on-target ones hold.
+  - **Calibration off:** the block-end estimate is a mean, not the best set of dozens (very hard sessions in 95 simulated weeks: 79 to 22).
+  - **App:** best sets card in History and "New best" after lifting; "Last time" shows the same day's exercise, not the lighter bench of
+    the day before; the note left on that day comes back; numbers typed in Settings are kept when the next tap is a chip or a
+    checkbox; Program's week plan follows the way out of a deficit; and smaller fixes (AF tests).
+  - **Simulated over 76 weeks against the released version** (32 seeds, both ways of modelling strength, effort rising inside a
+    session): average lifter 7-9% more strength with every deload taken, 9-13% with the offers taken, and about half the days over the
+    fatigue line; fast recoverer 6-7% and 19-27%; slow recoverer about 16% more strength from a small base (2.2 to 2.6 points, 1.2 to
+    1.4) at 0.05 to 0.2 of a point more mean fatigue and up to 11% more days over the line. A model: read directions, not sizes.
+  - **Tried and not kept** (simulated): taking the rep off only the last sets (three times the fatigue stops); a rep curve learned for each lifter
+    (reads maxes better, no more strength); a top single every heavy week (neutral); a smaller late-block credit (fewer hard sets, but up
+    to 9% less strength in one model for a lifter who rates on target); 25 other changes to sets, loads, triggers and caps, all within noise.
+  - **Left open:** a dial set below zero by hand is still raised by a clean Build block; "run Build" chosen by hand at a macro's end
+    drops the two easy weeks a stall asked for; switching Eating away and back the same day restarts its "since" date.
+- Waiting for the owner, from 2026-12-23, on the iPhone: a number typed in Settings then a tap on a plate or a checkbox; the skip card when it first
+  appears (three clean, fed blocks from now at the earliest); the best sets card at the phone's width.
 - 2026-12-22: all six test suites pass (70,356 / 353 / 1,462 / 1,462 / 64 / 155); page 436,320 B, gzip about 127,800 B
   (budget 450 KB / 135 KB); build `1ea5119025b1`, committed and pushed on 2026-12-22 on the owner's
   go-ahead: on GitHub Pages and on the claude.ai copy.
@@ -447,7 +481,7 @@ reference (`node dev/sim/sim4.js src/engine.js normal app`). Run sim3 with
 node dev/sim/run3.js fragile baseline 36 7
 ```
 
-(profile, lens, weeks, seed). The lens is `legacy` (or `baseline`, the old sim3), `A` (the app's
+(profile, lens, weeks, seed). `sim3.run()` also takes `takeOffer: true`, a lifter who skips every deload the app offers to skip. The lens is `legacy` (or `baseline`, the old sim3), `A` (the app's
 wiring), `B` (A plus realistic rating noise and structural gain) or `F` (B plus load-based
 stimulus); judge a change under both B and F, over several seeds. In A, B and F a set misses reps
 only when the lifter's real effort passes failure; rating noise above 10 is a set rated 10 (the
@@ -503,6 +537,7 @@ Training rules (`src/engine.js`; change only with the simulator, see Tests):
 - `TUNE.sustain` (2026-12-21, sustainable sets): `rise` 0.5 (the RPE each further set at one weight is expected to cost),
   `shortRise` 0.1 more when the exercise's rest is under `shortRest` 150 s, times `lowRepsF` 0.75 for sets of `lowReps` 5 or
   fewer; `cap` 9 and `capDeficit` 8.5 (the highest RPE the LAST set of an exercise is planned at, to the half point);
+  `capByWeek` (2026-12-23) a lower cap for some weeks: Build 9, 8, 8.5, 9, bonus reps included;
   `repsOff` 2 (reps that may come off the scheme to hold it, never under 3), then `loadFloor` 0.95 (load, 5% at most). Each
   work set stores its own `rpeTarget` and `rise`; readings take the rise back out, except on a set with missed reps. Bonus
   reps sit on the last set. Not applied in the Peak block or in deload, easy and test weeks.
@@ -512,6 +547,10 @@ Training rules (`src/engine.js`; change only with the simulator, see Tests):
   session), needing a set near failure, missed reps or a reading under `downSure` 0.95; a reading over `upAt` 1.02 raises
   it `smooth` 0.5 of the way, `upMax` 1.025 a session. Current values for the owner are in his own data, not here; the
   Program tab's Exercise choices card lists them.
+- `TUNE.fresh` (2026-12-23, the deload that may be skipped): `ready` 60 (average readiness over the block's last two weeks), `checkins` 6,
+  `held` 0.99 and `worst` 0.96 (the three maxes against the block's start, on average and the lowest), `cleanRun` 3 (clean, fed, trained
+  blocks in a row before this one: `program.cleanRun`). The offer is `program.deloadOffer`; `program.straight` marks the block after a skipped one.
+- Strength's first-half deload, `BLOCKS[1].deloadA`: `vol` 0.5, `int` 0.85 (2026-12-23; was 0.7 / 0.7).
 - `TUNE.accessory` (2026-12-22): `range` 3 (reps from the bottom of the range to the ones that earn weight), `widest` 8 (the
   most, where a step is a big jump), `holdAt` 9 (a set rated this hard keeps the rep goal), `easeAt` 9.5 (takes one off).
 - `TUNE.calibrate.allowance` 0.03 (late-block sets are read up to this much higher when a max may rise) and

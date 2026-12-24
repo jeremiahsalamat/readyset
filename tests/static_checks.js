@@ -229,7 +229,7 @@ expect(/(^|\n)input::placeholder, textarea::placeholder \{ color: var\(--muted\)
   expect(calm.length < css.length && moving.length === 0, 'every transition and animation sits under prefers-reduced-motion: no-preference' + (moving.length ? ': ' + moving.join(' | ') : ''));
 }
 // C1P9-04: a card's title is an h2 (Program, History and Settings began at h3, and Today went from h1 to h3); it keeps the h3 look.
-expect(app.includes("foldHead(id, title, closed, o.sum, 'h2')") && !/<h3>(Deload suggested|\$\{gap\} days since|Log a past session)/.test(app) && (app.match(/<h2 class="card-h">/g) || []).length === 3
+expect(app.includes("foldHead(id, title, closed, o.sum, 'h2')") && !/<h3>(Deload suggested|\$\{gap\} days since|Log a past session)/.test(app) && (app.match(/<h2 class="card-h">/g) || []).length === 4
   && /(^|\n)h3, h2\.fold-h, h2\.card-h \{ font-size: 1\.15rem;/.test(css), 'card titles are h2 with the h3 look, so no view skips a heading level');
 
 // Pairs of scripts in, for each pair whether the two have the same syntax tree out (acorn inside Node, see below).

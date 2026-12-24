@@ -282,6 +282,10 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 th { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tablewrap { overflow-x: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.best-t small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.best-t td, .best-t th { padding-left: 4px; padding-right: 4px; }
+.best-t td.new b { color: var(--good); }
 @media (max-width: 360px) { .maxes-t th, .maxes-t td { padding-left: 3px; padding-right: 3px; } } /* at 320 px the Flags column, the fatigue mark, sat past the card's edge (C1P8-04) */
 .wk-plan td + td { white-space: nowrap; } /* "2×12–15", "150 / 315" and "44% TM" each stay on one line; the exercise name wraps instead */
 .loglist { display: flex; flex-direction: column; gap: 8px; }

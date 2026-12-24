@@ -203,7 +203,7 @@ function run(opts) {
           evidence.push({ w, reps: reps || 1, rpe, first: x === work[0] && !e.sets.some(y => y.kind === 'single' && y.done), missed: E.missedSet ? E.missedSet(x) : reps < x.reps, target: x.rpeTarget != null ? x.rpeTarget : null, rise: x.kind === 'work' ? (x.rise || 0) : 0, planned: x.reps }); // after the opener the first triple counts in full (recalcExercise)
           const C = E.TUNE.correction;
           const up = pos.block.test ? C.ceilPeak : (mode === 'light' && C.ceilLight != null) ? C.ceilLight : C.ceil;
-          const c = E.liftCorrection(evidence, e.plannedW, work[0].reps, e.rpeTarget, { down: C.floor, up, inc: st.settings.increment });
+          const c = E.liftCorrection(evidence, e.plannedW, work[0].reps, e.rpeTarget, { down: C.floor, up, inc: st.settings.increment, held: true });
           if (c) {
             const tgt = E.correctedLoad ? E.correctedLoad(st, c.w, e.plannedW, up) : E.loadRound(st, c.w); work.forEach(y => { if (!y.done) y.actualW = tgt; });
             if (c.stop && work.some(y => !y.done && y !== x)) { stopped = true; M.stops++; }
@@ -256,6 +256,7 @@ function run(opts) {
     if (st.settings.tmPct !== tmBefore) M.tmPath.push(`w${week} clean ${tmBefore}>${st.settings.tmPct}`);
     if (res.stall) { allStall.push({ week, macro: macrosDone + 1, lines: res.stall.lines }); }
     if (res.restDone && P.macroPos === 0 && P.blockIdx === 0 && P.week === 1 && !P.special) endedMacro = true;
+    if (opts.takeOffer && P.deloadOffer) { E.skipDeload(st); M.skipped = (M.skipped || 0) + 1; } // opts.takeOffer: a lifter who skips every deload the app offers to skip (engine: deloadOffer); without it every deload is taken
     if (takeDeload) { takeDeload = false; const was = st.program.chronicSince; E.startDeloadNow(st); if (!opts.appLike || st.program.chronicSince !== was) st.program.chronicSince = Date.UTC(2026, 0, 5) + day * 864e5; } // in the app an easy week standing in for a deload (Peak) starts no new window
     dayPass(GAPS[i % 4]);
     if (endedMacro) { snapMacro(); macrosDone++; if (!opts.weeks && macrosDone >= opts.macros) break; }

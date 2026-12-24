@@ -24,9 +24,9 @@ The Peak & Test block is off by default. The book says peaking is "only a good i
 something to show for it" (p.285); without it the maxes come from your logged sets, and the
 Strength block's opener single already gives you a heavy single every six weeks.
 
-The Build block is written as 8s with a 7 in its last week; from week 3 the main lifts usually run a
-rep or two under that, because each exercise is planned by its last set (see "Sets you can finish"
-below).
+The Build block is written as 8s with a 7 in its last week; from week 2 the main lifts usually run a
+rep or two under that, because each exercise is planned by its last set, and how hard that set may be
+climbs week by week (see "Sets you can finish" below).
 
 Deadlifts use sets of 5-6 in Build rather than 7-8: the book's hypertrophy range runs 6-10 (p.338),
 and high-rep deadlifts are where form breaks down and lower-back fatigue piles up out of all
@@ -138,7 +138,7 @@ the Peak. At −2 the Training Max percentage comes down instead (2.5 points at 
 block is where the dial is lost, only a clean Build block earns a step back below zero (a
 low-volume Strength block is clean almost every time and would hand it back too early). A
 lowered Training Max comes back first: each clean block restores 2.5 points, up to the percentage
-you chose. This is what turns "this lifter
+you chose. A block with more than a day a week skipped proves nothing about its volume, so it gives neither back. This is what turns "this lifter
 cannot recover from the written volume" into a program change rather than a repeated deload.
 
 ## Sets you can finish: each exercise is planned by its last set
@@ -163,7 +163,8 @@ So the plan now expects the rise and is judged by its last set:
 - **Each set has its own target.** A second lift planned at RPE 7 for four sets shows 7, 7.5, 8, 9.
   Rating the last set 9 there is on target, not a hard day.
 - **The last set stays at RPE 9 or under** (to the half point a target is shown in), 8.5 in a
-  deficit. When the written reps would take it past that, reps come off first, two at most and never
+  deficit, and in Build it climbs to that: 8 in week 2, 8.5 in week 3, 9 in week 4 (week 1 ends near 7
+  as written). When the written reps would take it past that, reps come off first, two at most and never
   under three, then load, 5% at most. The note under the exercise says so ("7 reps a set, not 8").
   Reps go before load because the weight on the bar is what drives strength, and how close to
   failure a set ends is not: across the trials, strength gains were the same over a wide range of
@@ -178,14 +179,24 @@ So the plan now expects the rise and is judged by its last set:
   Before this a lifter who rated honestly watched every fourth set "prove" a lower max. The rise is
   an allowance, never a credit: a set rated no harder than the first set is read as rated, so
   rating every set the same reads exactly as it always did, adds no weight and counts as on target,
-  not as easier than planned. A set with missed reps gets no allowance at all: failing is failing,
+  not as easier than planned. The two ratings are compared at one weight: when a hard first set has brought
+  the weight down, the first rating is carried to the lighter weight before the comparison, so a set that then
+  lands on its own target says the new weight is right. (Until 2026-12-23 it did not: the weight fell a second
+  time, and the max with it.) The weekly review does not carry it: a week whose sets were on target only at a lowered weight was harder than planned. A set with missed reps gets no allowance at all: failing is failing,
   and it is read as it is.
 - The Peak block, deload, easy and test weeks are left as written: few sets, heavy or light on purpose.
 
-For a 337.5 lb squat this turns Build's 3×8, 4×8, 4×8, 4×7 into 3×8, 4×8, 4×7, 4×6 at the same
-weights (235, 245, 250, 260): the bar still goes up every week, and the last set of week 4 is an
-8.5, not a missed rep. The deadlift's sixes and fives and the whole Strength block already end under
-the cap and do not change.
+For a 337.5 lb squat this turns Build's 3×8, 4×8, 4×8, 4×7 into 3×8, 4×7, 4×7, 4×6 at the same
+weights (235, 245, 250, 260): the bar still goes up every week, the last sets are planned at 7, 8, 8.5
+and 9, and none of them is a missed rep. The deadlift goes from sixes to fives, in week 3 or 4; the whole
+Strength block already ends under the cap and does not change.
+
+The weekly climb was added on 2026-12-23. With one cap for every week the last set went from 7 in week 1
+to 9 in week 2, back to 8.5 and up to 9 again: the hardest jump came in the second week, right after the
+easiest one. In simulation (76 weeks, 32 seeds, both ways of modelling strength) the climb cut an average
+lifter's days over the fatigue line by about two fifths and the sets near failure by about half, for the
+same strength; a slow recoverer's fatigue did not change by more than the noise. Taking the rep off only the
+sets that need it (8, 8, 7, 7) was tried and lost: more fatigue stops, more days over the line, no more strength.
 
 The numbers were chosen in the simulator with effort made to rise inside a session (`dev/sim/sustain.js`:
 lifters whose real rise is 0.6, 1 and 1.5 times the app's figure, who rate honestly or simply tap
@@ -209,8 +220,8 @@ before the next session, or the first one ever, asks one overall soreness questi
 
 | Score | What happens | Why |
 |---|---|---|
-| 50+ green | As planned. The last set of the main lift may take bonus reps when the plan expects it to have two or more left (in practice Build week 1, sometimes Strength week 1): up to +2 in Build, +1 in Strength, none in Peak, and never past RPE 9. Deadlift takes +1 at most, with a rep held back | Rep PRs are "the most common" powerlifting PRs (p.86); failure is avoided (p.97) |
-| 35-49 yellow | The session stands, trimmed: loads 2.5% down, no bonus reps, no earned extra sets. Same reps, same planned sets | "Most of those times, an overload is quite possible" (p.96); a small load nudge keeps the overload without the grind |
+| 50+ green | As planned. The last set of the main lift may take bonus reps when the plan expects it to have two or more left (in practice Build week 1, sometimes a later week, and Strength week 1): up to +2 in Build, +1 in Strength, none in Peak, and never past RPE 9 or that week's own cap. Deadlift takes +1 at most, with a rep held back | Rep PRs are "the most common" powerlifting PRs (p.86); failure is avoided (p.97) |
+| 35-49 yellow | The session stands, trimmed: loads 2.5% down, no bonus reps, no earned extra sets. Same planned sets, and the same reps the full load would leave | "Most of those times, an overload is quite possible" (p.96); a small load nudge keeps the overload without the grind |
 | under 35 red | Light session recommended (Build: half the sets at 90% load; Strength: 70% / 70%; Peak: half the sets at 80%), or rest and keep the session for next time | The book's light-session recipe (pp.148-149). Light beats a day off for both fatigue and fitness (p.179) |
 
 A second red check-in in one week switches the rest of that week to light sessions. That is the
@@ -229,7 +240,12 @@ cleared; 14-20 days, the block restarts at week 1 with the maxes 2.5% lower and 
 lighter; 21-41 days, the block restarts at week 1 (from Peak, the last Strength block) with the maxes
 5% lower and the first week 5% lighter; six weeks or more, the macro restarts at Build week 1 with
 the maxes 10% lower (sets this easy read them back slowly, so raise them by hand if the weights feel
-light). The week's cut applies to barbell loads, the opener single included. A restart begins with no
+light). The week's cut applies to barbell loads, the opener single included, and it adds no reps: the sets keep
+the reps the full load would leave, with no bonus reps. (On so-so days, pushed-on weeks and this week back, the
+lighter load used to earn back the rep the last-set cap had taken off: Build week 4 came out at 8% more barbell work
+on a so-so day than on a good one, and 13% more in the week that was meant to be 5% lighter. Fixed on 2026-12-23.)
+After two weeks or more off, a max that falls in the first week back is the cut being corrected, not fatigue: it does
+not count toward the "max lowered twice" signal. A restart begins with no
 earned sets (a block remembered as starting one set lower still does). Strength is
 generally maintained for up to about four weeks without training (Mujika & Padilla 2001; Bosquet et
 al. 2013), so the shorter restarts stay small; the 42-day line is a judgment call. If the gap grows
@@ -266,8 +282,10 @@ Ticking them is up to you. Once the first work set of a lift is ticked its warm-
 not: they fold into one row ("Show" brings them back), the marker of the next set moves on to the work
 sets, and the lift folds away like any finished exercise when its work sets are done.
 
-Under each exercise's name the session shows what you did the last time it came up: the ticked work
-sets of the newest session that was not a deload or an easy week, marked "(light)" if it was a light one.
+Under each exercise's name the session shows what you did the last time it came up in the same place in the
+week (bench day shows last bench day, not the lighter second bench of the day before): the ticked work
+sets of the newest such session that was not a deload or an easy week, marked "(light)" if it was a light one. With
+none in the last four weeks, the newest session with that exercise stands in. A note you left on that day last time is shown at the top.
 
 ### During a session: every logged set re-aims the rest of the exercise
 
@@ -305,7 +323,8 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   correction aims at, so you can choose.
 - The note under the exercise says what the sets read, not only what the weight did: sets clearly
   easier than planned that cannot go up (the next plate step would pass the cap, or the session is a
-  light or Peak one) read "Easier than planned: the weight stays", not "On target".
+  light or Peak one) read "Easier than planned: the weight stays", not "On target", and sets clearly harder than planned that your
+  plates have no small enough step for read "Harder than planned: the weight stays".
 - Limits per exercise: never above 102.5% of the planned weight (100% in Peak and in light
   sessions, which exist to cut fatigue), and not below about 85% of it (the nearest weight the
   plates make, so up to half a plate step under). Needing to go under 85% stops the
@@ -365,10 +384,12 @@ saving stores. The Program tab shows each 1RM against where the block began ("1R
   one set's evidence, and a fast rise (today's sets alone more than 4% over) needs at least one set
   near failure.
 - Sets under RPE 6.5 cannot say how much was left, but they still prove a floor: read as if each
-  were RPE 6.5, two sessions in a row that clear the max by 4% raise it (2.5% at most, once a
-  week; a new block, a deload taken early, a layoff restart or a max set by hand starts the count
-  again). A max entered a little low can climb back this way, but slowly: a lift's lighter sessions
-  (its variation day) usually fall short of the 4% and restart the count. After three sessions in a
+  were one rep harder than you rated it (6.5 at most), two sessions that clear the max by 4% raise it (2.5% at
+  most, once a week; a session with sets hard enough to read, a new block, a deload taken early, a layoff restart or a max
+  set by hand starts the count again; a lighter day that does not clear the 4% leaves it). One rep is the
+  margin because lifters call about one rep too few in reserve, not too many (Halperin et al. 2022). A max
+  entered 13% low, rated honestly, is back within two macros this way (until 2026-12-23 every such set was read
+  as 6.5 whatever its rating and each lighter day restarted the count, so a bench could stay there for a year). After three sessions in a
   row with every set under RPE 6.5, when the latest one's floor reading is at least the current max, a
   plain note says the lift looks too easy; if the weights really do feel light, raise the max in
   Settings rather than waiting for it to climb.
@@ -376,7 +397,11 @@ saving stores. The Program tab shows each 1RM against where the block began ("1R
   so the estimate that can raise a max is read up to 3% higher in the last accumulation week (1.5% in
   a deficit: see "In a deficit"); the estimate that can lower it is not. This is also why ratings that simply match the plan
   move a max up about 2% a block: the block ended harder than it began and you kept up with it. Calibration alone can never take more than 10% off a max in
-  one block (15% if reps were missed).
+  one block (15% if reps were missed), and with every rep made it cannot take one more than 10% under the
+  best max your last five blocks began with (the number typed at setup is not one of them: it is a guess to be
+  corrected). Ratings alone, without a missed rep, once walked a max down 10% a block without end for someone who
+  never rates a set under 8. The log says when that holds a max, and the week still counts as one whose sets read low
+  (below, chronic signals). Missed reps, a max you set by hand and a layoff go past it, and the count of blocks then starts again from there.
 - The Training Max follows, so the next session is already right-sized. The weekly review then
   only manages volume (sets); load is handled here.
 - Deload, easy and test weeks don't calibrate. The test week sets the 1RM directly from your
@@ -441,7 +466,11 @@ sets left out, that week's average, and what the calibration did with the 1RM af
 Calibration can be switched off in Settings; a max you set by hand is respected until your sets
 say otherwise.
 
-Under the 1RM charts, **Training volume, week by week** shows how much work each week of the program
+Under the 1RM charts, **Best sets** lists the most you have lifted for at least 1, 3, 5 and 8 reps on each
+competition lift, and the day you first did: reps you made, not estimates. When a session beats one of them, the
+screen after lifting says so ("New best: Squat 255 × 7 (was 250)"). Nothing in the program reads it.
+
+Below it, **Training volume, week by week** shows how much work each week of the program
 held: the barbell load (weight × reps of every working set done on a barbell lift, warm-ups left
 out, the overhead press counted with the bench and the hinge variation with the deadlift) and the
 working sets of every exercise. Accessories count as sets only: a machine stack and a dumbbell are
@@ -524,13 +553,17 @@ For each competition lift the app scores the week:
   compared as if the missing reps had been done (its RPE plus the reps short, at most 10), so 5 of 8
   at RPE 7 against a plan of RPE 8 reads as RPE 10, never as easier than planned. In week 1 of a block
   (with calibration on) an RPE above plan scores nothing: calibration has already answered it, and one week cannot show
-  accumulated fatigue. Missed reps and a bad session rating still count. An RPE below plan, a session rated easy and
-  full recovery score nothing in any week 1 (calibration on or off): the review says "as expected in week 1".
+  accumulated fatigue. Missed reps and a bad session rating still count. In any week 1 (calibration on or off) an RPE
+  below plan scores what an RPE on plan does and no more, and a session rated easy or full recovery scores nothing: the
+  review says "as expected in week 1". When you skipped the deload before it, week 1 follows four hard weeks, so an RPE above
+  plan counts there as in any other week.
 - Main sets on target: +1. Session rated easy: +1. Very hard: −1. Crushed: −2.
 - Fully recovered by the next session: +1 (only when the score so far is not below zero). Still sore: −1. Very sore: −2.
 - Missed reps on a second lift: −1.
 
-On target alone holds. Score +2 or better adds a set next week on the competition lift (until the run's ceiling, the
+On target alone holds. A lift whose max its own sets lowered this week earns no set, however well the rest of the week went: the
+same sets cannot say the max was too high and that there is room for more. A week is read by the plan it was given, so sets that
+landed on target only because the weight had to come down count as harder than planned. Score +2 or better adds a set next week on the competition lift (until the run's ceiling, the
 phase cap, or the 75-minute budget for the required work; with calibration off, a very easy week at the ceiling
 earns a bigger load jump instead: 2.5% a time, 5% at most in a block. That jump is the one thing that can carry a
 set past the 80% and 90% lines above: the deadlift's last Build week to about 81% (84% after two jumps) and
@@ -558,7 +591,8 @@ on, and that week is scored as usual.
 check-ins, or two crushing sessions in one week. Days switched to light by the two-red rule
 count as that one bad week, not as chronic fatigue. **Chronic signals** say the written volume itself
 is too much for you, and they also turn the volume dial down (once per block): four red check-ins
-or four light sessions in a block, a lift's max lowered twice (or by 6%) within a block, or
+or four light sessions in a block, a lift that read well under its max in two weeks of a block (its max was lowered, or held only
+by the floor above) or lost 6% of it, or
 readiness that has sat under 50 for two weeks running, or under 48 for one week. A single chronic signal in the last accumulation week does not move the
 dial, because that week is supposed to feel like too much, though it does cost the block its clean
 status. Readiness alone can step the dial down but never lowers the Training Max.
@@ -588,10 +622,38 @@ block-end rules under Training Max move the maxes then).
 
 ### Deload weeks
 
-First half of the week: half the sets at 90% of the overload load (Build) or 70% / 70% (Strength).
-Second half: half the sets at half the load. That is the book's deload table (pp.152-153). The book
+First half of the week: half the sets at 90% of the overload load (Build) or 85% (Strength).
+Second half: half the sets at half the load. That is the book's deload table (pp.152-153) with one change:
+for Strength the book has 70% of the sets at 70% of the load, which came out as two easy triples at 61% of
+the max. Since 2026-12-23 they are two triples at about 73%, still five or more reps short of failure. The research on
+tapering is consistent that what clears fatigue is the cut in sets, and what keeps strength is the load
+staying up (Bosquet et al. 2007, in mostly endurance athletes; strength reviews say the same). In simulation it
+was worth 0.1 to 0.3 of a point of strength over 76 weeks at the same fatigue, and as much in half the time in a deficit. The book
 is blunt that "if your deload is tough, you're not dropping the fatigue you should be" (p.174).
 Sessions in a deload week never count toward reviews or max calibration.
+
+**The deload you may skip.** The deloads come by the calendar: five light weeks in nineteen without the Peak
+block, two of them back to back at the end of the macro, whether or not there is fatigue to clear. When there
+plainly is none, Today offers to skip one, on its first day, with the reasons. It is the suggested deload the other
+way round, and it asks for evidence from the lifts and the check-ins alike:
+
+- readiness averaging 60 or more over the block's last two weeks (6 check-ins or more), and no red check-in or
+  light session in the block;
+- no session of those two weeks rated very hard, no lift flagged, no review in the block that read fatigue;
+- the three maxes within 1% of where the block began on average, none more than 4% down;
+- three clean blocks in a row behind it, each trained with no more than a day a week skipped, the volume dial not below zero, and
+  nothing run in a deficit.
+
+Only two kinds of deload can go: the one between the two runs of a block (Build A to B, Strength A to B), and the last one of a
+macro, because the easy week right after it clears the same fatigue. So no more than eight training weeks ever pass without a light one. The
+offer is asked again until you answer: choose another next block, switch the Peak on, start a deficit or change a max by hand, and it is gone. It is always
+your choice, keeping the deload is the marked one, and Undo brings it back. Training
+straight through beat a week off in the middle of nine for lower-body strength, with no difference in muscle, in the one trial
+that compared them (Coleman et al. 2024; the week off was no training at all, so read it as a direction). In
+simulation over 76 weeks, a lifter who takes every offer gains up to 0.2 of a point more strength when average and 0.8 to 1
+point more when recovering fast, for about a tenth of a point more mean fatigue; a slow recoverer is never asked. The one who can lose is a slow
+recoverer whose check-ins do not show it (0.4 of a point): if you know you are tired and answered otherwise,
+keep the deload.
 
 ### Training Max
 
@@ -602,6 +664,10 @@ the old block-end rules apply: a higher estimate from logged sets raises the 1RM
 a clean block (every planned rep of the main lift done, so a set stopped short, left undone or cut
 is not clean either) earns +5 lb
 (squat, deadlift) or +2.5 lb (bench), a lift flagged twice drops 2.5% (whatever its sets read), and a block with a skipped main-lift day is not clean.
+With calibration off, the estimate is the mean of the block's sessions, not its best set, and the small bump is not given when
+the block's own sets read 1.5% or more under the max. (Until 2026-12-23 the best single reading of dozens counted, and in simulation it walked
+an honest lifter's maxes 7-12% past the truth within three macros; an average lifter now has 22 very hard sessions in 95 weeks
+where there were 79, for the same strength or more.) Leave calibration on unless you have a reason: it does this job better.
 Either way the Peak block's test single sets the 1RM directly.
 
 ### Accessories
@@ -621,7 +687,8 @@ When every planned set reaches the top of the rep range, the weight goes up next
 higher where the step is a big jump for the weight, up to eight over: 45 lb for 12-15 asks for 17 before
 50, because 50 for 12 is as hard as 45 for 17. Raised at 15, the sets fell short of the range and the
 weight came straight back down. The session names the number ("all at 17 adds weight"). A set that falls short of the bottom of the range
-brings it down by the same step, to reps a little easier than the ones that fell short. The weight judged is the one most sets used, and only the sets
+by one or two reps brings it down by the same step, to reps a little easier than the ones that fell short. Three or more reps short is a wrong
+weight, not a bad day, and goes straight to the one that fits (200 lb for 8 where 12 were asked: 180). The weight judged is the one most sets used, and only the sets
 at it count: a heavier (or lighter) set you tried does not move it either way. The rep range moves with the
 block (12-15 in Build, 10-13 and then 8-11 in Strength, 10-13 in Peak), and the weight moves with it: each
 weight is remembered with the range it was last progressed in, and a block with another range starts from the
@@ -692,7 +759,7 @@ only when you mean to lose or gain over weeks.
 | Bonus reps | none | The reps stay as planned, with reps in reserve; effort near failure costs recovery a cut cannot spare |
 | Earned sets | none added, none run | A cut is for keeping what you have, not for finding how much volume you can recover from. What each block learned while you were fed is kept for its next run |
 | Late-block credit for a rising max | half (1.5%, not 3%) | Ratings that only match the plan raise a max about 2% a block when fed. In a deficit nothing says that strength is there, and holding is the aim; sets rated easier than planned still raise it. In simulation over 24 weeks of a deficit: missed and near-failure sets down by about two fifths, sessions rated hard by a quarter to a half, strength the same where it follows load, and about 0.1 of a point less in the other model (a fast recoverer pays most: up to half a point over 36 weeks) |
-| Deload, easy and test weeks | unchanged | Already light |
+| Deload, easy and test weeks | unchanged; no deload is offered to be skipped | Already light, and a cut is when they are needed |
 
 That is about a quarter to a third of the barbell sets (less in Strength week 1, whose second lifts
 are already at two sets): Build week 3 runs 6 / 9 / 3 weekly sets (squat / bench / deadlift
@@ -719,8 +786,8 @@ earned before the deficit are not brought back mid-block either: they are earned
 next run of each block starts from what was learned fed. If the volume dial stepped down during the
 cut it stays down until a clean, fed Build block earns it back; the log says so when you change the
 setting, and you can raise it by hand on the Program tab once you feel recovered. (None of this
-applies if the deficit was switched on and off again with nothing trained in it, or in a deload or
-easy week, where there is nothing to ease.)
+applies if the deficit was switched on and off again with nothing trained in it, or in a block's own deload, where there is
+nothing to ease. In an easy week or an early deload the wait starts when the block picks up again.)
 
 Planning around it: the Program tab says what the setting means for the block you are in. Build in
 a deficit holds muscle rather than adding it; the heavy, low-volume Strength block is what a cut is

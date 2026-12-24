@@ -208,7 +208,7 @@
       primary:   [{ sets: 4, reps: 5, pct: 0.85 }, { sets: 4, reps: 4, pct: 0.90 }, { sets: 3, reps: 3, pct: 0.95, opener: { pct: 1.02, rpe: 8 } }],
       secondary: [{ sets: 2, reps: 5, pct: 0.80 }, { sets: 3, reps: 5, pct: 0.83 }, { sets: 3, reps: 4, pct: 0.86 }],
       accessory: [{ sets: 2, reps: 10 }, { sets: 3, reps: 10 }, { sets: 3, reps: 8 }],
-      plus: 1, light: { vol: 0.7, int: 0.7 }, deloadA: { vol: 0.7, int: 0.7 }, deloadB: { vol: 0.5, int: 0.5 },
+      plus: 1, light: { vol: 0.7, int: 0.7 }, deloadA: { vol: 0.5, int: 0.85 }, deloadB: { vol: 0.5, int: 0.5 }, // deloadA was 70% / 70% (the book's table) until 2026-12-23: a taper keeps the load and cuts the sets (Bosquet et al. 2007); same two sets, 73% of the max instead of 61%, about RPE 5. In simulation 0.1 to 0.3 of a point more strength over 76 weeks at equal fatigue
       variation: { squat_variation: 'paused_squat', bench_variation: 'paused_bench', hinge_variation: 'paused_deadlift' },
       variationB: { squat_variation: 'high_bar_squat', bench_variation: 'spoto_press', hinge_variation: 'block_pull' },
     },
@@ -250,7 +250,7 @@
     // farPlan / farRead (2026-12-15): a set planned under RPE 6.5 says what a max is only when it was rated 7.5 or more,
     // or reps were missed. Ratings far from failure cannot tell four reps left from seven, and six is the most the
     // table credits, so such a set rated 6.5-7 could only read low (a light day's 205 x 4 at 6.5 read 257 on a 365 max).
-    calibrate: { downAt: 0.97, downMax: 0.95, downConfHigh: 1.5, downSure: 0.95, upAt: 1.02, upMax: 1.025, upFastAt: 1.04, allowance: 0.03, allowanceDeficit: 0.015, blockFloor: 0.90, blockFloorMissed: 0.85, minRpe: 6.5, farPlan: 6.5, farRead: 7.5 },
+    calibrate: { downAt: 0.97, downMax: 0.95, downConfHigh: 1.5, downSure: 0.95, upAt: 1.02, upMax: 1.025, upFastAt: 1.04, allowance: 0.03, allowanceDeficit: 0.015, blockFloor: 0.90, blockFloorMissed: 0.85, minRpe: 6.5, farPlan: 6.5, farRead: 7.5, bumpAt: 0.985 }, // bumpAt: with calibration off, a clean block's small bump needs its own sets to read at least this much of the max (targets are half points: on-target sets read 0.99 to 1.01)
     // stagger (2026-12-15): an earned set waits a week when the written plan itself gives that lift more sets next
     // week (Build week 3), so the two never land together: with every lift earning at once that was 21 -> 27
     // barbell sets in one week, and volume is best added in increments of about a fifth per cycle (IUSCA position
@@ -292,7 +292,10 @@
     // set rated on its target reads as the same max as the first. The Peak block is left as written. In simulation
     // with effort rising within a session (dev/sim/sustain.js): half or fewer of the sets with missed reps, a quarter
     // of the fatigue stops, equal strength; cap 8.5 at maintenance cost strength where nearness to failure counts.
-    sustain: { rise: 0.5, shortRest: 150, shortRise: 0.1, lowReps: 5, lowRepsF: 0.75, cap: 9, capDeficit: 8.5, repsOff: 2, loadFloor: 0.95 },
+    // capByWeek (2026-12-23): a lower cap for some weeks of a block. Build went from a last set at RPE 7 in week 1 to 9 in
+    // week 2, back to 8.5 in week 3 and 9 again in week 4; now it climbs 7, 8, 8.5, 9. In simulation (76 weeks, 32
+    // seeds): the days over the fatigue line and the sets near failure of an average lifter fall by 40-50%, strength equal.
+    sustain: { rise: 0.5, shortRest: 150, shortRise: 0.1, lowReps: 5, lowRepsF: 0.75, cap: 9, capDeficit: 8.5, repsOff: 2, loadFloor: 0.95, capByWeek: { build: [9, 8, 8.5, 9] } },
     // A lifter's own strength in a variation, as a share of the catalog's multiplier (state.ratio[ex].f). The
     // catalog says an overhead press is 62% of a bench; that is an average, and no study gives the spread between
     // people (one that predicted a shoulder press from the bench was off by 7% for the typical lifter and warned of
@@ -305,6 +308,14 @@
     // widest: the most when a step is a big jump (accTop); holdAt / easeAt: a set rated this hard keeps the rep goal, or
     // takes one off. A model of one exercise over three macros (dev/sim/accessory.js) chose them.
     accessory: { range: 3, widest: 8, holdAt: 9, easeAt: 9.5 },
+    // The deload that may be skipped (2026-12-23; deloadOffer below). ready: the readiness the block's last two weeks must
+    // average, over at least `checkins` check-ins; held / worst: the maxes against the block's start (their average, and the
+    // lowest lift); cleanRun: fed blocks in a row before this one in which no review read chronic or acute fatigue.
+    // Continuous training beat a week off in the middle of nine for lower-body strength, with equal muscle (Coleman et
+    // al. 2024). In simulation over 76 weeks, every offer taken: an average lifter up to +0.2 of a point of strength, a
+    // fast recoverer +0.8 to 1, a slow one is never asked. On readiness alone, a slow recoverer whose answers do not show
+    // the fatigue lost up to 1.8 points; with the other gates 0.4, which is why it is offered and never done unasked.
+    fresh: { ready: 60, checkins: 6, held: 0.99, worst: 0.96, cleanRun: 3 },
   };
   // The RPE one more set at the same weight is expected to cost (TUNE.sustain).
   function setRise(reps, restSec) {
@@ -317,6 +328,15 @@
   // it. So a lifter who rates every set the same is read exactly as before the rise existed. first: the exercise's
   // first work set's rating (its target, when that set has none).
   function freshRpe(rpe, rise, first) { return rise > 0 ? Math.min(rpe, Math.max(Number.isFinite(first) ? first : rpe, rpe - rise)) : rpe; }
+  // The first set's rating carried to a later set's weight. The clamp above compares two ratings, which only holds at one
+  // weight: after the weight had come down, a set rated exactly on its own target was still read as hard as the heavier
+  // first one, so the weight fell again and the max with it.
+  function firstAt(first, w1, r1, w, r) { return Number.isFinite(first) && w1 > 0 && r1 > 0 && w > 0 && w < w1 ? Math.min(first, 10 - Math.max(0, Math.min(6, rtfForPct(w / e1rm(w1, r1, first)) - (r > 0 ? r : r1)))) : first; }
+  // A logged exercise's first rating (its first done work set's, or the target when that set has none), at weight w.
+  function firstRating(e, x, w, r) {
+    const rated = x && !(x.rise > 0) && Number.isFinite(x.rpe);
+    return rated ? firstAt(x.rpe, x.actualW != null ? x.actualW : x.w, x.actualReps != null ? x.actualReps : x.reps, w, r) : x && !(x.rise > 0) ? firstAt(e.rpeTarget, x.w, x.reps, w, r) : e.rpeTarget;
+  }
   // The multiplier a variation is loaded and read with: the catalog's, times what this lifter's own sets have shown.
   function ratioOf(state, exId) { const r = state && state.ratio && state.ratio[exId], R = TUNE.ratio; return r && r.f > 0 ? Math.min(R.max, Math.max(R.min, r.f)) : 1; }
   function multOf(state, exId) { const ex = EX[exId]; return ex && ex.tm ? ex.mult * ratioOf(state, exId) : 1; }
@@ -339,6 +359,8 @@
     for (const k of ['squat', 'bench', 'deadlift', 'acc']) if (P.setAdj[k] > 0) { P.setAdj[k] = 0; out.cleared = true; }
     const pos = position(state);
     if (!pos.rest && !pos.isDeload && !pos.isTest) { P.easeBack = easeLength(P); out.eased = true; }
+    // Inside an easy week or a deload that only pauses the block, the wait starts when the block picks up again: without it week 3 gave back every set at once, on top of the plan's own (19 to 32).
+    else if (P.special && !P.special.macroEnd && P.week <= pos.block.weeks) { P.easeBack = easeLength(Object.assign({}, P, { dayIdx: P.special.resumeDayIdx || 0 })); out.eased = true; }
     return out;
   }
   // How many days the second lifts wait for their set after a deficit: one pass through the four, unless that pass would
@@ -505,6 +527,8 @@
     const firstHalf = P.dayIdx < 2;
     const lastWk = inserted ? Math.max(0, Math.min(P.week, block.weeks) - 1) : block.weeks - 1; // an inserted deload is relative to the week it interrupts
 
+    // The same day at full load, for a day whose load is taken down (a so-so check-in, pushing on, the week back): its reps are the most this day asks for.
+    const good = !rest && !isDeload && !isTest && !block.test && mode !== 'light' && (mode === 'trim' || P.layoffPct < 0) ? buildSession(Object.assign({}, state, { program: Object.assign({}, P, { layoffPct: 0 }) }), 'full').exercises : null;
     const inc = S.increment > 0 ? S.increment : 5, bar = S.barWeight > 0 ? S.barWeight : 45;
     for (const slot of day.slots) {
       const exId = resolveExercise(state, slot, block, rest);
@@ -580,18 +604,26 @@
         if (w > intended && oneRM > 0 && (w > intended * 1.1 || nearFail(plannedRPE(pct1rm, reps)))) { const want = Math.max(8, planRpe); while (reps > 3 && plannedRPE(pct1rm, reps) > want) reps--; }
         // Sustainable sets: effort climbs set by set at one weight, so the plan is judged by its LAST set. When that
         // would pass the cap, reps come off first (two at most), then load (5% at most): TUNE.sustain.
-        const training = !rest && !isDeload && !isTest && !block.test, U = TUNE.sustain, capRpe = deficit ? U.capDeficit : U.cap; // the Peak's few heavy sets stay as written
+        const training = !rest && !isDeload && !isTest && !block.test, U = TUNE.sustain, capRpe = Math.min(deficit ? U.capDeficit : U.cap, (U.capByWeek[block.id] || [])[wk] || Infinity); // the Peak's few heavy sets stay as written
         const lastRpe = (r) => 10 - expectedRIR(pct1rm, r) + setRise(r, item.rest) * (sets - 1);
         const over = (r) => Math.round(lastRpe(r) * 2 + 1e-9) / 2 > capRpe; // to the half point a target is shown in: 9.2 is "RPE 9"
         let eased = null;
+        // A day whose load is taken down for recovery (a so-so check-in, pushing on past a deload, the week back after
+        // time off) keeps the reps the full load would leave. The lighter load used to pass the cap with the rep back on:
+        // a so-so day in Build week 4 was 4 x 7 at 255 where the good day was 4 x 6 at 260, 8% more work, and the week back 13%.
+        const g = good && good.find(x => x.slotKey === slot.key && x.ex === exId), top = g ? g.sets.find(x => x.kind === 'work').reps : base.reps;
+        if (training && top < reps) { eased = { reps, w }; reps = top; }
+        const topW = g ? g.sets.find(x => x.kind === 'work').w : w; if (training && w > topW) { w = topW; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; } // nor a heavier bar, where the good day's own load was eased
         if (training && oneRM > 0 && sets > 1 && over(reps)) {
-          eased = { reps, w };
+          eased = eased || { reps, w };
           while (over(reps) && reps > Math.max(3, base.reps - U.repsOff)) reps--;
           for (let guard = 0; guard < 40 && over(reps); guard++) { // then load, one plate step at a time, never under the floor
             let lower = w; for (let d = 2.5; lower >= w && d <= Math.max(inc, 2.5) * 2; d += 2.5) lower = barRound(w - d, bar, inc, S.plates); // the next total down the plates make, looked for across a gap of up to two steps: with only large plates (45, 35) one step rounded straight back up, and the last set stayed at RPE 10
             if (!(lower < w) || lower < intended * U.loadFloor - 1e-9) break;
             w = lower; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; // pct follows the weight, so a mid-session rebase (appcore.js) lands on the same plates
           }
+          while (w < eased.w && reps < Math.min(eased.reps, top) && !over(reps + 1)) reps++; // a plate step is coarse on a small load: what it gave beyond the cap comes back as reps
+          while (w > intended * 1.02 && over(reps) && reps > 3) reps--; // it is the plates that put it over: only fewer reps can answer that
           if (reps === eased.reps && w === eased.w) eased = null;
         }
         const rise = training ? setRise(reps, item.rest) : 0, first1 = 10 - expectedRIR(pct1rm, reps);
@@ -600,13 +632,13 @@
         if (rpe >= 9.5 && w === bar && w > intended) item.note = 'The empty bar is near your max here: keep two reps in reserve, or pin a dumbbell variation in Program.';
         else if (w > intended && nearFail(rpe)) item.note = 'The nearest weight your plates make is heavy for this plan: keep two reps in reserve.';
         // Bonus reps: primary slot only, and never past RPE 9 (no sets to failure, p.97).
-        const plusOk = mode === 'full' && !isDeload && !isTest && !rest && block.plus > 0 && slot.role === 'primary';
+        const plusOk = mode === 'full' && !isDeload && !isTest && !rest && !(P.layoffPct < 0) && block.plus > 0 && slot.role === 'primary'; // none in the lighter week back after time off
         const dl = lift === 'deadlift'; // at most one bonus rep, with a rep held back: 6s were chosen over 8s because the erectors pay for reps
         const plusMax = deficit ? Math.min(block.plus, TUNE.energy.deficitPlus) : block.plus; // in a deficit the reps stay as planned: the load is the signal, and effort near failure costs recovery it cannot spare
         // They go on the LAST set, judged by the reps it is expected to have left: extra reps on the first set spend the
         // reserve every later set needs, and nothing follows the last one.
-        const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, plusMax) : plusMax, Math.floor(expectedRIR(pct1rm, reps) - rise * (sets - 1) - (dl ? 1 : 0) + 1e-9) - 1)) : 0;
-        const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`;
+        const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, plusMax) : plusMax, Math.floor(expectedRIR(pct1rm, reps) - rise * (sets - 1) - (dl ? 1 : 0) - Math.max(1, 10 - capRpe) + 1e-9))) : 0; // one rep is always left, and the week's own cap holds for them too (Build week 2: 8)
+        const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: ${mode === 'trim' || P.layoffPct < 0 ? 'as many as the full load would leave. Today is lighter, not longer.' : `effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`}`;
         if (easedNote && !item.note) item.note = easedNote;
         if (S.warmupSets !== false) for (const st of warmups(w, bar, inc, schemeRole, S.plates)) item.sets.push({ w: st.w, reps: st.reps, kind: 'warm' });
         if (base.opener && slot.role === 'primary' && mode !== 'light' && !isDeload && !isTest && !rest) {
@@ -617,7 +649,7 @@
           const chartOp = oneRM > 0 ? plannedRPE(ow / oneRM, 1) : base.opener.rpe, opRpe = Math.abs(chartOp - base.opener.rpe) > 0.5 ? chartOp : base.opener.rpe; // the chart's number when a lowered Training Max moves it
           item.sets.push({ w: ow, reps: 1, pct: base.opener.pct * (mode === 'trim' ? TUNE.trim.load : 1) * layF, kind: 'single', rpeTarget: opRpe });
           const opLeft = Math.round(10 - opRpe);
-          item.note = `Opener: one single at about RPE ${opRpe} (about ${opLeft} clean rep${opLeft === 1 ? '' : 's'} left), then the working sets. Set the safeties.${easedNote ? ' ' + easedNote : ''}`;
+          item.note = `Opener: one single at about RPE ${opRpe} (about ${opLeft} clean rep${opLeft === 1 ? '' : 's'} left), then the working sets. Set the safeties.${easedNote ? ' ' + easedNote : ''}${item.note && item.note !== easedNote ? ' ' + item.note : ''}`;
         }
         for (let i = 0; i < sets; i++) {
           const ind = i === sets - 1 && plus > 0;
@@ -743,13 +775,13 @@
     const rows = (evidence || []).filter(x => x.w > 0 && x.reps > 0 && x.reps <= MAX_EVIDENCE_REPS && !(x.planned > 0 && x.reps > x.planned + 8) && Number.isFinite(x.rpe) && x.rpe >= C.minRpe && x.rpe <= 10);
     if (!rows.length) return null;
     let num = 0, den = 0;
-    const row0 = rows.find(x => !(x.rise > 0) && (x.planned || x.reps) === reps), first0 = row0 ? row0.rpe : targetRPE; // the first work set's rating (the opener single is not one)
+    const row0 = rows.find(x => !(x.rise > 0) && (x.planned || x.reps) === reps), first0 = (x) => (row0 ? firstAt(row0.rpe, row0.w, row0.reps, x.w, x.reps) : firstAt(targetRPE, plannedW, reps, x.w, x.reps)); // the first work set's rating (the opener single is not one), at a later set's weight
     for (const x of rows) {
       // Clearly hard: 1.5 RPE over its aim. Bonus reps raise the RPE by design; reps left undone count as RPE (a set
       // stopped at 4 of 8 at RPE 8.5 was not half a point over, it was the clearest hard set there is), as the weekly review reads it.
       const planned = x.planned || x.reps, hard = x.missed || x.rpe + Math.max(0, planned - x.reps) >= (x.target != null ? x.target : targetRPE) + Math.max(0, x.reps - planned) + 1.5;
       const wt = (x.first ? (hard ? C.firstSetHardWeight : C.firstSetWeight) : 1) * (x.rpe < 6 ? C.lowRpeWeight : x.rpe < 7 ? 0.5 : 1);
-      num += wt * e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
+      num += wt * e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0(x)))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
     }
     const est = num / den;
     const ideal = est * pctForRTF(reps + Math.max(0, 10 - targetRPE));
@@ -757,13 +789,14 @@
     let w = plannedW + (ideal - plannedW) * conf;
     // The floor starts at 85% of the plan. Carrying on at the floor and finding a set still too hard
     // (a full RPE over target) lowers it another step, and again for each such set: the floor is a
-    // brake on one bad reading, not a weight the exercise is stuck at.
+    // brake on one bad reading, not a weight the exercise is stuck at. caps.held: no stop has been overruled yet (the app
+    // says so), and then needing to go under the floor is the stop itself, not a lower floor.
     let floor = plannedW * caps.down;
     const ceil = plannedW * caps.up;
     for (const x of rows) {
       const tgt = x.target != null ? x.target : targetRPE;
       const nearFloor = x.w <= floor + Math.max(floor * 0.01, (caps.inc || 0) / 2) + 1e-9; // the loaded weight is the floor rounded to the plates
-      if (!x.first && nearFloor && (x.missed || x.rpe >= Math.min(10, tgt + C.floorHard))) floor *= C.floorStep; // a later set's own target can sit at 9 or over: a 10 there is still too hard
+      if (!caps.held && !x.first && nearFloor && (x.missed || x.rpe >= Math.min(10, tgt + C.floorHard))) floor *= C.floorStep; // a later set's own target can sit at 9 or over: a 10 there is still too hard
     }
     const hitFloor = w < floor - 1e-9;
     w = Math.max(floor, Math.min(ceil, w));
@@ -805,7 +838,7 @@
       work.forEach((x) => {
         let reps = x.actualReps != null ? x.actualReps : x.reps;
         let rpe = x.rpe, asTen = false; if (rpe == null && reps < x.reps) { rpe = 10; asTen = true; }
-        if (opts && opts.floorRpe && Number.isFinite(rpe) && rpe >= minRpe && rpe < opts.floorRpe) rpe = opts.floorRpe; // read an easy set as harder than it was: a cautious lower bound
+        if (opts && opts.floorRpe && Number.isFinite(rpe) && rpe >= minRpe && rpe < opts.floorRpe) rpe = Math.min(opts.floorRpe, rpe + 1); // read an easy set one rep harder than it was rated: a cautious lower bound (lifters call about a rep too few left, not too many: Halperin et al. 2022). Read at 6.5 whatever the rating, a set rated 4 where 8 was planned said almost nothing
         if (reps === 0) { reps = 1; rpe = 10; asTen = true; } // a set that did not go up: the weight is at least a max
         const w = x.actualW != null ? x.actualW : x.w;
         const tooMany = reps > MAX_EVIDENCE_REPS || (x.reps > 0 && reps > x.reps + 8);
@@ -816,7 +849,7 @@
           if (detail) detail.push({ name, w, reps, rpe: Number.isFinite(rpe) ? rpe : null, skip: !Number.isFinite(rpe) ? 'no RPE' : rpe < minRpe ? 'too easy' : reps > MAX_EVIDENCE_REPS ? 'too many reps' : tooMany ? 'reps far over plan' : 'no weight' });
           return;
         }
-        const first0 = firstWork && !(firstWork.rise > 0) && Number.isFinite(firstWork.rpe) ? firstWork.rpe : e.rpeTarget;
+        const first0 = firstRating(e, firstWork, w, reps);
         const fresh = asTen || missedSet(x) || !(x.rise > 0) ? rpe : Math.max(4, freshRpe(rpe, x.rise, first0)); // the rating with the expected set-to-set rise allowed for (freshRpe); a miss is read as it is
         const raw = e1rm(w, reps, fresh) / mult;
         // A set lifted under 60% or over 140% of its planned weight is a typo (a dropped or doubled
@@ -930,14 +963,14 @@
       const K = TUNE.calibrate;
       const weekKey = `${sess.mesoCount || 0}-${sess.week || 0}`;
       if (!r) {
-        // Sets under RPE 6.5 cannot say how much was left, but read as if each were RPE 6.5 they
-        // still prove a floor. Two sessions in a row whose floor clears the max by 4% raise it
-        // (2.5% at most, once a week). That is slow: a lighter session (the lift's variation day) that
-        // does not clear restarts the count, so the note below is what tells a lifter to raise a low max.
+        // Sets under RPE 6.5 cannot say how much was left, but read as if each were one rep harder than it was
+        // rated (6.5 at most; a later set still no easier than the first was rated) they prove a floor. Two sessions whose floor clears the max by 4% raise it (2.5% at most, once a
+        // week). A session between them that does not clear (the lift's lighter variation day) leaves the count; one with
+        // sets hard enough to read starts it again.
         const lb = sessionEstimate(sess, lift, cur, { minRpe: 4, floorRpe: K.minRpe, mult });
         if (!lb) { if (sessionEstimate(sess, lift, cur, { minRpe: 4, clamp: [0.5, 1.5], mult })) log.push(`${names[lift]}: sets far from plan left out as likely typos; 1RM stays ${cur}. Real? Fix them in History.`); continue; }
         const over = lb.est > cur * K.upFastAt;
-        L.lbHits = over ? (L.lbKey === sess.date ? (L.lbHits || 1) : (L.lbHits || 0) + 1) : 0; L.lbKey = sess.date;
+        if (over) { L.lbHits = L.lbKey === sess.date ? (L.lbHits || 1) : (L.lbHits || 0) + 1; L.lbKey = sess.date; } // a lighter session that does not clear proves nothing either way: it used to restart the count, so a max set 13% low stayed there for a year
         if (over && L.lbHits >= 2 && !crushed && L.upKey !== weekKey) {
           const next = Math.max(minMax(state), capRound(lb.est, cur, cur * K.upMax, cur)); // capRound holds the rise to the cap, or to one step for a light max
           if (next > cur) { applyTM(state, lift, next); L.upKey = weekKey; L.lbHits = 0; log.push(`${names[lift]} 1RM ${cur} -> ${next} (easy sets, but they show at least ${Math.round(lb.est)}).`); continue; }
@@ -957,19 +990,31 @@
       // The fatigue allowance applies to the rise test only: a late-block decline is still acted on
       // from the raw estimate (fatigue management is the priority), while the smoothed estimate that
       // can raise the max reads late-block sets a little higher.
-      const raw = r.est, est = r.est * (L.est == null ? 1 : allow);
+      const raw = r.est, est = r.est * (L.est == null ? 1 : allow), low = L.est == null ? raw : 0.5 * L.est + 0.5 * raw; // low: the smoothed estimate without the late-block credit, for the drop: a missed first set in Build week 4 used to leave the max alone where the same weight made lowered it
       L.est = L.est == null ? est : 0.5 * L.est + 0.5 * est;
       L.est = Math.min(cur * 1.15, Math.max(cur * 0.7, L.est)); L.estDate = sess.date; L.rated = (L.rated || 0) + 1;
       let next = cur, how = '';
+      const countDrop = (at) => {
+        const P = state.program; P.calibDrops = (typeof P.calibDrops === 'object' && P.calibDrops) ? P.calibDrops : {};
+        // The first week of the program can only be correcting the number he entered: no fatigue has
+        // accumulated yet. It does not count as a drop, and the 6% test starts over from the new max.
+        // So is the first week of a block restarted after two weeks or more off: the cut was a guess at what the break took.
+        if (sess.week === 1 && ((!(sess.mesoCount > 0) && !(sess.blockIdx > 0)) || P.restarted)) { P.fatigueBase = (typeof P.fatigueBase === 'object' && P.fatigueBase) ? P.fatigueBase : {}; P.fatigueBase[lift] = at; }
+        else if (L.dropKey !== weekKey) { P.calibDrops[lift] = (P.calibDrops[lift] || 0) + 1; L.dropKey = weekKey; } // counted once a week per lift (the bench is read three times a week: two bad days in a row are one bad week, as a rise is one a week); the max itself still follows every drop
+      };
       // Only sets that count toward the estimate can count as a miss (OHP or RDL misses do not gate bench or deadlift).
       const missed = (sess.exercises || []).some(e => e.lift === lift && EX[e.ex] && EX[e.ex].tm && EX[e.ex].mult >= 0.8 && (e.sets || []).some(x => (x.kind === 'work' || x.kind === 'single') && x.done && missedSet(x))); // a set stopped short at RPE 8.5 or below is not a miss (missedSet)
       const start = L.floorRM || L.blockStartRM || cur; // floorRM is set only at block starts, layoffs and maxes set by hand (a deload taken early does not reset it)
-      const floor = Math.min(cur, start * (missed ? K.blockFloorMissed : K.blockFloor)); // calibration alone cannot take more than 10% in a block, and the floor never lifts a max
+      // Without a missed rep it cannot take more than 10% off the best of the last five block starts either: a lifter who never
+      // rates under 8 lost 10% in every block, 40% in 22 weeks, with every rep made. Missed reps (or a max set by hand) go
+      // further, and past that line it holds nothing. The number typed at setup is no block start: it is a guess to be corrected.
+      const best = missed ? 0 : (v => (cur < v * K.blockFloor - 1e-9 ? 0 : v))(Math.max(0, ...(L.starts || [])));
+      const floor = Math.min(cur, Math.max(start * (missed ? K.blockFloorMissed : K.blockFloor), best * K.blockFloor)); // calibration alone cannot take more than 10% in a block, and the floor never lifts a max
       const sureDown = r.confHigh >= K.downConfHigh || raw < cur * K.downSure || missed;
       // A light session (a red day's, or one of a week switched to light) lowers no max unless reps were missed: its
       // sets are far from failure by design, and the weekly and block reviews leave it out too.
-      if (raw < cur * K.downAt && sureDown && (r.conf >= 1 || L.est < cur * K.downAt) && (sess.mode !== 'light' || missed)) {
-        next = Math.max(r.conf >= 1 ? raw : L.est, cur * K.downMax, floor);
+      if (raw < cur * K.downAt && sureDown && (r.conf >= 1 || low < cur * K.downAt) && (sess.mode !== 'light' || missed)) {
+        next = Math.max(r.conf >= 1 ? raw : low, cur * K.downMax, floor);
         how = `today's sets read about ${Math.round(raw)}; heavier sets re-check it`;
       } else if (!crushed && !missed && L.upKey !== weekKey && ((L.est > cur * K.upAt && r.conf >= 1 && r.n >= 2) || (est > cur * K.upFastAt && r.conf >= 1.5 && r.confHigh > 0))) {
         // At most one rise per lift per week, and the fast path needs a set near failure.
@@ -977,15 +1022,11 @@
         how = `your sets estimate about ${Math.round(Math.max(L.est, est))}`;
       }
       next = how ? Math.max(minMax(state), capRound(next, cur, cur * K.upMax, Math.max(cur * K.downMax, floor))) : cur; // a max typed off the 2.5 grid is not 'changed' by rounding alone
+      const held = next === cur && !!how && raw < cur * K.downAt && best * K.blockFloor > cur - 2.5; // the sets read low and only that floor held the max: fatigue all the same, so it counts as a drop does
+      if (held) { log.push(`${names[lift]}: rated hard, but no reps were missed; the 1RM holds at ${cur}, 10% under its best recent block. Too heavy? Lower it in Settings.`); countDrop(cur); }
       if (next !== cur) {
         applyTM(state, lift, next); log.push(`${names[lift]} 1RM ${cur} -> ${next} (${how}).`);
-        if (next < cur) {
-          const P = state.program; P.calibDrops = (typeof P.calibDrops === 'object' && P.calibDrops) ? P.calibDrops : {};
-          // The first week of the program can only be correcting the number he entered: no fatigue has
-          // accumulated yet. It does not count as a drop, and the 6% test starts over from the new max.
-          if (sess.week === 1 && !(sess.mesoCount > 0) && !(sess.blockIdx > 0)) { P.fatigueBase = (typeof P.fatigueBase === 'object' && P.fatigueBase) ? P.fatigueBase : {}; P.fatigueBase[lift] = next; }
-          else if (L.dropKey !== weekKey) { P.calibDrops[lift] = (P.calibDrops[lift] || 0) + 1; L.dropKey = weekKey; } // counted once a week per lift (the bench is read three times a week: two bad days in a row are one bad week, as a rise is one a week); the max itself still follows every drop
-        }
+        if (next < cur) countDrop(next);
         else L.upKey = weekKey;
       }
     }
@@ -1026,7 +1067,9 @@
         if (s.mode !== 'light' && (e.autoStopped || e.cut > 0 || e.del > 0 || (s.skippedSlots || []).includes(e.slotKey) || e.sets.some(x => x.kind === 'work' && !x.done))) shortWork[e.lift] = true;
         if (!work.length && !opMiss) continue;
         const missed = work.filter(missedSet).length;
-        const first0 = work[0] && !(work[0].rise > 0) && Number.isFinite(work[0].rpe) ? work[0].rpe : e.rpeTarget; // the first work set's rating
+        // The first work set's rating as given, not carried to a lighter weight (firstAt): sets that land on target only because
+        // the weight had to come down are a day that was too heavy for the plan, no reason to add a set.
+        const first0 = work[0] && !(work[0].rise > 0) && Number.isFinite(work[0].rpe) ? work[0].rpe : e.rpeTarget;
         // Bonus reps raise the RPE by design: compare after taking the extra reps back out. A set
         // stopped short (not a miss) is compared as if the reps it left undone had been done: its RPE
         // plus the reps short, at most 10, so stopping short never reads as easier than planned.
@@ -1052,10 +1095,10 @@
       let score = 0, why = [];
       // Week 1 follows a deload: feeling fresh then is the deload working, not spare capacity.
       const freshWeek = P.week === 1;
-      if (freshWeek && calib && !prim.missed && prim.rpeDelta >= 0.75) why.push('felt harder; not counted in week 1'); // the max has already answered it, and one week cannot show accumulated fatigue
+      if (freshWeek && calib && !P.straight && !prim.missed && prim.rpeDelta >= 0.75) why.push('felt harder; not counted in week 1'); // the max has already answered it, and one week cannot show accumulated fatigue
       else if (prim.missed > 0 || prim.rpeDelta >= 1.5) { score -= 2; why.push(prim.missed ? `missed reps on ${prim.missed} set${prim.missed > 1 ? 's' : ''}` : 'felt much harder than planned'); }
       else if (prim.rpeDelta >= 0.75) { score -= 1; why.push('felt harder than planned'); }
-      else if (prim.rpeDelta <= -0.75) { if (!freshWeek) { score += 1; why.push('felt easier than planned'); } else why.push('felt easier, as expected in week 1'); }
+      else if (prim.rpeDelta <= -0.75) { score += freshWeek ? TUNE.review.onTarget : 1; why.push(freshWeek ? 'felt easier, as expected in week 1' : 'felt easier than planned'); } // week 1: worth what "on target" is, no more: at nothing, very sore after easy sets cut a set where the same soreness after on-target sets held
       else if (TUNE.review.onTarget && prim.rated) { score += TUNE.review.onTarget; why.push('main sets on target'); } // hitting the numbers week after week is the signal to add (p.322); sets without an RPE say nothing
       else if (!prim.rated) why.push('no RPEs logged, so no read on effort');
       if (prim.difficulty === 1) { if (!freshWeek) { score += 1; why.push('session rated easy'); } else why.push('session rated easy, as expected in week 1'); }
@@ -1072,6 +1115,10 @@
         // A deficit is for keeping strength and muscle, not for finding how much volume can be recovered from: a good
         // week holds. The earned count is kept (not run) for when the deficit ends.
         log.push(`${names[lift]}: holding (${why.join(', ')}); no sets are added in a deficit.`);
+        flags[lift] = 0;
+      } else if (score >= TUNE.review.add && !lastWeek && calib && state.lifts[lift].dropKey === `${P.mesoCount || 0}-${P.week}`) {
+        // The same sets cannot say the max was too high and that there is room for more work.
+        log.push(`${names[lift]}: recovering well, holding (its sets read well under the max this week).`);
         flags[lift] = 0;
       } else if (score >= TUNE.review.add && !lastWeek && (prim.role !== 'primary' || shortWork[lift])) {
         // A set is earned on the lift's own day, done in full: not from the variation day when the main day was light
@@ -1104,7 +1151,9 @@
           // lift's barbell exercises, and at the dial's floor of two sets per exercise it gives none yet.
           const wasN = next(setAdj[lift]), nowN = next(setAdj[lift] + 1);
           setAdj[lift] += 1; P.lastAddWeek = Object.assign({}, P.lastAddWeek || {}, { [lift]: P.week }); rec.at = log.length; added.push(rec);
-          log.push(nowN - wasN === 1 ? `${names[lift]}: +1 set next week (${rec.why}).`
+          const thisN = weeklySetsWith(state, lift, { setAdj: setAdj[lift] - 1, week: P.week });
+          log.push(nowN - wasN === 1 && nowN <= thisN ? `${names[lift]}: +1 set next week, on top of the plan: ${nowN}, not ${wasN} (${rec.why}).` // the plan itself has fewer sets next week (Strength week 3)
+            : nowN - wasN === 1 ? `${names[lift]}: +1 set next week (${rec.why}).`
             : nowN > wasN ? `${names[lift]}: ${wasN} -> ${nowN} sets next week (${rec.why}; the set that was cut comes back on each ${lift} exercise).`
             : `${names[lift]}: recovering well; sets stay at ${nowN} a week for now (each exercise is at its floor of two).`);
         }
@@ -1174,7 +1223,7 @@
     if (P.week >= D.chronicFromWeek) { // chronic signals need more than one week of evidence
       if (redsBlock >= D.redsBlock) chronic.push(`${redsBlock} red check-ins this block`);
       if (lightsBlock >= D.lightsBlock) chronic.push(`${lightsBlock} light sessions this block`);
-      if (droppedLift) chronic.push(`${names2[droppedLift]} max lowered twice this block`);
+      if (droppedLift) chronic.push(`${names2[droppedLift]} read well under its max in two weeks of this block`);
       else if (sunkLift) chronic.push(`${names2[sunkLift]} max down ${Math.round(D.calibDropPct * 100)}% this block`);
     }
     // Readiness trend: under readinessAbs for two weeks running, or one week under readinessVeryLow.
@@ -1186,7 +1235,7 @@
     // changes how the reason is worded, since readinessLow sits below readinessAbs.
     const lowRel = readinessAvg != null && scored.length >= 3 && P.readinessBase != null && readinessAvg < D.readinessLow && readinessAvg < P.readinessBase - D.readinessDrop;
     const lowAbs = readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessAbs;
-    if (lowRel || lowAbs) P.readinessLowWeeks = (P.readinessLowWeeks || 0) + 1; else P.readinessLowWeeks = 0;
+    if (lowRel || lowAbs) P.readinessLowWeeks = (P.readinessLowWeeks || 0) + 1; else if (scored.length >= 3) P.readinessLowWeeks = 0; // a week with too few check-ins to read leaves the count: two skipped days are no recovery
     if (P.week >= D.chronicFromWeek && ((P.readinessLowWeeks >= D.readinessWeeks) || (readinessAvg != null && scored.length >= 3 && readinessAvg < D.readinessVeryLow))) { readinessOnly = chronic.length === 0; chronic.push(P.readinessBase != null && lowRel ? `readiness ${Math.floor(readinessAvg)} against your usual ${Math.round(P.readinessBase)}` : `readiness has sat at ${Math.floor(readinessAvg)} for ${Math.max(1, P.readinessLowWeeks)} week${P.readinessLowWeeks > 1 ? 's' : ''}`); }
     const all = reasons.concat(chronic);
     // A review that asks for a deload, or reads a chronic signal, adds nothing: "+1 set" beside "take the deload now"
@@ -1208,7 +1257,7 @@
     let volumeDial = P.volumeDial || 0, tmPct = state.settings.tmPct;
     if (chronic.length && (!readinessOnly || D.readinessMovesDial) && (P.dialMovesBlock || 0) < D.dialStepsPerBlock && (!lastWeek || chronic.length >= 2)) {
       P.dialMovesBlock = (P.dialMovesBlock || 0) + 1; P.macroDialDown = true;
-      if (volumeDial > TUNE.dial.min) { const was = barbellSetsAtDial(state, volumeDial, setAdj); volumeDial -= 1; const now = barbellSetsAtDial(state, volumeDial, setAdj); log.push(lastWeek ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial} from the next block, until a clean Build block earns it back.` : now === was ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: the barbell sets are already at two per exercise, so a set comes off each accessory, until a clean Build block earns it back.` : `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: ${was} -> ${now} barbell sets next week, until a clean Build block earns it back.`); }
+      if (volumeDial > TUNE.dial.min) { const was = barbellSetsAtDial(state, volumeDial, setAdj); volumeDial -= 1; const now = barbellSetsAtDial(state, volumeDial, setAdj); log.push(lastWeek ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial} from the next block, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.` : now === was ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: the barbell sets are already at two per exercise, so a set comes off each accessory, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.` : `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: ${was} -> ${now} barbell sets in next week's plan, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.`); }
       else if (tmPct > 0.85 && !readinessOnly) { tmPct = Math.round((tmPct - 0.025) * 1000) / 1000; log.push(`Volume is at its floor, so the Training Max drops to ${Math.round(tmPct * 1000) / 10}% of 1RM.`); }
     }
     for (const c of cutLines) {
@@ -1297,12 +1346,13 @@
       return { oneRM: upd, log };
     }
     for (const lift of ['squat', 'bench', 'deadlift']) {
-      let best = 0, clean = true, anyData = false, failW = Infinity, topW = 0, topMade = 0, topEasy = 0;
+      let best = 0, clean = true, anyData = false, means = [], failW = Infinity, topW = 0, topMade = 0, topEasy = 0;
       for (const s of mesoSessions) {
         // A light session is left out, except in the test week: its singles are built the same in
         // every mode (buildSession), so a test logged as light is still the test.
         if (s && s.skipped && !s.isDeload && !s.isRest && DAYS[s.dayIdx] && DAYS[s.dayIdx].slots.some(q => q.role === 'primary' && q.tm === lift)) clean = false; // a skipped main-lift day is planned reps not done
         if (!s || s.skipped || s.isDeload || s.isRest || (s.mode === 'light' && !(isTestBlock && s.isTest))) continue;
+        const reads = [];
         for (const e of s.exercises) {
           if (e.lift !== lift || !EX[e.ex] || EX[e.ex].mult !== 1 || e.role !== 'primary') continue; // an exercise id this version does not know is not read (it used to throw)
           if (e.cut > 0 || e.del > 0 || (e.sets || []).some(x => x.kind === 'work' && !x.done)) clean = false; // a set cut or left undone is a planned rep not done (guide: Training Max)
@@ -1318,13 +1368,17 @@
             const rpe = x.rpe != null ? x.rpe : null;
             if (isTestBlock && rpe != null && rpe < 7 && reps >= 1 && w > topEasy) topEasy = w;
             if (rpe == null || rpe < 7 || rpe > 10 || !(reps > 0) || reps > MAX_EVIDENCE_REPS || !(w > 0)) continue;
-            const w0 = (e.sets || []).find(y => y.kind === 'work' && y.done), first0 = w0 && !(w0.rise > 0) && Number.isFinite(w0.rpe) ? w0.rpe : e.rpeTarget;
+            const first0 = firstRating(e, (e.sets || []).find(y => y.kind === 'work' && y.done), w, reps);
             const read = e1rm(w, reps, x.kind === 'work' && x.rise > 0 && !missedSet(x) ? Math.max(4, freshRpe(rpe, x.rise, first0)) : rpe); // a later set is read with its expected rise allowed for, as calibration reads it
-            if (!isTestBlock) best = Math.max(best, read);
+            if (!isTestBlock) reads.push(read);
             else if (w > topW || (w === topW && read > best)) { topW = w; best = read; } // the heaviest rated single: the best of several noisy readings runs high
           }
         }
+        if (reads.length) means.push(reads.reduce((a, b) => a + b, 0) / reads.length);
       }
+      // A block's estimate is the mean of its sessions' means. It was the single best reading of dozens (2026-12-23): in
+      // simulation, calibration off, that and the bump below walked an honest lifter's maxes 7 to 12% over the truth in three macros.
+      if (!isTestBlock && means.length) best = means.reduce((a, b) => a + b, 0) / means.length;
       if (!anyData) { log.push(`${names[lift]}: no data this block, 1RM held.`); continue; }
       const cur = state.lifts[lift].oneRM;
       const flagged = (state.program.flags || {})[lift] >= 2;
@@ -1339,7 +1393,7 @@
       if (isTestBlock && best > 0) { next = Math.min(cur * capUp, Math.max(cur * 0.95, best)); bounds = [cur * capUp, cur * 0.95]; how = next >= cur ? (fromMiss ? (best > cur * capUp ? 'capped at +12%, under the single that did not go up' : 'just under the single that did not go up') : 'from your test single') : fromMiss ? (best < cur * 0.95 ? 'a missed test single, at most 5% down' : 'a missed test single') : 'test came in under the old max'; } // the reason names the miss only when the miss set the number
       else if (flagged && !(isTestBlock && state.settings.autoCalibrate !== false)) { next = cur * 0.975; how = 'flagged twice, easing off'; } // a calibration-off rule: with calibration on, the Peak weeks' flags already lowered the max. Ahead of the rise: the best single reading of a block that ended flagged twice is no reason to add weight
       else if (best >= cur * 1.01) { next = Math.min(best, cur * capUp); bounds = [cur * capUp, cur]; how = 'estimated from your logged sets'; }
-      else if (clean && !flagged && !isTestBlock) { next = cur + (lift === 'bench' ? 2.5 : 5); how = 'clean block, small bump'; }
+      else if (clean && !flagged && !isTestBlock && !(best > 0 && best < cur * TUNE.calibrate.bumpAt)) { next = cur + (lift === 'bench' ? 2.5 : 5); how = 'clean block, small bump'; } // not when the block's own sets read under the max
       // The test's 12% up and 5% down (and the calibration-off 5% rise) hold through rounding, as in
       // calibrate: +12% on 365 is 408.8, so 407.5, not 410; -5% on 385 is 365.75, so 367.5, not 365.
       next = how ? Math.max(minMax(state), bounds ? capRound(next, cur, bounds[0], bounds[1]) : roundTo(next, 2.5)) : cur;
@@ -1395,7 +1449,7 @@
   function advanceDay(state) {
     const P = clampProgram(state), block = BLOCKS[P.blockIdx];
     const res = { weekDone: false, mesoDone: false, restDone: false, dialUp: false };
-    const rest = !!(P.special && P.special.type === 'rest');
+    P.deloadOffer = null; // a deload begun (or a day of it skipped) is the answer
     if (P.easeBack > 0 && !P.special) P.easeBack -= 1; // one day of the pass back from a deficit is done (or skipped)
     P.dayIdx += 1;
     if (P.dayIdx < DAYS.length) return res;
@@ -1406,62 +1460,98 @@
       return res;
     }
     P.week += 1; P.layoffPct = 0;
-    if (P.week > totalWeeks(block)) {
-      res.mesoDone = true;
-      for (const k of ['squat', 'bench', 'deadlift']) if (((P.flags || {})[k] || 0) >= 2) state.lifts[k].macroWasFlagged = true;
-      // The volume search, one step per run (p.322): a run that stayed clean and reached its
-      // ceiling raises what the next run of this block starts from; a lift flagged twice lowers it.
-      state.learned = state.learned || {};
-      const prev = state.learned[block.id] || {};
-      const l = {};
-      for (const k of ['squat', 'bench', 'deadlift']) {
-        const end = (P.setAdj || {})[k] || 0, flagged = ((P.flags || {})[k] || 0) >= 2, ceil = (P.runCeil || {})[k];
-        const was = prev[k] || 0;
-        l[k] = flagged ? Math.max(-1, Math.min(was, end) - 1) : (ceil != null && end >= ceil && P.blockClean !== false) ? Math.min(3, was + 1) : was;
-      }
-      // A block with a week reviewed in a deficit teaches nothing either way: the sets it held or lost there are
-      // not what it tolerates fed, so the next run starts from what the last fed run learned.
-      const fedBlock = !P.blockDeficit;
-      if (!fedBlock) for (const k of ['squat', 'bench', 'deadlift']) l[k] = prev[k] || 0;
-      if (!block.test && !rest && fedBlock) state.learned[block.id] = l; // the Peak block never learns or inherits set counts
-      if (P.blockClean === false) P.macroRough = (P.macroRough || 0) + 1;
-      // The dial is two-way: any clean block recovers a step below zero; stepping above zero needs a
-      // clean block that was already adding sets on every lift.
-      const dial = P.volumeDial || 0, chosen = state.settings.tmPctChosen;
-      // The high-volume Build block is where the dial was lost, so only a clean Build earns it back
-      // (a low-volume Strength block is clean for a fragile lifter almost every time). A Training
-      // Max that was lowered at the dial's floor comes back first, one step per clean block.
-      if (fedBlock && P.blockClean !== false && !rest && !block.test && chosen && state.settings.tmPct < chosen - 1e-9) { // a clean block at a deficit's fewer sets proves nothing about the full plan: the Training Max and the dial wait for a fed one
-        state.settings.tmPct = Math.min(chosen, Math.round((state.settings.tmPct + 0.025) * 1000) / 1000); res.tmUp = state.settings.tmPct;
-        for (const k of ['squat', 'bench', 'deadlift']) applyTM(state, k, state.lifts[k].oneRM);
-      } else if (fedBlock && P.blockClean !== false && !rest && !block.test && dial < TUNE.dial.autoMax && (dial < 0 ? block.id === 'build' : ['squat', 'bench', 'deadlift'].every(k => l[k] >= 2))) {
-        P.volumeDial = dial + 1; res.dialUp = true;
-        if (dial >= 0) { for (const k of ['squat', 'bench', 'deadlift']) l[k] = Math.max(-1, l[k] - 1); state.learned[block.id] = l; }
-      }
-      // End of a macro: the silent stall check (same phase to same phase, one change per lift).
-      const endingMacro = (P.macroPos || 0) >= MACRO.length - 1 || (MACRO[(P.macroPos || 0) + 1] && MACRO[(P.macroPos || 0) + 1].block === 'peak' && state.settings.includePeak === false);
-      if (endingMacro && !rest && (P.mesoCount || 0) - (P.stallMeso != null ? P.stallMeso : -99) >= 3) { P.stallMeso = P.mesoCount || 0; res.stall = stallCheck(state); if (res.stall && res.stall.restWeeks) P.stallRest = res.stall.restWeeks; }
-      if (endingMacro && !rest) P.macroDeficit = false;
-      P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {}; P.readinessLowWeeks = 0; P.blockDeficit = false;
-      P.week = 1; P.blockIdx = nextBlockIdx(state); P.mesoCount = (P.mesoCount || 0) + 1;
-      for (const k of ['squat', 'bench', 'deadlift']) { state.lifts[k].floorRM = state.lifts[k].oneRM; state.lifts[k].beganRM = state.lifts[k].oneRM; }
-      markReplayBase(state);
-      const nb = BLOCKS[P.blockIdx], start = nb.test ? {} : ((state.learned[nb.id]) || {});
-      P.setAdj = { squat: start.squat || 0, bench: start.bench || 0, deadlift: start.deadlift || 0, acc: 0 };
-      // Checked as a fed week runs them: a deficit does not run earned sets, so its own sessions would let any count
-      // through, and the deficit ending mid-block would then run them past the ceiling or the time budget.
-      const fed = fedView(state);
-      if (!nb.test) for (const k of ['squat', 'bench', 'deadlift']) while (P.setAdj[k] > 0 && blockMaxSets(fed, k, P.setAdj[k], 1) > capFor(fed, k)) P.setAdj[k] -= 1; // a remembered count never starts a block past its phase ceiling
-      const zero = { squat: 0, bench: 0, deadlift: 0, acc: 0 };
-      for (let guard = 0; guard < 9 && blockMaxMinutesWith(fed, zero, P.setAdj, 1) > TUNE.sessionCapMin; guard++) { const k = ['squat', 'bench', 'deadlift'].filter(x => P.setAdj[x] > 0).sort((a, b) => P.setAdj[b] - P.setAdj[a])[0]; if (!k) break; P.setAdj[k] -= 1; }
-      if (!nb.test) for (const k of ['squat', 'bench', 'deadlift']) if (P.setAdj[k]) {
-        const written = weeklySetsWith(state, k, { setAdj: 0, week: 1, noSpecial: true }), now = weeklySetsWith(state, k, { setAdj: P.setAdj[k], week: 1, noSpecial: true });
-        if (now !== written) (res.setLines = res.setLines || []).push(`${k[0].toUpperCase() + k.slice(1)}: starts ${nb.name} at ${now} sets a week, not ${written} (from how the last run went).`); // after a macro an easy week comes first, so "this block" would point at the wrong week
-      }
-      P.runCeil = {}; for (const k of ['squat', 'bench', 'deadlift']) P.runCeil[k] = nb.test ? 0 : Math.min(3, (start[k] || 0) + 1);
-      P.loadAdj = { squat: 0, bench: 0, deadlift: 0 }; P.flags = { squat: 0, bench: 0, deadlift: 0 }; P.calibDrops = {}; P.fatigueBase = {}; P.chronicSince = 0; P.blockSince = 0; P.layoffPct = 0;
-    }
+    if (P.week === block.weeks + 1) P.deloadOffer = deloadOffer(state);
+    if (P.week > totalWeeks(block)) endBlock(state, res);
     return res;
+  }
+  // The deload a recovered lifter may skip. The deloads come by the calendar, five light weeks in nineteen without the
+  // Peak, whether or not there is fatigue to clear; a suggested deload is the same rule the other way round. Asked once,
+  // as a block's last training week ends, and only on evidence from the lifts and the check-ins alike (TUNE.fresh).
+  // Two deloads can go: the one between the two runs of a block (Build A to B, Strength A to B; the second run keeps its own, so at most eight training weeks pass without a light one),
+  // and the one right before the easy week that ends a macro, which clears the same fatigue. Returns { to, ready } or null.
+  function deloadOffer(state) {
+    const P = state.program, S = state.settings, block = BLOCKS[P.blockIdx], T = TUNE.fresh, L3 = ['squat', 'bench', 'deadlift'];
+    if (!block.deload || P.special || P.nextBlockOverride != null || S.autoCalibrate === false) return null; // with calibration off no max speaks for the lifts
+    const next = MACRO[(P.macroPos || 0) + 1], last = !next || (next.block === 'peak' && S.includePeak === false);
+    if (!last && (P.variantSet !== 'A' || next.block !== block.id)) return null;
+    if (energyOf(state) === 'deficit' || P.blockDeficit || P.blockClean === false || (P.volumeDial || 0) < 0 || (P.cleanRun || 0) < T.cleanRun || L3.some(k => (P.flags || {})[k] > 0)) return null;
+    const ran = (state.sessions || []).filter(s => s && !s.skipped && s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && !s.isDeload && !s.isRest && (s.ts || 0) > (P.blockSince || 0));
+    if (ran.some(s => s.mode === 'light' || (s.readiness && s.readiness.color === 'red'))) return null;
+    const late = ran.filter(s => s.week >= block.weeks - 1), scores = late.filter(s => s.readiness && s.readiness.score != null).map(s => s.readiness.score);
+    if (late.some(s => s.post && s.post.difficulty >= 3) || scores.length < T.checkins) return null;
+    const ready = scores.reduce((a, b) => a + b, 0) / scores.length, held = L3.map(k => state.lifts[k].oneRM / (state.lifts[k].beganRM || state.lifts[k].oneRM));
+    if (ready < T.ready || held.reduce((a, b) => a + b, 0) / 3 < T.held || Math.min(...held) < T.worst) return null;
+    return { to: last ? 'easy' : 'next', ready: Math.floor(ready) };
+  }
+  // The offer taken: the block ends now, exactly as its deload's last day would end it. null when there is nothing to skip.
+  function skipDeload(state) {
+    const P = clampProgram(state), block = BLOCKS[P.blockIdx];
+    if (!P.deloadOffer || P.special || P.week !== block.weeks + 1 || P.dayIdx !== 0 || !deloadOffer(state)) return null; // asked again: the next block, the Peak or the Eating setting may have changed since the offer
+    const res = { weekDone: false, mesoDone: false, restDone: false, dialUp: false };
+    P.deloadOffer = null; P.week = totalWeeks(block) + 1; endBlock(state, res);
+    if (!P.special) P.straight = true; // this block's week 1 follows training, not a deload (weeklyReview)
+    return res;
+  }
+  // A block is over: what it taught, the dial, the stall check at a macro's end, and the next block's start.
+  function endBlock(state, res) {
+    const P = state.program, block = BLOCKS[P.blockIdx];
+    res.mesoDone = true;
+    for (const k of ['squat', 'bench', 'deadlift']) if (((P.flags || {})[k] || 0) >= 2) state.lifts[k].macroWasFlagged = true;
+    // The volume search, one step per run (p.322): a run that stayed clean and reached its
+    // ceiling raises what the next run of this block starts from; a lift flagged twice lowers it.
+    state.learned = state.learned || {};
+    const prev = state.learned[block.id] || {};
+    const l = {};
+    for (const k of ['squat', 'bench', 'deadlift']) {
+      const end = (P.setAdj || {})[k] || 0, flagged = ((P.flags || {})[k] || 0) >= 2, ceil = (P.runCeil || {})[k];
+      const was = prev[k] || 0;
+      l[k] = flagged ? Math.max(-1, Math.min(was, end) - 1) : (ceil != null && end >= ceil && P.blockClean !== false) ? Math.min(3, was + 1) : was;
+    }
+    // A block with a week reviewed in a deficit teaches nothing either way: the sets it held or lost there are
+    // not what it tolerates fed, so the next run starts from what the last fed run learned.
+    const fedBlock = !P.blockDeficit;
+    if (!fedBlock) for (const k of ['squat', 'bench', 'deadlift']) l[k] = prev[k] || 0;
+    if (!block.test && fedBlock) state.learned[block.id] = l; // the Peak block never learns or inherits set counts
+    if (P.blockClean === false) P.macroRough = (P.macroRough || 0) + 1;
+    // Only a block that was trained proves its volume is tolerated: with more than a day a week skipped it gives back no
+    // set, no Training Max step, and counts toward no skipped deload. (A Build block skipped from end to end used to.)
+    const skippedDays = (state.sessions || []).filter(s => s && s.skipped && s.mesoCount === P.mesoCount && s.blockIdx === P.blockIdx && !s.isDeload && !s.isRest && (s.ts || 0) > (P.blockSince || 0)).length, proven = fedBlock && skippedDays <= block.weeks;
+    P.cleanRun = P.blockClean === false ? 0 : Math.min(9, (P.cleanRun || 0) + (proven && !block.test ? 1 : 0)); // clean blocks in a row (deloadOffer); a deficit's fewer sets or a Peak prove nothing either way
+    // The dial is two-way: any clean block recovers a step below zero; stepping above zero needs a
+    // clean block that was already adding sets on every lift.
+    const dial = P.volumeDial || 0, chosen = state.settings.tmPctChosen;
+    // The high-volume Build block is where the dial was lost, so only a clean Build earns it back
+    // (a low-volume Strength block is clean for a fragile lifter almost every time). A Training
+    // Max that was lowered at the dial's floor comes back first, one step per clean block.
+    if (proven && P.blockClean !== false && !block.test && chosen && state.settings.tmPct < chosen - 1e-9) { // a clean block at a deficit's fewer sets proves nothing about the full plan: the Training Max and the dial wait for a fed one
+      state.settings.tmPct = Math.min(chosen, Math.round((state.settings.tmPct + 0.025) * 1000) / 1000); res.tmUp = state.settings.tmPct;
+      for (const k of ['squat', 'bench', 'deadlift']) applyTM(state, k, state.lifts[k].oneRM);
+    } else if (proven && P.blockClean !== false && !block.test && dial < TUNE.dial.autoMax && (dial < 0 ? block.id === 'build' : ['squat', 'bench', 'deadlift'].every(k => l[k] >= 2))) {
+      P.volumeDial = dial + 1; res.dialUp = true;
+      if (dial >= 0) { for (const k of ['squat', 'bench', 'deadlift']) l[k] = Math.max(-1, l[k] - 1); state.learned[block.id] = l; }
+    }
+    // End of a macro: the silent stall check (same phase to same phase, one change per lift).
+    const endingMacro = (P.macroPos || 0) >= MACRO.length - 1 || (MACRO[(P.macroPos || 0) + 1] && MACRO[(P.macroPos || 0) + 1].block === 'peak' && state.settings.includePeak === false);
+    if (endingMacro && (P.mesoCount || 0) - (P.stallMeso != null ? P.stallMeso : -99) >= 3) { P.stallMeso = P.mesoCount || 0; res.stall = stallCheck(state); if (res.stall && res.stall.restWeeks) P.stallRest = res.stall.restWeeks; }
+    if (endingMacro) P.macroDeficit = false;
+    P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {}; P.readinessLowWeeks = 0; P.blockDeficit = false; P.restarted = false; P.straight = false;
+    P.week = 1; P.blockIdx = nextBlockIdx(state); P.mesoCount = (P.mesoCount || 0) + 1;
+    for (const k of ['squat', 'bench', 'deadlift']) { const L = state.lifts[k]; if (L.oneRM < Math.max(0, ...(L.starts || [])) * TUNE.calibrate.blockFloor - 1e-9) L.starts = []; /* missed reps took it past the line: the record starts again here, or one missed rep would switch the guard off for good */ L.starts = (L.starts || []).slice(-4).concat(L.oneRM); L.floorRM = L.oneRM; L.beganRM = L.oneRM; } // starts: the maxes the last blocks began with, this one last
+    markReplayBase(state);
+    const nb = BLOCKS[P.blockIdx], start = nb.test ? {} : ((state.learned[nb.id]) || {});
+    P.setAdj = { squat: start.squat || 0, bench: start.bench || 0, deadlift: start.deadlift || 0, acc: 0 };
+    // Checked as a fed week runs them: a deficit does not run earned sets, so its own sessions would let any count
+    // through, and the deficit ending mid-block would then run them past the ceiling or the time budget.
+    const fed = fedView(state);
+    if (!nb.test) for (const k of ['squat', 'bench', 'deadlift']) while (P.setAdj[k] > 0 && blockMaxSets(fed, k, P.setAdj[k], 1) > capFor(fed, k)) P.setAdj[k] -= 1; // a remembered count never starts a block past its phase ceiling
+    const zero = { squat: 0, bench: 0, deadlift: 0, acc: 0 };
+    for (let guard = 0; guard < 9 && blockMaxMinutesWith(fed, zero, P.setAdj, 1) > TUNE.sessionCapMin; guard++) { const k = ['squat', 'bench', 'deadlift'].filter(x => P.setAdj[x] > 0).sort((a, b) => P.setAdj[b] - P.setAdj[a])[0]; if (!k) break; P.setAdj[k] -= 1; }
+    if (!nb.test) for (const k of ['squat', 'bench', 'deadlift']) if (P.setAdj[k]) {
+      const written = weeklySetsWith(state, k, { setAdj: 0, week: 1, noSpecial: true }), now = weeklySetsWith(state, k, { setAdj: P.setAdj[k], week: 1, noSpecial: true });
+      if (now !== written) (res.setLines = res.setLines || []).push(`${k[0].toUpperCase() + k.slice(1)}: starts ${nb.name} at ${now} sets a week, not ${written} (from how the last run went).`); // after a macro an easy week comes first, so "this block" would point at the wrong week
+    }
+    P.runCeil = {}; for (const k of ['squat', 'bench', 'deadlift']) P.runCeil[k] = nb.test ? 0 : Math.min(3, (start[k] || 0) + 1);
+    P.loadAdj = { squat: 0, bench: 0, deadlift: 0 }; P.flags = { squat: 0, bench: 0, deadlift: 0 }; P.calibDrops = {}; P.fatigueBase = {}; P.chronicSince = 0; P.blockSince = 0; P.layoffPct = 0;
   }
   // Stall rule, run at the end of each macro. One macro under 1% is inside the noise of the reading
   // (it fires on about half of macros at normal progress), so it takes two in a row. Then a lift never
@@ -1519,9 +1609,9 @@
     const P = clampProgram(state), lines = [], had = prior > 0 && prior < 1 ? prior : 0;
     if (!(days >= 7)) return lines;
     const was = position(state); // before anything below changes the week
-    P.chronicSince = Date.now(); P.blockSince = P.chronicSince; P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; // blockSince: where the block-end review starts reading; an early deload or an easy week moves the fatigue window only
+    P.deloadOffer = null; P.straight = false; P.chronicSince = Date.now(); P.blockSince = P.chronicSince; P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; // blockSince: where the block-end review starts reading; an early deload or an easy week moves the fatigue window only
     for (const k of Object.keys(state.acc || {})) if (state.acc[k]) delete state.acc[k].goal; // after a week or more off the accessories start again from the bottom of their range
-    const cut = (whole) => { const f = whole > had ? 1 - (1 - whole) / (1 - had) : 0; for (const k of ['squat', 'bench', 'deadlift']) if (state.lifts[k].oneRM > 0) { const v = Math.max(minMax(state), roundTo(state.lifts[k].oneRM * (1 - f), 2.5)); applyTM(state, k, v); state.lifts[k].blockStartRM = v; state.lifts[k].floorRM = v; state.lifts[k].beganRM = v; state.lifts[k].est = null; } };
+    const cut = (whole) => { const f = whole > had ? 1 - (1 - whole) / (1 - had) : 0; for (const k of ['squat', 'bench', 'deadlift']) if (state.lifts[k].oneRM > 0) { const v = Math.max(minMax(state), roundTo(state.lifts[k].oneRM * (1 - f), 2.5)); applyTM(state, k, v); state.lifts[k].blockStartRM = v; state.lifts[k].floorRM = v; state.lifts[k].beganRM = v; state.lifts[k].starts = []; state.lifts[k].est = null; } };
     P.pendingDeload = false; P.lightRestOfWeek = false; P.pushOn = false;
     if (!(days < 14 && (was.isDeload || was.rest))) P.special = null; // a short gap inside a light week keeps that week
     if (days < 14 && (was.isDeload || was.rest)) { lines.push(`${days} days off: this light week already covers it, so it runs as planned.`); }
@@ -1545,7 +1635,7 @@
       const b = BLOCKS[P.blockIdx], start = b.test ? {} : ((state.learned || {})[b.id] || {});
       P.runCeil = {}; for (const k of ['squat', 'bench', 'deadlift']) { P.runCeil[k] = b.test ? 0 : Math.min(3, (start[k] || 0) + 1); P.setAdj[k] = Math.min(0, start[k] || 0); state.lifts[k].macroEst = null; state.lifts[k].stallRun = 0; } // a restart drops the earned sets, never a remembered cut
       P.loadAdj = { squat: 0, bench: 0, deadlift: 0 }; // as at any block start (calibration off: an earned jump would cancel the lighter first week)
-      P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {}; P.blockDeficit = false; P.easeBack = 0; // the block starts again: weeks run in a deficit before the break no longer mark it
+      P.blockClean = true; P.dialMovesBlock = 0; P.lastAddWeek = {}; P.blockDeficit = false; P.easeBack = 0; P.restarted = true; // the block starts again: weeks run in a deficit before the break no longer mark it
     }
     markReplayBase(state);
     return lines;
@@ -1589,7 +1679,7 @@
       if (P.week === block.weeks) { P.week = block.weeks + 1; P.dayIdx = 0; P.chronicSince = Date.now(); P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; markReplayBase(state); return true; } // one week left: deload, overreach, deload would be the result, so the planned deload comes now
       // Insert a deload week now; the block resumes at the same week afterwards (an unplanned
       // deload should cost a week, not the rest of the block). The chronic-fatigue window restarts.
-      P.special = { type: 'deload', weeksLeft: 1, resumeDayIdx: P.dayIdx > 0 ? P.dayIdx : 0 }; P.dayIdx = 0;
+      P.straight = false; P.special = { type: 'deload', weeksLeft: 1, resumeDayIdx: P.dayIdx > 0 ? P.dayIdx : 0 }; P.dayIdx = 0;
       for (const k of ['squat', 'bench', 'deadlift']) P.flags[k] = Math.min(1, (P.flags && P.flags[k]) || 0); // the deload answers the flags: a lift flagged twice resumes with one, so the same weeks cannot ask for a second deload
       P.chronicSince = Date.now(); P.calibBaseTs = Date.now(); P.calibDrops = {}; P.fatigueBase = {}; P.readinessLowWeeks = 0; // the replay starts here, from the maxes as they are now
       markReplayBase(state);
@@ -1602,7 +1692,7 @@
     const P = clampProgram(state);
     if (P.special) return false; // already in an easy or deload week
     P.pendingDeload = false; P.lightRestOfWeek = false; P.pushOn = false;
-    P.special = { type: 'rest', weeksLeft: weeks > 0 ? Math.min(4, Math.round(weeks)) : 1, resumeDayIdx: P.dayIdx > 0 ? P.dayIdx : 0 };
+    P.deloadOffer = null; P.straight = false; P.special = { type: 'rest', weeksLeft: weeks > 0 ? Math.min(4, Math.round(weeks)) : 1, resumeDayIdx: P.dayIdx > 0 ? P.dayIdx : 0 };
     P.dayIdx = 0;
     // An easy week clears fatigue as an early deload does, so the days before it cannot ask for a deload after it: the
     // same fresh start of the fatigue window as startDeloadNow. Not in a test week (no review reads fatigue after it), nor before
@@ -1639,7 +1729,8 @@
     const all = done.filter(x => x.kind !== 'warm').length >= planned, least = Math.min(...reps);
     if (all && reps.every(r => r >= top)) return { weight: w + inc, msg: `+${inc}`, goal: bottom };
     // One step down, at the reps that are as hard there as these were here, less two: fresh sets, not a repeat of a miss.
-    if (least < bottom) { const nw = Math.max(inc, w - inc); return { weight: nw, msg: `-${inc}`, goal: nw < w ? Math.max(bottom, Math.min(accTop(nw, inc, bottom) - 1, Math.floor(30 * (w / nw * (1 + least / 30) - 1) + 1e-9) - 2)) : bottom }; }
+    // Three or more reps short is a wrong weight, not a bad day: straight to the one that is as hard at the bottom of the range.
+    if (least < bottom) { const nw = Math.max(inc, bottom - least >= 3 ? Math.min(w - inc, floorTo(w * (1 + least / 30) / (1 + bottom / 30), inc)) : w - inc); return { weight: nw, msg: `-${Math.max(inc, w - nw)}`, goal: nw < w ? Math.max(bottom, Math.min(accTop(nw, inc, bottom) - 1, Math.floor(30 * (w / nw * (1 + least / 30) - 1) + 1e-9) - 2)) : bottom }; }
     // Next time's reps, from the weakest set: one more when every set was done as planned with something left; the same
     // when a set was rated 9, was left undone or was not lifted at this weight; one fewer after a set short of its plan or rated 9.5 or more.
     const at = done.filter(x => x.kind !== 'warm' && x.w === w), rpe = Math.max(0, ...at.map(x => (Number.isFinite(x.rpe) ? x.rpe : 0)));
@@ -1662,7 +1753,7 @@
       settings: { units: 'lb', barWeight: 45, plates: [45, 35, 25, 10, 5, 2.5], increment: 5, dbIncrement: 5, tmPct: 0.9, deadliftStyle: 'conventional', squatStyle: 'lowbar', cardioWatts: 110, warmupSets: true, autoCalibrate: true, notify: false, days: ['Mon', 'Tue', 'Thu', 'Fri'], restPrimary: 180, restSecondary: 120, restAccessory: 90, age: null, includePeak: false, name: '', energy: '', energySince: null },
       lifts: { squat: { oneRM: 0, tm: 0 }, bench: { oneRM: 0, tm: 0 }, deadlift: { oneRM: 0, tm: 0 } },
       acc: {},
-      program: { blockIdx: 0, week: 1, dayIdx: 0, mesoCount: 0, macroPos: 0, variantSet: 'A', setAdj: { squat: 0, bench: 0, deadlift: 0, acc: 0 }, runCeil: { squat: 1, bench: 1, deadlift: 1 }, loadAdj: { squat: 0, bench: 0, deadlift: 0 }, flags: { squat: 0, bench: 0, deadlift: 0 }, swaps: {}, special: null, nextBlockOverride: null, pendingDeload: false, lightRestOfWeek: false, startedAt: null, volumeDial: 0, blockClean: true, readinessBase: null, calibDrops: {}, fatigueBase: {}, chronicSince: 0, macroRough: 0 },
+      program: { blockIdx: 0, week: 1, dayIdx: 0, mesoCount: 0, macroPos: 0, variantSet: 'A', setAdj: { squat: 0, bench: 0, deadlift: 0, acc: 0 }, runCeil: { squat: 1, bench: 1, deadlift: 1 }, loadAdj: { squat: 0, bench: 0, deadlift: 0 }, flags: { squat: 0, bench: 0, deadlift: 0 }, swaps: {}, special: null, nextBlockOverride: null, pendingDeload: false, lightRestOfWeek: false, startedAt: null, volumeDial: 0, blockClean: true, readinessBase: null, calibDrops: {}, fatigueBase: {}, chronicSince: 0, macroRough: 0, cleanRun: 0, deloadOffer: null, straight: false, restarted: false },
       learned: {},
       ratio: {},
       current: null,
@@ -1673,6 +1764,6 @@
   }
 
   root.Engine = { RM, pctForRTF, rtfForPct, e1rm, expectedRIR, plannedRPE, roundTo, floorTo, loadStep, barRound, loadRound, correctedLoad, openerWarm, plateLoad, EX, SWAPS, BLOCKS, MACRO, REST, TEST, CAPS, ACC_CAP, DAYS, MODES,
-    readinessScore, sorenessFromGroups, buildSession, warmups, exerciseName, swapOptions, missedSet, liftCorrection, sessionEstimate, calibrate, fatigueAllowance, weeklyReview, weeklySets, mesoReview, applyTM, advanceDay, startDeloadNow, startActiveRest,
-    positionLabel, position, totalWeeks, accessoryProgress, accTop, cardioKcal, defaultState, estimateMinutes, minutesLeft, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase, energyOf, setEnergy, setRise, freshRpe, ratioOf, multOf, learnRatios, settleRatios, seedRatios, resetRatiosToBase };
+    readinessScore, sorenessFromGroups, buildSession, warmups, exerciseName, swapOptions, missedSet, liftCorrection, sessionEstimate, calibrate, fatigueAllowance, weeklyReview, weeklySets, mesoReview, applyTM, advanceDay, deloadOffer, skipDeload, startDeloadNow, startActiveRest,
+    positionLabel, position, totalWeeks, accessoryProgress, accTop, cardioKcal, defaultState, estimateMinutes, minutesLeft, weeklySetsWith, clampProgram, MAX_EVIDENCE_REPS, TUNE, applyTune, CAPS_BY_BLOCK, capFor, layoffAdjust, layoffCut, stallCheck, markReplayBase, energyOf, setEnergy, setRise, freshRpe, firstAt, ratioOf, multOf, learnRatios, settleRatios, seedRatios, resetRatiosToBase };
 })(typeof window !== 'undefined' ? window : globalThis);

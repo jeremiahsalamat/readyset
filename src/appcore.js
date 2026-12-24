@@ -9,7 +9,7 @@
   // What is stored leaves out everything the sanitizer rebuilds on load: nulls, empty strings,
   // flags whose missing value already means false (never the three that default to true), zero
   // counters, and exercise text that comes from the catalog. No deep copy is made on every tap.
-  const DROP_FALSE = new Set(['ind', 'open', 'done', 'manualW', 'hitFloor', 'autoStopped', 'needsWeight', 'optional', 'skipped', 'isDeload', 'isTest', 'isRest', 'paused', 'setLightRest', 'calibrated', 'timerSrc', 'autoReps', 'autoW', 'minTyped', 'macroWasFlagged']);
+  const DROP_FALSE = new Set(['ind', 'open', 'done', 'manualW', 'hitFloor', 'autoStopped', 'overruled', 'needsWeight', 'optional', 'skipped', 'isDeload', 'isTest', 'isRest', 'paused', 'setLightRest', 'calibrated', 'timerSrc', 'autoReps', 'autoW', 'minTyped', 'macroWasFlagged']);
   const DROP_ZERO = new Set(['plus', 'cut', 'del']);
   const DROP_ALWAYS = new Set(['cue', 'startHint', 'load']);
   // A finished session also leaves out a done set's weight and reps where they are the plan's own

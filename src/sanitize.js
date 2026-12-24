@@ -37,14 +37,14 @@
     const rise = numOrNull(get(x, 'rise'), 0, 5); if (rise > 0 && kind === 'work') out.rise = Math.round(rise * 100) / 100; // the set-to-set rise this set's rating is read against (engine: TUNE.sustain)
     return out;
   }
-  // A stored session keeps the name of what was lifted then (low-bar, sumo...), but only one of the
+  // A session, open or logged, keeps the name of what was lifted then (low-bar, sumo...: a style change applies from the next session), but only one of the
   // catalog's own names for that exercise: never free text.
   function knownName(exId, name) {
     if (typeof name !== 'string') return null;
     for (const sq of ['lowbar', 'highbar']) for (const dl of ['conventional', 'sumo']) if (E.exerciseName({ settings: { squatStyle: sq, deadliftStyle: dl } }, exId) === name) return name;
     return null;
   }
-  function sanitizeExercise(e, state, stored) {
+  function sanitizeExercise(e, state) {
     if (!isObj(e)) return null;
     const exId = get(e, 'ex');
     if (!own(E.EX, exId)) return null;
@@ -56,12 +56,12 @@
     const lift = oneOf(get(e, 'lift'), LIFTS, null);
     const rr = get(e, 'repRange'), rrLo = Array.isArray(rr) ? int(rr[0], 1, 50, 10) : 0; // the lift is the catalog's own for that exercise; a rep range never runs backwards
     const out = {
-      slotKey, ex: exId, name: (stored && knownName(exId, get(e, 'name'))) || E.exerciseName(state, exId), role, lift: ex.tm && lift ? ex.tm : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
+      slotKey, ex: exId, name: knownName(exId, get(e, 'name')) || E.exerciseName(state, exId), role, lift: ex.tm && lift ? ex.tm : null, load: ex.load, optional: bool(get(e, 'optional')), cue: ex.cue || null, sets,
       rest: int(get(e, 'rest'), 15, 900, 90), pctTM: numOrNull(get(e, 'pctTM'), 0, 2), rpeTarget: numOrNull(get(e, 'rpeTarget'), 1, 10), plannedW: numOrNull(get(e, 'plannedW'), 0, 2000),
       target: numOrNull(get(e, 'target'), 0, 2000), est: numOrNull(get(e, 'est'), 0, 3000), hitFloor: bool(get(e, 'hitFloor')), cut: int(get(e, 'cut'), 0, 20, 0), autoCut: int(get(e, 'autoCut'), 0, 20, 0), del: int(get(e, 'del'), 0, 20, 0),
       repRange: Array.isArray(rr) && rr.length === 2 ? [rrLo, Math.max(rrLo, int(rr[1], 1, 50, 13))] : null,
       needsWeight: bool(get(e, 'needsWeight')), startHint: ex.startHint || null, adjNote: str(get(e, 'adjNote'), 240, null) || null, note: str(get(e, 'note'), 240, null) || null,
-      autoStopped: bool(get(e, 'autoStopped')), fold: oneOf(get(e, 'fold'), ['open', 'closed'], undefined),
+      autoStopped: bool(get(e, 'autoStopped')), overruled: bool(get(e, 'overruled')), fold: oneOf(get(e, 'fold'), ['open', 'closed'], undefined),
     };
     // The multiplier a variation was planned and read with, when the lifter's own ratio moved it off the catalog's.
     const R = E.TUNE.ratio, m = ex.tm ? numOrNull(get(e, 'mult'), ex.mult * R.min, ex.mult * R.max) : null;
@@ -96,7 +96,7 @@
       durationMin: int(get(s, 'durationMin'), 0, 600, 0), notes: str(get(s, 'notes'), 1000), calibrated: bool(get(s, 'calibrated')), savedAt: numOrNull(get(s, 'savedAt'), 0, 4e12),
       skippedSlots: (Array.isArray(get(s, 'skippedSlots')) ? get(s, 'skippedSlots') : []).filter(k => SLOT_KEYS.includes(k)).slice(0, 10),
       soreness: isObj(so) ? { legs: int(get(so, 'legs'), 1, 4, 1), push: int(get(so, 'push'), 1, 4, 1), hinge: int(get(so, 'hinge'), 1, 4, 1) } : null,
-      exercises: (Array.isArray(get(s, 'exercises')) ? get(s, 'exercises') : []).slice(0, 12).map(e => sanitizeExercise(e, state, !oneOf(get(s, 'phase'), ['lift', 'post', 'cardio'], null))).filter(Boolean),
+      exercises: (Array.isArray(get(s, 'exercises')) ? get(s, 'exercises') : []).slice(0, 12).map(e => sanitizeExercise(e, state)).filter(Boolean),
       notesList: undefined,
     };
     delete out.notesList;
@@ -174,6 +174,7 @@
       d.lifts[k] = { oneRM, tm: oneRM ? E.roundTo(oneRM * s.tmPct, 2.5) : 0, est: numOrNull(get(src, 'est'), 0, 3000), estDate: dateStr(get(src, 'estDate'), null), blockStartRM: numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null,
         estAtBlockStart: numOrNull(get(src, 'estAtBlockStart'), 0, 3000), upKey: str(get(src, 'upKey'), 20, null) || null, dropKey: str(get(src, 'dropKey'), 20, null) || null, macroEst: numOrNull(get(src, 'macroEst'), 0, 3000), macroWasFlagged: bool(get(src, 'macroWasFlagged')),
         beganRM: numOrNull(get(src, 'beganRM'), 0, 2000) || numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null,
+        starts: (Array.isArray(get(src, 'starts')) ? get(src, 'starts') : []).map(x => numOrNull(x, 1, 2000)).filter(x => x != null).slice(-5), // the maxes the last blocks began with (engine: calibrate's floor)
         floorRM: numOrNull(get(src, 'floorRM'), 0, 2000) || numOrNull(get(src, 'blockStartRM'), 0, 2000) || oneRM || null, lbHits: int(get(src, 'lbHits'), 0, 10, 0), lbKey: dateStr(get(src, 'lbKey'), null),
         stallRun: int(get(src, 'stallRun'), 0, 9, 0), rated: int(get(src, 'rated'), 0, 1e6, 0), macroRated: int(get(src, 'macroRated'), 0, 1e6, 0), easyRun: int(get(src, 'easyRun'), 0, 1000, 0), easyKey: dateStr(get(src, 'easyKey'), null), ratedAtBlockStart: int(get(src, 'ratedAtBlockStart'), 0, 1e6, null) };
     }
@@ -212,7 +213,9 @@
     p.variantSet = oneOf(get(P, 'variantSet'), ['A', 'B'], 'A');
     const RC = isObj(get(P, 'runCeil')) ? get(P, 'runCeil') : {};
     p.runCeil = { squat: int(get(RC, 'squat'), 0, 3, 1), bench: int(get(RC, 'bench'), 0, 3, 1), deadlift: int(get(RC, 'deadlift'), 0, 3, 1) };
-    p.macroRough = int(get(P, 'macroRough'), 0, 10, 0);
+    p.macroRough = int(get(P, 'macroRough'), 0, 10, 0); p.cleanRun = int(get(P, 'cleanRun'), 0, 9, 0); p.restarted = bool(get(P, 'restarted')); p.straight = bool(get(P, 'straight'));
+    const DO = get(P, 'deloadOffer'); // the deload this lifter may skip: only while that deload has not begun
+    p.deloadOffer = isObj(DO) && !p.special && E.BLOCKS[p.blockIdx].deload && p.week === E.BLOCKS[p.blockIdx].weeks + 1 && p.dayIdx === 0 ? { to: oneOf(get(DO, 'to'), ['next', 'easy'], 'next'), ready: int(get(DO, 'ready'), 0, 100, 0) } : null;
     p.stallMeso = int(get(P, 'stallMeso'), 0, 100000, null);
     p.macroDialDown = bool(get(P, 'macroDialDown')); p.blockDeficit = bool(get(P, 'blockDeficit')); p.macroDeficit = bool(get(P, 'macroDeficit')); p.easeBack = int(get(P, 'easeBack'), 0, 3 * E.DAYS.length, 0); p.stallRest = int(get(P, 'stallRest'), 0, 2, 0); p.dialMovesBlock = int(get(P, 'dialMovesBlock'), 0, 20, 0); p.readinessLowWeeks = int(get(P, 'readinessLowWeeks'), 0, 20, 0);
     p.readinessHist = (Array.isArray(get(P, 'readinessHist')) ? get(P, 'readinessHist') : []).map(x => num(x, 0, 100, null)).filter(x => x != null).slice(-12);
