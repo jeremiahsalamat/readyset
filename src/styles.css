@@ -411,7 +411,7 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .pv-time { display: flex; flex-wrap: wrap; gap: 6px; }
 .pv-pill { display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--fg); font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .pv-pill b { font-family: var(--display); font-size: 1rem; font-weight: 700; }
-.pv-pill.quiet { background: transparent; color: inherit; border: 1px solid currentColor; padding: 3px 9px; }
+.pv-pill.quiet { align-items: center; background: transparent; color: inherit; border: 1px solid currentColor; padding: 3px 9px; }
 .card:not(.accent) .pv-pill { background: var(--surface-2); }
 .pv-panel { background: var(--surface); color: var(--fg); border-radius: 8px; padding: 2px 12px; }
 .card:not(.accent) .pv-panel { border: 1px solid var(--line); }
@@ -430,6 +430,7 @@ canvas.tap-chart { cursor: pointer; -webkit-tap-highlight-color: transparent; to
 .pv-note { margin: 0; }
 @media (max-width: 359px) { .pv-panel { padding: 2px 10px; } .pv-name, .pv-sr { font-size: 1.04rem; } .pv-row { column-gap: 8px; } }
 /* Settings bits */
+.acc-t td { vertical-align: middle; } /* each name level with its field */
 .acc-in { display: inline-flex; align-items: center; gap: 6px; }
 .acc-in input { width: 84px; border: 1px solid var(--field-line); border-radius: 6px; padding: 4px 6px; background: var(--surface); color: var(--fg); }
 

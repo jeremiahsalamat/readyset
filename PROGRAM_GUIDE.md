@@ -134,7 +134,7 @@ On top of the per-lift counts sits the **volume dial**, a lasting offset of −2
 barbell exercise (−1 is about 2 squat, 3 bench and 1-2 deadlift sets a week, 2 when the hinge variation is a deadlift variant; below zero it also takes a set off each accessory, never under one) that the Program tab shows and lets you set by hand. It steps down (once per block at most)
 when the chronic-fatigue signals below fire, and climbs back one step after a clean Build block. Above
 zero it is by hand only (a +1 dial adds about 6-7 minutes of required work a session; the ceilings hold what the reviews add, not the dial, so at +2 the deadlift runs up to 12 sets a week in Build B and 11 in Strength), and it never reaches
-the Peak. At −2 the Training Max percentage comes down instead (2.5 points at a time, to 85%). Because the high-volume Build
+the Peak. At −2 the Training Max percentage comes down instead (2.5 points at a time, to 85%); low readiness alone moves nothing there, and does not use up the block's one step. Because the high-volume Build
 block is where the dial is lost, only a clean Build block earns a step back below zero (a
 low-volume Strength block is clean almost every time and would hand it back too early). A
 lowered Training Max comes back first: each clean block restores 2.5 points, up to the percentage
@@ -224,6 +224,9 @@ before the next session, or the first one ever, asks one overall soreness questi
 | 35-49 yellow | The session stands, trimmed: loads 2.5% down, no bonus reps, no earned extra sets. Same planned sets, and the same reps the full load would leave | "Most of those times, an overload is quite possible" (p.96); a small load nudge keeps the overload without the grind |
 | under 35 red | Light session recommended (Build: half the sets at 90% load; Strength: 70% / 70%; Peak: half the sets at 80%), or rest and keep the session for next time | The book's light-session recipe (pp.148-149). Light beats a day off for both fatigue and fitness (p.179) |
 
+Where the plan is already at two sets an exercise (a low dial, a deficit) a light day or a deload takes no set off, so it asks for no
+more reps in all than the training day it lightens: the load is what comes down.
+
 A second red check-in in one week switches the rest of that week to light sessions. That is the
 book's rule for a week that goes wrong: "Use Extra Light Sessions, not Deloads" (p.160).
 
@@ -270,7 +273,8 @@ deadlift warm without spending the session on warm-ups; the second barbell lift 
 already warm, gets two or three steps. On a test day the main lift leads into the test's own lines
 (55% of the Training Max × 5, then × 3, × 2, × 1) with 5 reps at about half and three quarters of
 that first line, so the reps only ever fall on the way up. Steps closer than 10 lb to the one before are left out. In Strength week 3 the main lift adds an **opener**: one
-single at about 92% of your 1RM (RPE 8, two clean reps in reserve) after the warm-ups and before
+single at about 92% of your 1RM (about RPE 8, two clean reps in reserve; the session shows the chart's figure for
+the weight on the bar, 7.5 on a trimmed day, say) after the warm-ups and before
 the triples. It is the single most useful piece of information the app gets about your real max,
 it practises the thing powerlifting is actually about, and it is not a test: set the safeties and
 stop at one. Rest is a
@@ -311,7 +315,10 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
   and the full correction lands. A first set that was clearly hard (1.5+ RPE over target, or reps
   missed) counts in full: that is not a warm-up effect. Reps left undone count toward "clearly hard"
   as RPE does (4 of 8 at RPE 8.5 is the clearest hard set there is), as the weekly review reads them.
-- The opener single counts in full, read against its own target of RPE 8. Once it is done, the first
+- Sets lifted as planned and rated on their own targets change nothing: the plan was right, and the weight stays. (Until
+  2026-12-30 an opener rated exactly on target still took a plate step off the triples in about a quarter of cases:
+  its target was shown as 8 where the chart said 7.5, and half a point on a single is nearly 2% of a max.)
+- The opener single counts in full, read against its own target. Once it is done, the first
   triple is no cold first set either: it counts in full, and can end the exercise if it is still two
   over its aim.
 - Sets logged at RPE 6-6.5 count half, and RPE 4-5.5 about a third: the further from failure, the
@@ -499,7 +506,7 @@ next planned session on the date you choose (no check-in, no timer) and then run
 same finish, calibration and weekly review as a live one. In a deload, easy or test week it is
 logged as planned, as a live one would run; in a week switched to light by two red check-ins it
 starts as a light session and counts as part of that one bad week. **Edit** on any session in History
-reopens it in the logger: retype sets, tick or untick, change the date or how it
+reopens it in the logger (an accessory's next weight follows what the log then says): retype sets, tick or untick, change the date or how it
 felt, then save. Both are undoable, and both feed the maxes and the next review like any other
 session; set counts from a weekly review that already ran are left as they were.
 
@@ -612,7 +619,7 @@ heavy, low desire to train, poor sleep (p.77), being dull and tired instead of s
 
 When a macro ends, each lift's smoothed estimate is compared with the end of the previous macro.
 One macro under 1% is inside the noise of the reading, so it takes two in a row. Then a lift that was
-never flagged twice was under-stimulated: its Build runs start one set higher, if a session has room
+never flagged twice (a deload taken early does not wipe that out) was under-stimulated: its Build runs start one set higher, if a session has room
 and the dial did not step down that macro. A lift that was flagged was under-recovered: it starts one
 set lower and the easy week stretches to two. That is the book's "if volume isn't working, change the
 volume" test (p.322), run on your real numbers, so that a silent stall is caught after two macros
@@ -641,8 +648,9 @@ way round, and it asks for evidence from the lifts and the check-ins alike:
   light session in the block;
 - no session of those two weeks rated very hard, no lift flagged, no review in the block that read fatigue;
 - the three maxes within 1% of where the block began on average, none more than 4% down;
-- three clean blocks in a row behind it, each trained with no more than a day a week skipped, the volume dial not below zero, and
-  nothing run in a deficit.
+- three clean blocks behind it, each trained with no more than a day a week skipped, and the volume dial not below zero. A block
+  run in a deficit, or a Peak, is passed over: it proves nothing either way, so it neither counts nor starts the count again;
+- no week of this block run in a deficit.
 
 Only two kinds of deload can go: the one between the two runs of a block (Build A to B, Strength A to B), and the last one of a
 macro, because the easy week right after it clears the same fatigue. So no more than eight training weeks ever pass without a light one. The
@@ -693,15 +701,15 @@ at it count: a heavier (or lighter) set you tried does not move it either way. T
 block (12-15 in Build, 10-13 and then 8-11 in Strength, 10-13 in Peak), and the weight moves with it: each
 weight is remembered with the range it was last progressed in, and a block with another range starts from the
 weight that keeps the same effort (about 5% heavier for two reps fewer, by the usual rep-max arithmetic, to
-the nearest step, and never the other way), with a line under the exercise saying so. The rep goal moves with it, as far up the new range as it was in the old
+the nearest step, and never the other way; a weight between the steps, 12.5 lb say, stays when it is the nearer one), with a line under the exercise saying so. The rep goal moves with it, as far up the new range as it was in the old
 one, but never to reps harder than it had reached. Without that the first
 sessions of a Strength block ran two to four reps easy and the first back in Build fell short of the range.
 Double progression carries on from the converted weight; a weight set by hand in Settings, or typed in the
-session, is taken as it is. A deload, test or easy week still cuts the stored weight by its own factor.
+session, is taken as it is. Set in Settings while a session is open, it goes on the sets not done yet; when they are done, it is next time's. A deload, test or easy week still cuts the stored weight by its own factor.
 Accessory sets sit at 2-4 per exercise as written
 (the volume dial below zero, a light day or the Peak block can take one to a single set) and
 only climb in Build (in a surplus, after a clean week, in Strength too), by one set at most per run of
-the block, from week 2's review on, in a week when no lift is flagged, no session crushed you and the
+the block (one more on each of them), from week 2's review on, in a week when no lift is flagged, no session crushed you and the
 time budget has room. The book caps isolation work at about 30% of a hypertrophy
 program and wants little or none in strength phases (pp.338-339); here it runs about 26-31% with the
 optional slots dropped. Biceps, lateral raises and abs are marked optional so they are the first
@@ -778,8 +786,8 @@ the stall rule: holding your maxes through a cut is the aim, not a stall.
 **Coming out of a deficit.** The set it took comes back in two steps, not at once: for one pass
 through the four days the main lifts have their set back and the second lifts do not, then
 everything is as written (Build week 3: 18 barbell sets in the deficit, 21 on the way back, 24
-after). Bringing it all back in one week was a third more work overnight, after weeks of less. When that
-pass would end during Build week 2, or run into week 3, the second lifts wait until week 3 is over: week 3 is where the plan gives them a set of its own, and
+after). Bringing it all back in one week was a third more work overnight, after weeks of less. When the deficit
+is left in Build week 1 or 2, the second lifts wait until week 3 is over: week 2 is where the plan gives the main lifts a set of its own, week 3 the second lifts, and
 the two together took all barbell sets from 19 to 29 in a week (now 19 to 27, then 32; in simulation a point
 less fatigue that week for the same strength). Sets
 earned before the deficit are not brought back mid-block either: they are earned again, and the

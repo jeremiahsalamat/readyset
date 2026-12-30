@@ -368,7 +368,8 @@
   // wait until it is over: the two landing together took the barbell sets from 19 to 29 in a week.
   function easeLength(P) {
     const block = BLOCKS[P.blockIdx], n = DAYS.length, at = (P.week - 1) * n + P.dayIdx, step = block.secondary.findIndex((x, i) => i > 1 && x.sets > block.secondary[i - 1].sets);
-    return step > 0 && at < step * n && at + n > (step - 1) * n ? (step + 1) * n - at : n;
+    // >=: left on the first day of week 1, the pass ended as week 2 gives the main lifts their fourth set (19 sets to 27)
+    return step > 0 && at < step * n && at + n >= (step - 1) * n ? (step + 1) * n - at : n;
   }
   // What is left of it on day d of week w (days already behind count as eased while it runs).
   function easeLeft(P, w, d) { return P.easeBack > 0 ? Math.max(0, P.easeBack - ((w - P.week) * DAYS.length + d - P.dayIdx)) : 0; }
@@ -484,7 +485,10 @@
   function accForReps(state, ex, reps, step) {
     const a = (state.acc || {})[ex], w0 = a && a.weight != null ? a.weight : null;
     if (w0 == null || !(a.reps > 0) || !(reps > 0) || a.reps === reps || !(step > 0)) return w0;
-    const f = (1 + a.reps / 30) / (1 + reps / 30), near = Math.ceil(w0 * f / step - 0.5 - 1e-9) * step;
+    const f = (1 + a.reps / 30) / (1 + reps / 30), grid = Math.ceil(w0 * f / step - 0.5 - 1e-9) * step;
+    // A weight between the steps (12.5 lb with 5 lb steps) stays when it is the nearer one: it went to 15 for ten reps, where
+    // as hard as 12.5 for twelve is 13.1.
+    const near = Math.abs(w0 - w0 * f) < Math.abs(grid - w0 * f) - 1e-9 ? w0 : grid;
     return f > 1 ? Math.max(w0, near) : Math.min(w0, Math.max(Math.min(w0, step), near));
   }
   // The reps that earn more weight. Three over the bottom of the range, unless one step is a big jump for the weight:
@@ -527,8 +531,9 @@
     const firstHalf = P.dayIdx < 2;
     const lastWk = inserted ? Math.max(0, Math.min(P.week, block.weeks) - 1) : block.weeks - 1; // an inserted deload is relative to the week it interrupts
 
-    // The same day at full load, for a day whose load is taken down (a so-so check-in, pushing on, the week back): its reps are the most this day asks for.
-    const good = !rest && !isDeload && !isTest && !block.test && mode !== 'light' && (mode === 'trim' || P.layoffPct < 0) ? buildSession(Object.assign({}, state, { program: Object.assign({}, P, { layoffPct: 0 }) }), 'full').exercises : null;
+    // The same day at full load, for a day whose load is taken down (a so-so check-in, pushing on, the week back); for a light
+    // day the so-so one, and for a deload the training day before it: its reps are the most this day asks for.
+    const good = !rest && !isTest && !block.test && (isDeload || mode !== 'full' || P.layoffPct < 0) ? buildSession(Object.assign({}, state, { program: Object.assign({}, P, { layoffPct: 0 }, isDeload ? { week: lastWk + 1, special: null } : {}) }), mode === 'light' && !isDeload ? 'trim' : 'full').exercises : null;
     const inc = S.increment > 0 ? S.increment : 5, bar = S.barWeight > 0 ? S.barWeight : 45;
     for (const slot of day.slots) {
       const exId = resolveExercise(state, slot, block, rest);
@@ -611,9 +616,13 @@
         // A day whose load is taken down for recovery (a so-so check-in, pushing on past a deload, the week back after
         // time off) keeps the reps the full load would leave. The lighter load used to pass the cap with the rep back on:
         // a so-so day in Build week 4 was 4 x 7 at 255 where the good day was 4 x 6 at 260, 8% more work, and the week back 13%.
-        const g = good && good.find(x => x.slotKey === slot.key && x.ex === exId), top = g ? g.sets.find(x => x.kind === 'work').reps : base.reps;
+        // A light day or a deload cuts sets, so its reps a set stay as written, but never to more reps in all: where the plan is
+        // already at two sets an exercise (a low dial, a deficit) none comes off, and 2 x 8 at 200 stood in for a day of 2 x 7 at 225.
+        const g = good && good.find(x => x.slotKey === slot.key && x.ex === exId), gw = g ? g.sets.filter(x => x.kind === 'work') : [];
+        const top = !g ? base.reps : isDeload || mode === 'light' ? Math.min(base.reps, Math.max(3, Math.floor(gw[0].reps * gw.length / sets))) : gw[0].reps;
+        if (isDeload) reps = Math.min(reps, top);
         if (training && top < reps) { eased = { reps, w }; reps = top; }
-        const topW = g ? g.sets.find(x => x.kind === 'work').w : w; if (training && w > topW) { w = topW; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; } // nor a heavier bar, where the good day's own load was eased
+        const topW = g ? gw[0].w : w; if (training && w > topW) { w = topW; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; } // nor a heavier bar, where the good day's own load was eased
         if (training && oneRM > 0 && sets > 1 && over(reps)) {
           eased = eased || { reps, w };
           while (over(reps) && reps > Math.max(3, base.reps - U.repsOff)) reps--;
@@ -638,7 +647,7 @@
         // They go on the LAST set, judged by the reps it is expected to have left: extra reps on the first set spend the
         // reserve every later set needs, and nothing follows the last one.
         const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, plusMax) : plusMax, Math.floor(expectedRIR(pct1rm, reps) - rise * (sets - 1) - (dl ? 1 : 0) - Math.max(1, 10 - capRpe) + 1e-9))) : 0; // one rep is always left, and the week's own cap holds for them too (Build week 2: 8)
-        const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: ${mode === 'trim' || P.layoffPct < 0 ? 'as many as the full load would leave. Today is lighter, not longer.' : `effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`}`;
+        const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: ${g && reps === top ? `${mode === 'light' ? 'no more in all than on a so-so day' : 'as many as the full load would leave'}. Today is lighter, not longer.` : `effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`}`;
         if (easedNote && !item.note) item.note = easedNote;
         if (S.warmupSets !== false) for (const st of warmups(w, bar, inc, schemeRole, S.plates)) item.sets.push({ w: st.w, reps: st.reps, kind: 'warm' });
         if (base.opener && slot.role === 'primary' && mode !== 'light' && !isDeload && !isTest && !rest) {
@@ -646,7 +655,8 @@
           const lastWarm = item.sets.filter(x => x.kind === 'warm').reduce((m, x) => Math.max(m, x.w || 0), bar);
           const ws = S.warmupSets !== false ? openerWarm(ow, lastWarm, bar, inc, S.plates) : null;
           if (ws) item.sets.push({ w: ws, reps: 1, kind: 'warm' });
-          const chartOp = oneRM > 0 ? plannedRPE(ow / oneRM, 1) : base.opener.rpe, opRpe = Math.abs(chartOp - base.opener.rpe) > 0.5 ? chartOp : base.opener.rpe; // the chart's number when a lowered Training Max moves it
+          // the chart's number for the weight on the bar, as on every other set: shown as 8 where the chart said 7.5 (a trimmed day, coarse plates), a rating of 8 read as a low max
+          const opRpe = oneRM > 0 ? plannedRPE(ow / oneRM, 1) : base.opener.rpe;
           item.sets.push({ w: ow, reps: 1, pct: base.opener.pct * (mode === 'trim' ? TUNE.trim.load : 1) * layF, kind: 'single', rpeTarget: opRpe });
           const opLeft = Math.round(10 - opRpe);
           item.note = `Opener: one single at about RPE ${opRpe} (about ${opLeft} clean rep${opLeft === 1 ? '' : 's'} left), then the working sets. Set the safeties.${easedNote ? ' ' + easedNote : ''}${item.note && item.note !== easedNote ? ' ' + item.note : ''}`;
@@ -681,7 +691,7 @@
         const goal = training && mode !== 'light' && ex.load !== 'bw' && w0 != null ? accGoal(state, exId, sch.reps, top, w0) : sch.reps; // a light, deload, test or easy day stays at the bottom of the range
         for (let i = 0; i < sets; i++) item.sets.push({ w, reps: goal, kind: 'work', rpeTarget: 8 });
         item.repRange = [sch.reps, top];
-        if (w0 !== stored && ex.load !== 'bw') { const was = state.acc[exId].reps; item.note = `${sch.reps}\u2013${top} reps now, ${was}\u2013${accTop(stored, accStep, was)} last time: ${w0} lb keeps the effort ${stored} lb had.`; }
+        if (w0 !== stored && ex.load !== 'bw' && mode !== 'light') { const was = state.acc[exId].reps; item.note = `${sch.reps}\u2013${top} reps now, ${was}\u2013${accTop(stored, accStep, was)} last time: ${w0} lb keeps the effort ${stored} lb had.`; }
         item.needsWeight = w0 == null && ex.load !== 'bw';
         item.startHint = ex.startHint;
       }
@@ -774,6 +784,11 @@
     if (!(plannedW > 0) || !(reps > 0) || !(targetRPE >= 1)) return null;
     const rows = (evidence || []).filter(x => x.w > 0 && x.reps > 0 && x.reps <= MAX_EVIDENCE_REPS && !(x.planned > 0 && x.reps > x.planned + 8) && Number.isFinite(x.rpe) && x.rpe >= C.minRpe && x.rpe <= 10);
     if (!rows.length) return null;
+    // A set lifted as planned and rated on its own target (asPlanned, from the caller) says the plan is right, exactly. The table
+    // alone cannot say so: a target is shown to the half point, which on an opener single is up to 1.7% of a max, so 28% of openers
+    // rated exactly on target took a plate step off the triples (2026-12-30). Not a later set after a first one rated over the plan:
+    // it is no credit against that (freshRpe), and counted as one, an easier rating could give a lighter bar.
+    const asAimed = plannedW / pctForRTF(reps + Math.max(0, 10 - targetRPE));
     let num = 0, den = 0;
     const row0 = rows.find(x => !(x.rise > 0) && (x.planned || x.reps) === reps), first0 = (x) => (row0 ? firstAt(row0.rpe, row0.w, row0.reps, x.w, x.reps) : firstAt(targetRPE, plannedW, reps, x.w, x.reps)); // the first work set's rating (the opener single is not one), at a later set's weight
     for (const x of rows) {
@@ -781,7 +796,7 @@
       // stopped at 4 of 8 at RPE 8.5 was not half a point over, it was the clearest hard set there is), as the weekly review reads it.
       const planned = x.planned || x.reps, hard = x.missed || x.rpe + Math.max(0, planned - x.reps) >= (x.target != null ? x.target : targetRPE) + Math.max(0, x.reps - planned) + 1.5;
       const wt = (x.first ? (hard ? C.firstSetHardWeight : C.firstSetWeight) : 1) * (x.rpe < 6 ? C.lowRpeWeight : x.rpe < 7 ? 0.5 : 1);
-      num += wt * e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0(x)))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
+      num += wt * (x.asPlanned && !(x.rise > 0 && first0(x) > targetRPE) ? asAimed : e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0(x))))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
     }
     const est = num / den;
     const ideal = est * pctForRTF(reps + Math.max(0, 10 - targetRPE));
@@ -1146,7 +1161,7 @@
         const canAdd = underCeil && underCap && inTime && !(soft && addedLastWeek) && !stepping;
         if (canAdd) {
           const rec = { lift, why: why.join(', '), prevAdd: (P.lastAddWeek || {})[lift], accAt: -1, at: -1 };
-          if (accBack) { setAdj.acc -= 1; rec.accAt = log.length; log.push(`Accessories: -1 set to make room for the ${names[lift].toLowerCase()} set.`); }
+          if (accBack) { setAdj.acc -= 1; rec.accAt = log.length; log.push(`Accessories: -1 set each to make room for the ${names[lift].toLowerCase()} set.`); }
           // Said as the count that next week's sessions hold: one step from a cut gives a set back on each of the
           // lift's barbell exercises, and at the dial's floor of two sets per exercise it gives none yet.
           const wasN = next(setAdj[lift]), nowN = next(setAdj[lift] + 1);
@@ -1184,7 +1199,8 @@
         if (total(tryAdj, P.week + 1) > limit || blockMaxMinutesWith(state, setAdj, tryAdj) > TUNE.sessionCapMin) continue;
         added.push({ lift: c.lift, why: c.why, prevAdd: (P.lastAddWeek || {})[c.lift], accAt: -1, at: c.at });
         setAdj[c.lift] += 1; P.lastAddWeek = Object.assign({}, P.lastAddWeek || {}, { [c.lift]: P.week });
-        log[c.at] = `${names[c.lift]}: +1 set next week (${c.why}; in a surplus, after a clean week, it need not wait for the plan's own step).`;
+        const wasN = weeklySetsWith(state, c.lift, { setAdj: setAdj[c.lift] - 1, week: P.week + 1 }), nowN = weeklySetsWith(state, c.lift, { setAdj: setAdj[c.lift], week: P.week + 1 });
+        log[c.at] = `${names[c.lift]}: ${nowN - wasN === 1 ? '+1 set' : `${wasN} -> ${nowN} sets`} next week (${c.why}; in a surplus, after a clean week, it need not wait for the plan's own step).`;
       }
     }
     const anyFlag = Object.values(flags).some(f => f > 0);
@@ -1192,12 +1208,15 @@
     if ((block.id === 'build' || (surplus && cleanWeek && TUNE.energy.surplusAccStrength && block.id === 'strength')) && trained && !anyFlag && crushed === 0 && !lastWeek && P.week > 1 && setAdj.acc < 1 && !deficitWeek) { // not from week 1's review: it follows a deload, and the written sets already step from 2 to 3 into week 2
       // Accessories are decided after the lifts, against the set counts the lifts just earned, and a
       // lift that later needs the time takes the accessory set back (above).
-      if (blockMaxMinutesWith(state, setAdj, Object.assign({}, setAdj, { acc: setAdj.acc + 1 })) <= TUNE.sessionCapMin) { setAdj.acc += 1; accAddAt = log.length; log.push('Accessories: +1 set next week.'); }
+      if (blockMaxMinutesWith(state, setAdj, Object.assign({}, setAdj, { acc: setAdj.acc + 1 })) <= TUNE.sessionCapMin) { setAdj.acc += 1; accAddAt = log.length; log.push('Accessories: +1 set each next week.'); }
       else log.push(`Accessories: holding (the required work would pass ${TUNE.sessionCapMin} minutes).`);
     }
-    if (anyFlag && setAdj.acc > 0 && energy !== 'deficit') { setAdj.acc -= 1; log.push('Accessories: -1 set to free up recovery.'); } // in a deficit the earned set is not being run: nothing to free, and the count is kept
+    if (anyFlag && setAdj.acc > 0 && energy !== 'deficit') { setAdj.acc -= 1; log.push('Accessories: -1 set each to free up recovery.'); } // in a deficit the earned set is not being run: nothing to free, and the count is kept
 
     const flaggedLifts = Object.keys(flags).filter(l => flags[l] >= 2);
+    // For the stall rule, now and not only at the block's end: a deload taken early answers the flags and leaves one, and the
+    // lift then counted as never flagged twice.
+    for (const l of flaggedLifts) state.lifts[l].macroWasFlagged = true;
     // Block-level signals: chronic under-recovery hides under the weekly triggers when light
     // sessions and calibration keep absorbing it.
     // Only overload sessions since the last inserted deload count toward the chronic window.
@@ -1256,7 +1275,10 @@
     // normal day) moves it too; in simulation that is what keeps a fragile lifter's fatigue down.
     let volumeDial = P.volumeDial || 0, tmPct = state.settings.tmPct;
     if (chronic.length && (!readinessOnly || D.readinessMovesDial) && (P.dialMovesBlock || 0) < D.dialStepsPerBlock && (!lastWeek || chronic.length >= 2)) {
-      P.dialMovesBlock = (P.dialMovesBlock || 0) + 1; P.macroDialDown = true;
+      P.macroDialDown = true;
+      // The block's one step is used only when something can move: at the dial's floor a readiness-only week moves nothing, and used
+      // to take the Training Max step from the real signal a week later.
+      if (volumeDial > TUNE.dial.min || !readinessOnly) P.dialMovesBlock = (P.dialMovesBlock || 0) + 1;
       if (volumeDial > TUNE.dial.min) { const was = barbellSetsAtDial(state, volumeDial, setAdj); volumeDial -= 1; const now = barbellSetsAtDial(state, volumeDial, setAdj); log.push(lastWeek ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial} from the next block, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.` : now === was ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: the barbell sets are already at two per exercise, so a set comes off each accessory, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.` : `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: ${was} -> ${now} barbell sets in next week's plan, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.`); }
       else if (tmPct > 0.85 && !readinessOnly) { tmPct = Math.round((tmPct - 0.025) * 1000) / 1000; log.push(`Volume is at its floor, so the Training Max drops to ${Math.round(tmPct * 1000) / 10}% of 1RM.`); }
     }

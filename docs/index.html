@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-3+5kzTJInO8hDaOkr21BH+w25PJ/pv6C0EkNeOgZSBc=' 'sha256-IhPPnV3eWfeP/m52BK0YXbw+rUH3Jpyk81cIEJ4Xdwg=' 'sha256-++Pgw3CT4uXG/pAt0TILN4pFnhtxhPtKn1/cyHbfFGs=' 'sha256-juxGAmHXICxdLeQC3t+xUIeBnVAbvCPexj1hnCqblDE=' 'sha256-myCgPvpz7UKblPsgSt8RG+dvhaAx2YEDzOR8uzFLh+k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-bz5NJ9FJwxRv2LYUpOuD04Zz1kpIMrdCNiB4KkwCTps=' 'sha256-IhPPnV3eWfeP/m52BK0YXbw+rUH3Jpyk81cIEJ4Xdwg=' 'sha256-++Pgw3CT4uXG/pAt0TILN4pFnhtxhPtKn1/cyHbfFGs=' 'sha256-QzB+A6ief4dEMzGxIA8C2/byO4Q1i609iKL3Gv2xREU=' 'sha256-myCgPvpz7UKblPsgSt8RG+dvhaAx2YEDzOR8uzFLh+k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="readyset-build" content="b4214e4cc2e6">
+<meta name="readyset-build" content="c240387b0b58">
 <title>ReadySet</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -358,7 +358,7 @@ label.f select { padding-left: 8px; padding-right: 4px; }
 .pv-time { display: flex; flex-wrap: wrap; gap: 6px; }
 .pv-pill { display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--fg); font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .pv-pill b { font-family: var(--display); font-size: 1rem; font-weight: 700; }
-.pv-pill.quiet { background: transparent; color: inherit; border: 1px solid currentColor; padding: 3px 9px; }
+.pv-pill.quiet { align-items: center; background: transparent; color: inherit; border: 1px solid currentColor; padding: 3px 9px; }
 .card:not(.accent) .pv-pill { background: var(--surface-2); }
 .pv-panel { background: var(--surface); color: var(--fg); border-radius: 8px; padding: 2px 12px; }
 .card:not(.accent) .pv-panel { border: 1px solid var(--line); }
@@ -376,6 +376,7 @@ label.f select { padding-left: 8px; padding-right: 4px; }
 .pv-open { color: var(--fg); margin-top: 0; }
 .pv-note { margin: 0; }
 @media (max-width: 359px) { .pv-panel { padding: 2px 10px; } .pv-name, .pv-sr { font-size: 1.04rem; } .pv-row { column-gap: 8px; } }
+.acc-t td { vertical-align: middle; }
 .acc-in { display: inline-flex; align-items: center; gap: 6px; }
 .acc-in input { width: 84px; border: 1px solid var(--field-line); border-radius: 6px; padding: 4px 6px; background: var(--surface); color: var(--fg); }
 .fold-all { display: flex; justify-content: flex-end; margin: -6px 0 -6px; }
@@ -665,7 +666,7 @@ return out;
 }
 function easeLength(P) {
 const block = BLOCKS[P.blockIdx], n = DAYS.length, at = (P.week - 1) * n + P.dayIdx, step = block.secondary.findIndex((x, i) => i > 1 && x.sets > block.secondary[i - 1].sets);
-return step > 0 && at < step * n && at + n > (step - 1) * n ? (step + 1) * n - at : n;
+return step > 0 && at < step * n && at + n >= (step - 1) * n ? (step + 1) * n - at : n;
 }
 function easeLeft(P, w, d) { return P.easeBack > 0 ? Math.max(0, P.easeBack - ((w - P.week) * DAYS.length + d - P.dayIdx)) : 0; }
 function energyOf(state) { const e = state && state.settings && state.settings.energy; return e === 'deficit' || e === 'surplus' ? e : 'maintain'; }
@@ -752,7 +753,8 @@ function accWeight(state, ex) { const a = (state.acc || {})[ex]; return a && a.w
 function accForReps(state, ex, reps, step) {
 const a = (state.acc || {})[ex], w0 = a && a.weight != null ? a.weight : null;
 if (w0 == null || !(a.reps > 0) || !(reps > 0) || a.reps === reps || !(step > 0)) return w0;
-const f = (1 + a.reps / 30) / (1 + reps / 30), near = Math.ceil(w0 * f / step - 0.5 - 1e-9) * step;
+const f = (1 + a.reps / 30) / (1 + reps / 30), grid = Math.ceil(w0 * f / step - 0.5 - 1e-9) * step;
+const near = Math.abs(w0 - w0 * f) < Math.abs(grid - w0 * f) - 1e-9 ? w0 : grid;
 return f > 1 ? Math.max(w0, near) : Math.min(w0, Math.max(Math.min(w0, step), near));
 }
 function accTop(w, step, low) {
@@ -782,7 +784,7 @@ const out = { block: rest ? 'rest' : block.id, blockName: rest ? 'Easy week' : b
 if (energy !== 'maintain') out.energy = energy; // kept with the logged session: History names the weeks eaten under or over maintenance
 const firstHalf = P.dayIdx < 2;
 const lastWk = inserted ? Math.max(0, Math.min(P.week, block.weeks) - 1) : block.weeks - 1; // an inserted deload is relative to the week it interrupts
-const good = !rest && !isDeload && !isTest && !block.test && mode !== 'light' && (mode === 'trim' || P.layoffPct < 0) ? buildSession(Object.assign({}, state, { program: Object.assign({}, P, { layoffPct: 0 }) }), 'full').exercises : null;
+const good = !rest && !isTest && !block.test && (isDeload || mode !== 'full' || P.layoffPct < 0) ? buildSession(Object.assign({}, state, { program: Object.assign({}, P, { layoffPct: 0 }, isDeload ? { week: lastWk + 1, special: null } : {}) }), mode === 'light' && !isDeload ? 'trim' : 'full').exercises : null;
 const inc = S.increment > 0 ? S.increment : 5, bar = S.barWeight > 0 ? S.barWeight : 45;
 for (const slot of day.slots) {
 const exId = resolveExercise(state, slot, block, rest);
@@ -847,9 +849,11 @@ const training = !rest && !isDeload && !isTest && !block.test, U = TUNE.sustain,
 const lastRpe = (r) => 10 - expectedRIR(pct1rm, r) + setRise(r, item.rest) * (sets - 1);
 const over = (r) => Math.round(lastRpe(r) * 2 + 1e-9) / 2 > capRpe; // to the half point a target is shown in: 9.2 is "RPE 9"
 let eased = null;
-const g = good && good.find(x => x.slotKey === slot.key && x.ex === exId), top = g ? g.sets.find(x => x.kind === 'work').reps : base.reps;
+const g = good && good.find(x => x.slotKey === slot.key && x.ex === exId), gw = g ? g.sets.filter(x => x.kind === 'work') : [];
+const top = !g ? base.reps : isDeload || mode === 'light' ? Math.min(base.reps, Math.max(3, Math.floor(gw[0].reps * gw.length / sets))) : gw[0].reps;
+if (isDeload) reps = Math.min(reps, top);
 if (training && top < reps) { eased = { reps, w }; reps = top; }
-const topW = g ? g.sets.find(x => x.kind === 'work').w : w; if (training && w > topW) { w = topW; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; } // nor a heavier bar, where the good day's own load was eased
+const topW = g ? gw[0].w : w; if (training && w > topW) { w = topW; pct = w / (tmOf(state, lift) * mult); pct1rm = w / oneRM; } // nor a heavier bar, where the good day's own load was eased
 if (training && oneRM > 0 && sets > 1 && over(reps)) {
 eased = eased || { reps, w };
 while (over(reps) && reps > Math.max(3, base.reps - U.repsOff)) reps--;
@@ -871,7 +875,7 @@ const plusOk = mode === 'full' && !isDeload && !isTest && !rest && !(P.layoffPct
 const dl = lift === 'deadlift'; // at most one bonus rep, with a rep held back: 6s were chosen over 8s because the erectors pay for reps
 const plusMax = deficit ? Math.min(block.plus, TUNE.energy.deficitPlus) : block.plus; // in a deficit the reps stay as planned: the load is the signal, and effort near failure costs recovery it cannot spare
 const plus = plusOk ? Math.max(0, Math.min(dl ? Math.min(1, plusMax) : plusMax, Math.floor(expectedRIR(pct1rm, reps) - rise * (sets - 1) - (dl ? 1 : 0) - Math.max(1, 10 - capRpe) + 1e-9))) : 0; // one rep is always left, and the week's own cap holds for them too (Build week 2: 8)
-const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: ${mode === 'trim' || P.layoffPct < 0 ? 'as many as the full load would leave. Today is lighter, not longer.' : `effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`}`;
+const easedNote = !eased ? '' : (reps < eased.reps ? `${reps} reps a set, not ${eased.reps}` : '') + (reps < eased.reps && w < eased.w ? ', and ' : '') + (w < eased.w ? `${w} lb, not ${eased.w}` : '') + `: ${g && reps === top ? `${mode === 'light' ? 'no more in all than on a so-so day' : 'as many as the full load would leave'}. Today is lighter, not longer.` : `effort climbs set by set, and this keeps the last set near RPE ${capRpe}.`}`;
 if (easedNote && !item.note) item.note = easedNote;
 if (S.warmupSets !== false) for (const st of warmups(w, bar, inc, schemeRole, S.plates)) item.sets.push({ w: st.w, reps: st.reps, kind: 'warm' });
 if (base.opener && slot.role === 'primary' && mode !== 'light' && !isDeload && !isTest && !rest) {
@@ -879,7 +883,7 @@ const layF = 1 + (P.layoffPct || 0), ow = barRound(tmOf(state, lift) * mult * ba
 const lastWarm = item.sets.filter(x => x.kind === 'warm').reduce((m, x) => Math.max(m, x.w || 0), bar);
 const ws = S.warmupSets !== false ? openerWarm(ow, lastWarm, bar, inc, S.plates) : null;
 if (ws) item.sets.push({ w: ws, reps: 1, kind: 'warm' });
-const chartOp = oneRM > 0 ? plannedRPE(ow / oneRM, 1) : base.opener.rpe, opRpe = Math.abs(chartOp - base.opener.rpe) > 0.5 ? chartOp : base.opener.rpe; // the chart's number when a lowered Training Max moves it
+const opRpe = oneRM > 0 ? plannedRPE(ow / oneRM, 1) : base.opener.rpe;
 item.sets.push({ w: ow, reps: 1, pct: base.opener.pct * (mode === 'trim' ? TUNE.trim.load : 1) * layF, kind: 'single', rpeTarget: opRpe });
 const opLeft = Math.round(10 - opRpe);
 item.note = `Opener: one single at about RPE ${opRpe} (about ${opLeft} clean rep${opLeft === 1 ? '' : 's'} left), then the working sets. Set the safeties.${easedNote ? ' ' + easedNote : ''}${item.note && item.note !== easedNote ? ' ' + item.note : ''}`;
@@ -912,7 +916,7 @@ const training = !rest && !isDeload && !isTest, top = ex.load === 'bw' ? sch.rep
 const goal = training && mode !== 'light' && ex.load !== 'bw' && w0 != null ? accGoal(state, exId, sch.reps, top, w0) : sch.reps; // a light, deload, test or easy day stays at the bottom of the range
 for (let i = 0; i < sets; i++) item.sets.push({ w, reps: goal, kind: 'work', rpeTarget: 8 });
 item.repRange = [sch.reps, top];
-if (w0 !== stored && ex.load !== 'bw') { const was = state.acc[exId].reps; item.note = `${sch.reps}\u2013${top} reps now, ${was}\u2013${accTop(stored, accStep, was)} last time: ${w0} lb keeps the effort ${stored} lb had.`; }
+if (w0 !== stored && ex.load !== 'bw' && mode !== 'light') { const was = state.acc[exId].reps; item.note = `${sch.reps}\u2013${top} reps now, ${was}\u2013${accTop(stored, accStep, was)} last time: ${w0} lb keeps the effort ${stored} lb had.`; }
 item.needsWeight = w0 == null && ex.load !== 'bw';
 item.startHint = ex.startHint;
 }
@@ -976,12 +980,13 @@ caps = caps || { down: C.floor, up: C.ceil };
 if (!(plannedW > 0) || !(reps > 0) || !(targetRPE >= 1)) return null;
 const rows = (evidence || []).filter(x => x.w > 0 && x.reps > 0 && x.reps <= MAX_EVIDENCE_REPS && !(x.planned > 0 && x.reps > x.planned + 8) && Number.isFinite(x.rpe) && x.rpe >= C.minRpe && x.rpe <= 10);
 if (!rows.length) return null;
+const asAimed = plannedW / pctForRTF(reps + Math.max(0, 10 - targetRPE));
 let num = 0, den = 0;
 const row0 = rows.find(x => !(x.rise > 0) && (x.planned || x.reps) === reps), first0 = (x) => (row0 ? firstAt(row0.rpe, row0.w, row0.reps, x.w, x.reps) : firstAt(targetRPE, plannedW, reps, x.w, x.reps)); // the first work set's rating (the opener single is not one), at a later set's weight
 for (const x of rows) {
 const planned = x.planned || x.reps, hard = x.missed || x.rpe + Math.max(0, planned - x.reps) >= (x.target != null ? x.target : targetRPE) + Math.max(0, x.reps - planned) + 1.5;
 const wt = (x.first ? (hard ? C.firstSetHardWeight : C.firstSetWeight) : 1) * (x.rpe < 6 ? C.lowRpeWeight : x.rpe < 7 ? 0.5 : 1);
-num += wt * e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0(x)))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
+num += wt * (x.asPlanned && !(x.rise > 0 && first0(x) > targetRPE) ? asAimed : e1rm(x.w, x.reps, x.missed ? x.rpe : Math.max(C.minRpe, freshRpe(x.rpe, x.rise || 0, first0(x))))); den += wt; // a later set on its own target reads as the first did, never as easier than it; missed reps are read as they are
 }
 const est = num / den;
 const ideal = est * pctForRTF(reps + Math.max(0, 10 - targetRPE));
@@ -1257,7 +1262,7 @@ if (!inTime && !stepping && setAdj.acc > 0 && underCeil && underCap && !(soft &&
 const canAdd = underCeil && underCap && inTime && !(soft && addedLastWeek) && !stepping;
 if (canAdd) {
 const rec = { lift, why: why.join(', '), prevAdd: (P.lastAddWeek || {})[lift], accAt: -1, at: -1 };
-if (accBack) { setAdj.acc -= 1; rec.accAt = log.length; log.push(`Accessories: -1 set to make room for the ${names[lift].toLowerCase()} set.`); }
+if (accBack) { setAdj.acc -= 1; rec.accAt = log.length; log.push(`Accessories: -1 set each to make room for the ${names[lift].toLowerCase()} set.`); }
 const wasN = next(setAdj[lift]), nowN = next(setAdj[lift] + 1);
 setAdj[lift] += 1; P.lastAddWeek = Object.assign({}, P.lastAddWeek || {}, { [lift]: P.week }); rec.at = log.length; added.push(rec);
 const thisN = weeklySetsWith(state, lift, { setAdj: setAdj[lift] - 1, week: P.week });
@@ -1290,17 +1295,19 @@ const tryAdj = Object.assign({}, setAdj, { [c.lift]: setAdj[c.lift] + 1 });
 if (total(tryAdj, P.week + 1) > limit || blockMaxMinutesWith(state, setAdj, tryAdj) > TUNE.sessionCapMin) continue;
 added.push({ lift: c.lift, why: c.why, prevAdd: (P.lastAddWeek || {})[c.lift], accAt: -1, at: c.at });
 setAdj[c.lift] += 1; P.lastAddWeek = Object.assign({}, P.lastAddWeek || {}, { [c.lift]: P.week });
-log[c.at] = `${names[c.lift]}: +1 set next week (${c.why}; in a surplus, after a clean week, it need not wait for the plan's own step).`;
+const wasN = weeklySetsWith(state, c.lift, { setAdj: setAdj[c.lift] - 1, week: P.week + 1 }), nowN = weeklySetsWith(state, c.lift, { setAdj: setAdj[c.lift], week: P.week + 1 });
+log[c.at] = `${names[c.lift]}: ${nowN - wasN === 1 ? '+1 set' : `${wasN} -> ${nowN} sets`} next week (${c.why}; in a surplus, after a clean week, it need not wait for the plan's own step).`;
 }
 }
 const anyFlag = Object.values(flags).some(f => f > 0);
 const trained = weekSessions.some(s => s && !s.skipped && s.mode !== 'light');
 if ((block.id === 'build' || (surplus && cleanWeek && TUNE.energy.surplusAccStrength && block.id === 'strength')) && trained && !anyFlag && crushed === 0 && !lastWeek && P.week > 1 && setAdj.acc < 1 && !deficitWeek) { // not from week 1's review: it follows a deload, and the written sets already step from 2 to 3 into week 2
-if (blockMaxMinutesWith(state, setAdj, Object.assign({}, setAdj, { acc: setAdj.acc + 1 })) <= TUNE.sessionCapMin) { setAdj.acc += 1; accAddAt = log.length; log.push('Accessories: +1 set next week.'); }
+if (blockMaxMinutesWith(state, setAdj, Object.assign({}, setAdj, { acc: setAdj.acc + 1 })) <= TUNE.sessionCapMin) { setAdj.acc += 1; accAddAt = log.length; log.push('Accessories: +1 set each next week.'); }
 else log.push(`Accessories: holding (the required work would pass ${TUNE.sessionCapMin} minutes).`);
 }
-if (anyFlag && setAdj.acc > 0 && energy !== 'deficit') { setAdj.acc -= 1; log.push('Accessories: -1 set to free up recovery.'); } // in a deficit the earned set is not being run: nothing to free, and the count is kept
+if (anyFlag && setAdj.acc > 0 && energy !== 'deficit') { setAdj.acc -= 1; log.push('Accessories: -1 set each to free up recovery.'); } // in a deficit the earned set is not being run: nothing to free, and the count is kept
 const flaggedLifts = Object.keys(flags).filter(l => flags[l] >= 2);
+for (const l of flaggedLifts) state.lifts[l].macroWasFlagged = true;
 const since = P.chronicSince || 0;
 const meso = (mesoSessions || weekSessions).filter(s => s && !s.skipped && !s.isDeload && !s.isRest && (s.ts || 0) > since);
 const redsBlock = meso.filter(s => s.readiness && s.readiness.color === 'red').length;
@@ -1341,7 +1348,8 @@ if (accAddAt >= 0) { setAdj.acc -= 1; log[accAddAt] = null; }
 const suggestDeload = !lastWeek && all.length > 0;
 let volumeDial = P.volumeDial || 0, tmPct = state.settings.tmPct;
 if (chronic.length && (!readinessOnly || D.readinessMovesDial) && (P.dialMovesBlock || 0) < D.dialStepsPerBlock && (!lastWeek || chronic.length >= 2)) {
-P.dialMovesBlock = (P.dialMovesBlock || 0) + 1; P.macroDialDown = true;
+P.macroDialDown = true;
+if (volumeDial > TUNE.dial.min || !readinessOnly) P.dialMovesBlock = (P.dialMovesBlock || 0) + 1;
 if (volumeDial > TUNE.dial.min) { const was = barbellSetsAtDial(state, volumeDial, setAdj); volumeDial -= 1; const now = barbellSetsAtDial(state, volumeDial, setAdj); log.push(lastWeek ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial} from the next block, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.` : now === was ? `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: the barbell sets are already at two per exercise, so a set comes off each accessory, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.` : `Volume dial ${volumeDial > 0 ? '+' : ''}${volumeDial}: ${was} -> ${now} barbell sets in next week's plan, ${volumeDial < 0 ? 'until a clean Build block earns it back' : 'raise it by hand when you want it back'}.`); }
 else if (tmPct > 0.85 && !readinessOnly) { tmPct = Math.round((tmPct - 0.025) * 1000) / 1000; log.push(`Volume is at its floor, so the Training Max drops to ${Math.round(tmPct * 1000) / 10}% of 1RM.`); }
 }
@@ -2594,7 +2602,7 @@ return Object.keys(counts).sort((a, b) => b - a).map(p => counts[p] > 1 ? `${p}�
 }
 const ROLE = { primary: 'Main lift', secondary: 'Second lift', accessory: 'Accessory' };
 function repsAim(e) { const x = e.sets.find(y => y.kind === 'work'), lo = x && x.reps > 0 ? x.reps : e.repRange[0], hi = repsTop(e); return lo < hi ? `${lo}–${hi}` : `${lo}`; }
-function repsTop(e) { const x = e.sets.find(y => y.kind === 'work'), w = x ? (x.actualW != null ? x.actualW : x.w) : null; return e.load === 'bw' ? e.repRange[1] : Math.max(e.repRange[1], E.accTop(w, e.load === 'db' ? state.settings.dbIncrement || 5 : 5, e.repRange[0])); }
+function repsTop(e) { const x = e.sets.find(y => y.kind === 'work'), w = x && x.actualW !== x.w ? x.actualW : null; return e.load === 'bw' ? e.repRange[1] : Math.max(e.repRange[1], E.accTop(w, e.load === 'db' ? state.settings.dbIncrement || 5 : 5, e.repRange[0])); }
 function previewPlan(plan) {
 const lb = (w, e) => `${w}<small>${e.load === 'db' ? ' lb ea' : ' lb'}</small>`;
 const rows = plan.exercises.map(e => {
@@ -3122,7 +3130,7 @@ const nextW = nextSet ? (nextSet.actualW != null ? nextSet.actualW : nextSet.w) 
 const swaps = editing ? [] : E.swapOptions(state, e.slotKey).filter(x => x !== e.ex);
 html += `<section class="ex" data-ei="${ei}">
         <div class="ex-head"><div><div class="name">${esc(e.name)}</div>
-          <div class="meta">${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${lastAim(e) > e.rpeTarget ? ` rising to ${lastAim(e)}` : ''}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${repsAim(e)} reps${e.needsWeight || s.mode === 'light' || s.isDeload || s.isRest || s.isTest ? '' : `; all at ${repsTop(e)} adds weight`}` : ''}</div>${(lt => lt ? `<div class="meta num">${esc(lt)}</div>` : '')(editing ? '' : lastTime(s, e))}</div>
+          <div class="meta">${exMeta(s, e)}</div>${(lt => lt ? `<div class="meta num">${esc(lt)}</div>` : '')(editing ? '' : lastTime(s, e))}</div>
           <div class="ex-tools">${skipped ? `<button class="btn sm quiet" data-action="toggle-skip" data-ei="${ei}" aria-label="Undo skip: ${esc(e.name)}">Undo skip</button>` : ''}${skipped ? '' : `<button class="fold-btn" data-action="ex-fold" data-ei="${ei}" data-v="closed" aria-expanded="true" aria-label="Fold ${esc(e.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`}</div></div>
         ${e.cue ? `<div class="ex-note">${esc(e.cue)}</div>` : ''}${e.note ? `<div class="ex-note">${esc(e.note)}</div>` : ''}
         ${e.adjNote && !editing ? `<div class="ex-note adj">${esc(e.adjNote)}</div>` : ''}
@@ -3149,6 +3157,9 @@ html += `<div class="card"><label class="f">Notes<textarea id="sess-notes" data-
     </div>`;
 return html;
 }
+function exMeta(s, e) { return `${e.role === 'primary' ? 'Main lift' : e.role === 'secondary' ? 'Second lift' : 'Accessory'}${e.optional ? ' · optional' : ''}${e.pctTM != null ? ` · ${pctLabel(e)}` : ''}${e.rpeTarget != null && !s.isTest ? ` · aim RPE ${e.rpeTarget}${lastAim(e) > e.rpeTarget ? ` rising to ${lastAim(e)}` : ''}${e.rpeTarget < 6 ? ', easy' : ''}` : ''}${e.repRange ? ` · ${repsAim(e)} reps${e.needsWeight || e.load === 'bw' || s.mode === 'light' || s.isDeload || s.isRest || s.isTest ? '' : `; all at ${repsTop(e)} adds weight`}` : ''}`; }
+function repsTyped(e, si) { return e.repRange ? e.sets.slice(0, si).reverse().find(y => y.done && y.actualReps != null && !y.autoReps && y.kind === e.sets[si].kind) : null; }
+function repsShown(e, si) { const x = e.sets[si], prev = x.done ? null : repsTyped(e, si); return prev ? String(prev.actualReps) : `${x.reps}${x.plus && !x.done ? '+' : ''}`; }
 function renderSets(e, ei, nextSi) {
 const s = state.current;
 const warm = e.sets.filter(x => x.kind === 'warm'), warmTicked = warm.every(x => x.done);
@@ -3156,14 +3167,13 @@ const editingSets = !!(ui.editSets && ui.editSets[ei]);
 const canFold = !editingSets && s.phase !== 'edit' && warm.length > 0 && e.sets.some(x => x.kind !== 'warm' && x.done);
 const foldWarm = canFold && !(ui.openWarm && ui.openWarm[ei]);
 const warmRow = canFold ? `<button class="set warm-sum" data-action="${foldWarm ? 'warm-open' : 'warm-close'}" data-ei="${ei}" aria-expanded="${!foldWarm}" aria-label="${foldWarm ? 'Show' : 'Hide'} ${warm.length} warm-up set${warm.length > 1 ? 's' : ''}: ${esc(e.name)}"><span class="n${warmTicked ? '' : ' open'}">W</span><span class="small muted">Warm-up${warmTicked ? ' done' : ''} · ${warm.length} set${warm.length > 1 ? 's' : ''}, up to ${Math.max(...warm.map(x => (x.actualW != null ? x.actualW : x.w) || 0))}</span><span class="small muted">${foldWarm ? 'Show' : 'Hide'}</span></button>` : '';
-const editHint = editingSets ? `<div class="ex-note">Tap × on a set you skipped. Removed sets don't count anywhere.</div>` : '';
+const editHint = editingSets ? `<div class="ex-note">Tap × on a set you skipped. It then counts as a set not done.</div>` : '';
 return `${editHint}<div class="sets">${warmRow}${e.sets.map((x, si) => {
 if (foldWarm && x.kind === 'warm') return '';
 const w = x.actualW != null ? x.actualW : x.w;
 const reps = x.actualReps != null ? x.actualReps : '';
 const kind = x.kind === 'warm' ? 'warm-up' : x.kind === 'single' ? 'opener' : x.kind === 'test' ? (x.open ? 'top single' : 'single') : x.ind ? 'bonus reps' : '';
-const prevTyped = e.repRange ? e.sets.slice(0, si).reverse().find(y => y.done && y.actualReps != null && !y.autoReps && y.kind === x.kind) : null;
-const said = setLabel(e, si), repsPh = prevTyped ? String(prevTyped.actualReps) : `${x.reps}${x.plus ? '+' : ''}`;
+const said = setLabel(e, si), repsPh = repsShown(e, si);
 return `<div class="set${x.done ? ' done' : ''}${x.kind === 'warm' ? ' is-warm' : ''}${si === nextSi ? ' next' : ''}" data-si="${si}"><button class="swipe-del" data-action="del-set" data-ei="${ei}" data-si="${si}" tabindex="-1" aria-label="Delete this set: ${esc(e.name)}, ${said}">Delete</button>
         <span class="n">${x.kind === 'warm' ? 'W' : x.kind === 'single' ? 'O' : si + 1 - e.sets.filter((y, j) => j < si && (y.kind === 'warm' || y.kind === 'single')).length}</span>
         <div class="field"><input id="w-${ei}-${si}" type="number" inputmode="decimal" step="${e.load === 'db' ? state.settings.dbIncrement : e.load === 'bw' ? 1 : 2.5}" data-set="w" data-ei="${ei}" data-si="${si}" aria-label="${esc(e.name)}, ${said} weight" value="${w == null ? '' : w}" placeholder="${e.load === 'bw' ? 'bw' : '—'}"><span class="u">${e.load === 'bar' && w != null ? esc(platesShort(w)) : e.load === 'bw' ? 'added lb' : e.load === 'db' ? 'lb each' : 'lb'}</span></div>
@@ -3217,8 +3227,10 @@ const inp = $(`#w-${ei}-${si}`);
 if (inp && document.activeElement !== inp) { const v = w == null ? '' : String(w); if (inp.value !== v) inp.value = v; if (inp.nextElementSibling && e.load === 'bar') inp.nextElementSibling.textContent = w != null ? platesShort(w) : 'lb'; }
 const rin = $(`#r-${ei}-${si}`);
 if (rin && document.activeElement !== rin) { const v = x.actualReps != null ? String(x.actualReps) : ''; if (rin.value !== v) rin.value = v; }
+const ph = repsShown(e, si); if (rin && rin.getAttribute('placeholder') !== ph) rin.setAttribute('placeholder', ph);
 });
 const sec = document.querySelector(`.ex[data-ei="${ei}"]`); if (!sec) return;
+const mt = sec.querySelector('.ex-head .meta'), m = exMeta(s, e); if (mt && mt.textContent !== m) mt.textContent = m;
 const note = sec.querySelector('.ex-note.adj'); if (note) note.textContent = e.adjNote || ''; else if (e.adjNote && s.phase !== 'edit') { /* an edit is a record: the live session's "next sets" note does not apply */ const d = document.createElement('div'); d.className = 'ex-note adj'; d.textContent = e.adjNote; const head = sec.querySelector('.ex-head'); head && head.insertAdjacentElement('afterend', d); }
 const nextSet = e.sets.find(x => !x.done && x.kind !== 'warm' && (x.actualW != null || x.w != null));
 const nextW = nextSet ? (nextSet.actualW != null ? nextSet.actualW : nextSet.w) : null;
@@ -3252,7 +3264,7 @@ if (wEl && wEl.value !== '') { const v = cleanW(wEl.value); if (v !== x.actualW)
 else if (x.actualW == null && x.w != null) { x.actualW = x.w; x.autoW = true; }
 if (rEl && rEl.value !== '') { const v = cleanReps(rEl.value); if (v !== x.actualReps) delete x.autoReps; x.actualReps = v; }
 else if (x.actualReps == null) {
-const prev = e.repRange ? e.sets.slice(0, si).reverse().find(y => y.done && y.actualReps != null && !y.autoReps && y.kind === x.kind) : null;
+const prev = repsTyped(e, si);
 x.actualReps = prev ? prev.actualReps : x.reps; x.autoReps = true;
 }
 if (x.actualW == null && e.load !== 'bw') { putBack(); toast('Enter the weight first'); wEl && wEl.focus(); return false; } // the reps read from the field were never checked, so they are not kept either (C1P6-01)
@@ -3307,7 +3319,7 @@ const w = x.actualW != null ? x.actualW : x.w;
 const zero = reps === 0; // a set that did not go up at all: the strongest miss there is
 if (zero) { reps = 1; rpe = 10; }
 if (rpe == null || !w || !reps) return;
-evidence.push({ w, reps, rpe, first: x === work[0] && !openerDone, missed: E.missedSet(x), target: x.rpeTarget != null ? x.rpeTarget : null, rise: x.kind === 'work' ? (x.rise || 0) : 0, planned: x.reps, at: x.doneAt || 0 }); // short at RPE 8.5 or below: stopped short, read by its reps and RPE like any set
+evidence.push({ w, reps, rpe, first: x === work[0] && !openerDone, missed: E.missedSet(x), target: x.rpeTarget != null ? x.rpeTarget : null, rise: x.kind === 'work' ? (x.rise || 0) : 0, planned: x.reps, asPlanned: x.rpe === x.rpeTarget && reps === x.reps && w === (x.kind === 'work' ? e.plannedW : E.loadRound(state, state.lifts[e.lift].tm * E.multOf(state, e.ex) * x.pct)), at: x.doneAt || 0 }); // short at RPE 8.5 or below: stopped short, read by its reps and RPE like any set
 });
 const C = E.TUNE.correction, peak = !!(E.BLOCKS[s.blockIdx] && E.BLOCKS[s.blockIdx].test), up = peak ? C.ceilPeak : s.mode === 'light' ? C.ceilLight : C.ceil;
 const r = E.liftCorrection(evidence, e.plannedW, plan.reps, e.rpeTarget, { down: C.floor, up, inc: state.settings.increment, held: !e.overruled }); // a light session is not pushed up: it exists to cut fatigue
@@ -3488,6 +3500,7 @@ const a = document.activeElement; if (a && a !== document.body && a.isConnected)
 focusQuiet(back.el && back.el.isConnected ? back.el : document.querySelector(back.sel));
 });
 }
+function rpeUse(x) { const s = state.current; return x.kind === 'test' ? 'helps set your new max' : s.isDeload || s.isRest || s.isTest ? 'is only noted in a week like this' : s.backfill || s.phase === 'edit' ? 'feeds your max' : 'adjusts the next sets and feeds your max'; }
 function drawSheet() {
 const ov = $('#overlay');
 if (!ui.sheet || !state.current) { ov.innerHTML = ''; return; }
@@ -3508,7 +3521,7 @@ const opts = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 const tips = { 4: '6+ left', 5: '5 left', 6: '4 left', 7: '3 left', 8: '2 left', 9: '1 left', 10: 'max' };
 ov.innerHTML = `<div class="sheet-bg" data-action="sheet-close"><div class="sheet" data-stop="1" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
       <div class="row between"><h2 id="sheet-h">${ui.sheet.fromTick ? 'Logged. How hard was it?' : 'How hard was that set?'}</h2><button class="btn sm quiet" data-action="sheet-close">${ui.sheet.fromTick ? 'Skip' : 'Close'}</button></div>
-      ${ui.sheet.fromTick ? `<p class="small">Logged${ui.sheet.resting ? ', rest running' : ''}. An RPE ${state.current.backfill || state.current.phase === 'edit' ? 'feeds your max' : 'adjusts the next sets and feeds your max'}. Optional.</p>` : ''}
+      ${ui.sheet.fromTick ? `<p class="small">Logged${ui.sheet.resting ? ', rest running' : ''}. An RPE ${rpeUse(x)}. Optional.</p>` : ''}
       <p class="small muted">${esc(e.name)} · ${setLabel(e, si)}${x.rpeTarget != null ? ` · planned about RPE ${x.rpeTarget}` : ''}. RPE 8 means two clean reps were left.</p>
       <div class="rpegrid">${opts.map(v => `<button class="${v === x.rpeTarget ? 'target' : ''}" data-action="rpe-pick" data-v="${v}" aria-pressed="${v === x.rpe}">${v}<small>${tips[v] || ''}</small></button>`).join('')}${ui.sheet.fromTick ? `<button data-action="rpe-pick" data-v="skip">—<small>skip</small></button>` : `<button data-action="rpe-pick" data-v="">—<small>clear</small></button>`}</div>
     </div></div>`;
@@ -3532,6 +3545,7 @@ fresh.sets.forEach(x => { x.done = false; x.actualReps = null; x.rpe = null; x.a
 s.exercises[ei] = fresh;
 addLog(`${E.exerciseName(state, exId)} now fills the ${e.slotKey.replace(/_/g, ' ')} slot.`);
 if (ui.lastDeleted && ui.lastDeleted.ei === ei) ui.lastDeleted = null;
+if (ui.sheet && ui.sheet.ei === ei) { ui.sheet = null; renderSheet(); }
 if (ui.editSets) delete ui.editSets[ei];
 if (restFrom && state.timer && ui.timer && state.timer.label !== fresh.name) { state.timer.label = fresh.name; armSw(); tickTimer(); }
 afterSetChange();
@@ -3555,7 +3569,7 @@ save(); render(); scrollToY(0);
 }
 function abandon() {
 const s = state.current; stopTimer(); releaseAwake();
-if (s && s.setLightRest) { state.program.lightRestOfWeek = false; const i = state.log.findIndex(l => l && /Second red check-in/.test(l.msg) && l.date === todayISO()); if (i >= 0) state.log.splice(i, 1); }
+if (s && s.setLightRest) { state.program.lightRestOfWeek = false; const i = state.log.findIndex(l => l && /Second red check-in/.test(l.msg) && (l.date === todayISO() || l.date === s.date)); if (i >= 0) state.log.splice(i, 1); }
 state.current = null; ui.confirm = null; ui.sheet = null; renderSheet();
 save(); render(); scrollToY(0);
 }
@@ -3572,7 +3586,7 @@ return `<div class="card">
       ${(nb => nb.length ? `<div class="callout good">New best: ${nb.map(b => `<b class="num">${LIFTNAME[b.l]} ${b.w} × ${b.r}</b> <span class="small num">(was ${b.was})</span>`).join(', ')}</div>` : '')(newBests(s))}
       <div class="q"><span class="label">Overall, that session was</span>
         <div class="seg wrap">${[1, 2, 3, 4].map(v => `<button data-action="post-diff" data-v="${v}" aria-pressed="${s.post.difficulty === v}">${DIFF[v]}<small>${['', 'plenty left', 'hard, felt right', 'barely got through', 'should have gone light'][v]}</small></button>`).join('')}</div></div>
-      <p class="small muted">This, your RPEs and your next soreness set next week's sets.</p>
+      ${unread || s.isTest ? '' : '<p class="small muted">This, your RPEs and your next soreness set next week\'s sets.</p>'}
       <button class="btn primary block" data-action="post-next">Save session</button>
       <button class="btn quiet block" data-action="post-back">Back to the sets</button>
     </div>`;
@@ -3618,6 +3632,7 @@ if (s.backfill) { snapshot(`Logged ${s.dayName} for ${fmtDate(s.date)}`, { remov
 const reducedDay = s.isDeload || s.isRest || s.isTest || s.mode === 'light';
 for (const e of s.exercises) {
 if (e.lift || e.load === 'bw' || s.skippedSlots.includes(e.slotKey)) continue; // a bodyweight exercise keeps no working weight: no plan reads one
+const a = state.acc[e.ex]; if (a && !a.updated && !(a.reps > 0) && e.sets.some(x => x.done && x.w !== a.weight)) continue;
 const prevW = state.acc[e.ex] ? state.acc[e.ex].weight : null, prevSuspect = state.acc[e.ex] ? state.acc[e.ex].suspect : null;
 const p = reducedDay ? null : E.accessoryProgress(state, { load: e.load, repRange: e.repRange, prevW, prevSuspect, cut: e.cut, del: e.del, sets: e.sets.map(x => ({ kind: x.kind, done: x.done, w: x.actualW != null ? x.actualW : x.w, reps: x.reps, actualReps: x.actualReps, rpe: x.rpe, okW: x.okW })) });
 if (p) { const old = state.acc[e.ex] || {}, rec = p.suspect ? Object.assign({ weight: p.weight, updated: s.date, suspect: p.suspect }, old.goal > 0 ? { goal: old.goal } : {}) : { weight: p.weight, updated: s.date }, rr = p.suspect ? (state.acc[e.ex] || {}).reps : e.repRange[0]; if (rr > 0) rec.reps = rr; if (p.goal > rr) rec.goal = p.goal; state.acc[e.ex] = rec; if (p.suspect) addLog(`${e.name}: ${p.suspect} looks like a typo; next time stays ${p.weight}. Real? Change it in Settings.`); }
@@ -3769,6 +3784,7 @@ peak: `Heavy triples, then doubles, at ${pctRange(blockOf('peak').primary)} of 1
 };
 const dial = P.volumeDial || 0, pinned = slotKeys.filter(k => P.swaps[k]).length;
 const SLOT = { bench_secondary: 'Second bench', press_secondary: 'Second press', back_vertical: 'Vertical pull', back_horizontal: 'Row', delts: 'Side delts' };
+const pin = (k) => (/^(high|low)_bar_squat$/.test(P.swaps[k] || '') ? (state.settings.squatStyle === 'highbar' ? 'low_bar_squat' : 'high_bar_squat') : P.swaps[k]);
 const slotName = (k) => SLOT[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const log = tidyLog(state.log);
 let logShown = log, logMore = 0;
@@ -3789,7 +3805,7 @@ return FOLD_ALL + foldCard('prog-macro', `${macroWeeks}-week macro`, `<div class
         ${ui.confirm === 'rest' ? `<div class="callout warn">Insert an easy week (half sets, half loads)? Best once or twice a year, or when life gets heavy.<div class="btnrow" style="margin-top:8px"><button class="btn sm primary" data-action="rest-now">Yes</button><button class="btn sm" data-action="confirm-cancel">No</button></div></div>` : ''}
         <label class="f">After this block, run<select id="next-block" data-action="next-block"><option value="">the normal sequence</option>${E.BLOCKS.map((b, i) => `<option value="${i}" ${P.nextBlockOverride === i ? 'selected' : ''}>${b.name}</option>`).join('')}</select></label>`, { sum: LIFTS.map(l => `${LIFTNAME[l]} ${state.lifts[l].oneRM}`).join(' · ') })
 + foldCard('prog-swaps', 'Exercise choices', `<p class="small muted">Variations rotate each block. Pin one if your equipment or joints prefer it; pick (auto) to undo.</p>
-        <div class="swap-list">${slotKeys.map(k => { const vset = pos.block && ((P.variantSet === 'B' && pos.block.variationB) || pos.block.variation); const def = (pos.isRest && E.REST.variation[k]) || (vset && vset[k]) || E.SWAPS[k][0]; const defName = E.exerciseName(state, (def === 'high_bar_squat' || def === 'low_bar_squat') ? (state.settings.squatStyle === 'highbar' ? 'low_bar_squat' : 'high_bar_squat') : def); return `<label class="swap-row${P.swaps[k] ? ' pinned' : ''}"><span>${slotName(k)}</span><select id="swap-${k}" data-action="pin-swap" data-k="${k}"><option value="">${esc(defName)} (auto)</option>${E.swapOptions(state, k).map(x => `<option value="${x}" ${P.swaps[k] === x ? 'selected' : ''}>${esc(E.exerciseName(state, x))}</option>`).join('')}</select></label>`; }).join('')}</div>${ratioNote()}`, { closed: true, sum: pinned ? `${pinned} pinned, the rest automatic` : 'All automatic' })
+        <div class="swap-list">${slotKeys.map(k => { const vset = pos.block && ((P.variantSet === 'B' && pos.block.variationB) || pos.block.variation); const def = (pos.isRest && E.REST.variation[k]) || (vset && vset[k]) || E.SWAPS[k][0]; const defName = E.exerciseName(state, (def === 'high_bar_squat' || def === 'low_bar_squat') ? (state.settings.squatStyle === 'highbar' ? 'low_bar_squat' : 'high_bar_squat') : def); return `<label class="swap-row${P.swaps[k] ? ' pinned' : ''}"><span>${slotName(k)}</span><select id="swap-${k}" data-action="pin-swap" data-k="${k}"><option value="">${esc(defName)} (auto)</option>${E.swapOptions(state, k).map(x => `<option value="${x}" ${pin(k) === x ? 'selected' : ''}>${esc(E.exerciseName(state, x))}</option>`).join('')}</select></label>`; }).join('')}</div>${ratioNote()}`, { closed: true, sum: pinned ? `${pinned} pinned, the rest automatic` : 'All automatic' })
 + foldCard('prog-why', 'Why things changed', log.length ? `<div class="loglist">${logShown.map(g => `<div class="item"><span class="d">${fmtDate(g.date)}</span><span class="lg">${g.lines.map(m => `<span>${arrows(m)}</span>`).join('')}</span></div>`).join('')}</div>${logMore ? `<button class="btn sm quiet" data-action="log-all">Show ${logMore} older</button>` : ''}` : '<p class="muted small">Nothing yet. Weekly reviews land here.</p>', { sum: log.length ? arrows(log[0].lines[log[0].lines.length - 1]) : 'Nothing yet' });
 }
 function histBody(s) {
@@ -3986,29 +4002,36 @@ else if (!readForMaxes(s) && !readForMaxes(original)) lines.push('It predates th
 else lines.push(...recalibrateBlock(sessionsOfWeek().some(x => x.id === s.id) ? "This week's review will use the fix." : 'Set counts and flags from past reviews stay.'));
 lines.forEach(addLog); state.lastReport = { title: 'Session edited', lines };
 }
-if (sig(original) !== sig(s)) { const acc = reAccessories(s, true, original.date); if (acc.length) { acc.forEach(addLog); state.lastReport.lines = state.lastReport.lines.concat(acc); } }
+if (sig(original) !== sig(s)) { const acc = reAccessories(s, original); if (acc.length) { acc.forEach(addLog); state.lastReport.lines = state.lastReport.lines.concat(acc); } }
 save(); showSessionInHistory(s.id); toast('Session updated');
 }
-function reAccessories(sess, edited, oldDate) {
-const out = [];
+function reAccessories(sess, orig) {
+const out = [], P = state.program, date = (orig || sess).date, reduced = (x) => x.isDeload || x.isRest || x.isTest || x.mode === 'light';
+const used = (x, ex) => !x.skipped && x.id !== sess.id && (x.exercises || []).some(y => y.ex === ex && !(x.skippedSlots || []).includes(y.slotKey) && (y.sets || []).some(z => z.done));
+const setsOf = (y) => JSON.stringify((y && y.sets || []).map(z => [z.kind, !!z.done, z.actualW, z.actualReps, z.rpe]));
+const rec = (weight, x, y, goal) => {
+const low = y.repRange ? y.repRange[0] : 0, r = { weight, updated: x.date }; if (low > 0) { r.reps = low; if (goal > low && !((x.ts || 0) <= (P.blockSince || 0))) r.goal = goal; } return r; };
 const nextFrom = (x, y) => { // the weight a logged exercise leads to; a deliberate edit gets no typo check
-const reduced = x.isDeload || x.isRest || x.isTest || x.mode === 'light';
-const p = reduced ? null : E.accessoryProgress(state, { load: y.load, repRange: y.repRange, prevW: null, prevSuspect: null, cut: y.cut, del: y.del, sets: y.sets.map(z => ({ kind: z.kind, done: z.done, w: z.actualW != null ? z.actualW : z.w, reps: z.reps, actualReps: z.actualReps, rpe: z.rpe, okW: z.okW })) });
-if (p) return y.repRange && y.repRange[0] > 0 ? Object.assign({ weight: p.weight, updated: x.date, reps: y.repRange[0] }, p.goal > y.repRange[0] && !((x.ts || 0) <= (state.program.blockSince || 0)) ? { goal: p.goal } : {}) : /* a session from before a layoff restart does not bring back the reps it cleared (an early deload or an easy week clears none) */ { weight: p.weight, updated: x.date };
+const p = reduced(x) ? null : E.accessoryProgress(state, { load: y.load, repRange: y.repRange, prevW: null, prevSuspect: null, cut: y.cut, del: y.del, sets: y.sets.map(z => ({ kind: z.kind, done: z.done, w: z.actualW != null ? z.actualW : z.w, reps: z.reps, actualReps: z.actualReps, rpe: z.rpe, okW: z.okW })) });
+if (p) return rec(p.weight, x, y, p.goal);
 const d = y.sets.find(z => z.done && z.actualW > 0); // the first weight, as completeSession takes a starting weight (C1P7-02)
 return d ? { weight: d.actualW, updated: x.date } : null;
 };
 for (const e of sess.exercises || []) {
-const a = state.acc[e.ex]; if (e.lift || !a || a.updated !== (oldDate || sess.date) || (sess.skippedSlots || []).includes(e.slotKey)) continue;
-const usedIt = (x) => !x.skipped && x.id !== sess.id && (x.exercises || []).some(y => y.ex === e.ex && (y.sets || []).some(z => z.done));
-if (state.sessions.some(x => usedIt(x) && (x.ts || 0) > (sess.ts || 0))) continue;
-const olders = state.sessions.filter(x => usedIt(x) && (x.ts || 0) < (sess.ts || 0));
-const older = olders.filter(x => !(x.isDeload || x.isRest || x.isTest || x.mode === 'light') && !(x.skippedSlots || []).includes(e.slotKey)).pop();
-if (!edited && olders.length && !older) continue; // only reduced work left to go on: keep what is there
-const next = edited ? nextFrom(sess, e) : older ? nextFrom(older, older.exercises.find(y => y.ex === e.ex)) : null;
-if (next) state.acc[e.ex] = next; else if (!edited) delete state.acc[e.ex];
-const now = state.acc[e.ex] ? state.acc[e.ex].weight : null;
-if (now !== a.weight) out.push(now != null ? `${e.name}: next time ${now}.` : `${e.name}: pick a new starting weight next time.`);
+if (e.lift || e.load === 'bw' || (sess.skippedSlots || []).includes(e.slotKey)) continue;
+const did = (y) => (y.sets || []).some(z => z.done), w = e.sets.find(z => z.kind === 'work'); if (!did(e) && sess.exercises.some(y => y !== e && y.ex === e.ex && did(y))) continue;
+const a = state.acc[e.ex], changed = !!orig && setsOf((orig.exercises || []).find(y => y.slotKey === e.slotKey)) !== setsOf(e);
+const byHand = a && !a.updated && !(changed && !reduced(sess) && !(a.reps > 0) && w && w.w === a.weight); // set by hand, unless this very day was planned with it
+if (a ? byHand || (a.updated && a.updated !== date && (!changed || reduced(sess))) : !changed) continue;
+const ts = sess.ts || 0, later = state.sessions.filter(x => (x.ts || 0) > ts && used(x, e.ex)), olders = state.sessions.filter(x => (x.ts || 0) < ts && used(x, e.ex));
+if (later.some(x => !reduced(x))) continue;
+const older = olders.filter(x => !reduced(x)).pop(); let next = orig && !(reduced(sess) && older) ? nextFrom(sess, e) : null;
+if (!next) {
+next = reduced(sess) ? older && nextFrom(older, older.exercises.find(y => y.ex === e.ex)) : w && w.w > 0 ? Object.assign(rec(w.w, sess, e, w.reps), { updated: orig ? sess.date : older ? older.date : null }) : null;
+if (!next && later.length) continue;
+}
+if (next) state.acc[e.ex] = next; else delete state.acc[e.ex];
+const now = next ? next.weight : null; if (now !== (a ? a.weight : null)) out.push(now != null ? `${e.name}: next time ${now}.` : `${e.name}: pick a new starting weight next time.`);
 }
 return out;
 }
@@ -4209,7 +4232,7 @@ return FOLD_ALL + foldCard('set-maxes', 'Maxes', `<div class="grid3">${LIFTS.map
         <label class="row" style="gap:10px;font-weight:600"><input type="checkbox" id="set-cal" data-setting="autoCalibrate" ${s.autoCalibrate !== false ? 'checked' : ''} style="width:22px;height:22px"> <span class="chk-l">Calibrate maxes from my sets <span class="muted small" style="font-weight:500">(down at once, up slowly)</span></span></label>`, { sum: LIFTS.map(l => `${LIFTNAME[l]} ${state.lifts[l].oneRM}`).join(' · ') })
 + foldCard('set-equip', 'Equipment', `<div class="grid2"><label class="f">Bar weight (lb)<input id="set-bar" type="number" inputmode="decimal" data-setting="barWeight" value="${s.barWeight}"></label><label class="f">Dumbbell step (lb)<select id="set-dbi" data-setting="dbIncrement"><option value="2.5" ${s.dbIncrement == 2.5 ? 'selected' : ''}>2.5</option><option value="5" ${s.dbIncrement == 5 ? 'selected' : ''}>5</option></select></label></div>
         <div class="stack"><span class="tiny">Plates per side</span><div class="chips">${[55, 45, 35, 25, 15, 10, 5, 2.5, 1.25].map(p => `<button data-action="set-plate" data-p="${p}" aria-pressed="${s.plates.includes(p)}">${p}</button>`).join('')}</div></div>
-        <div class="stack"><span class="tiny">Accessory working weights</span><div class="tablewrap"><table>${accKeys.length ? accKeys.map(k => `<tr><td>${esc(E.EX[k] ? E.EX[k].name : k)}</td><td class="num"><span class="acc-in"><input id="acc-${k}" type="number" inputmode="decimal" data-setting="acc:${k}" value="${state.acc[k].weight}" aria-label="${esc(E.EX[k] ? E.EX[k].name : k)} working weight"><span class="small muted">${E.EX[k] && E.EX[k].load === 'db' ? 'lb each' : 'lb'}</span></span></td></tr>`).join('') : '<tr><td class="muted small">These appear once you enter them in a session.</td></tr>'}</table></div></div>`, { closed: true, sum: `${s.barWeight} lb bar · ${s.plates.length} plate sizes` })
+        <div class="stack"><span class="tiny">Accessory working weights</span><div class="tablewrap"><table class="acc-t">${accKeys.length ? accKeys.map(k => `<tr><td>${esc(E.EX[k] ? E.EX[k].name : k)}</td><td class="num"><span class="acc-in"><input id="acc-${k}" type="number" inputmode="decimal" data-setting="acc:${k}" value="${state.acc[k].weight}" aria-label="${esc(E.EX[k] ? E.EX[k].name : k)} working weight"><span class="small muted">${E.EX[k] && E.EX[k].load === 'db' ? 'lb each' : 'lb'}</span></span></td></tr>`).join('') : '<tr><td class="muted small">These appear once you enter them in a session.</td></tr>'}</table></div></div>`, { closed: true, sum: `${s.barWeight} lb bar · ${s.plates.length} plate sizes` })
 + foldCard('set-sched', 'Schedule and rests', `<div class="stack"><span class="tiny">Training days</span><span class="small muted">These days are only a note: the four sessions run in order, whenever you train.</span><div class="chips">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<button data-action="set-day" data-d="${x}" aria-pressed="${s.days.includes(x)}">${x}</button>`).join('')}</div></div>
         <div class="grid3"><label class="f"><span>Main <br>rest (sec)</span><input id="set-r1" type="number" inputmode="numeric" data-setting="restPrimary" value="${s.restPrimary}"></label><label class="f"><span>Second <br>rest (sec)</span><input id="set-r2" type="number" inputmode="numeric" data-setting="restSecondary" value="${s.restSecondary}"></label><label class="f"><span>Accessory <br>rest (sec)</span><input id="set-r3" type="number" inputmode="numeric" data-setting="restAccessory" value="${s.restAccessory}"></label></div>
         <label class="row" style="gap:10px;font-weight:600"><input type="checkbox" id="set-peak" data-setting="includePeak" ${s.includePeak === true ? 'checked' : ''} style="width:22px;height:22px"> <span class="chk-l">Include the Peak &amp; Test block</span></label>
@@ -4244,6 +4267,14 @@ state.program.fatigueBase = {}; state.program.calibDrops = {}; // a replay from 
 for (const l of LIFTS) state.lifts[l].floorRM = state.lifts[l].oneRM;
 E.markReplayBase(state);
 }
+function rebaseAccessory(k) {
+const s = state.current; if (!s || s.phase === 'edit') return false;
+const e = s.exercises.find(x => x.ex === k && !x.lift); if (!e) return false;
+const f = planNow(s).find(x => x.slotKey === e.slotKey && x.ex === k), y = f && f.sets[0]; if (!y) return false;
+const open = e.sets.filter(x => !x.done && !x.manualW); for (const x of open) { x.w = y.w; x.reps = y.reps; x.actualW = null; }
+if (open.length === e.sets.length) { e.repRange = f.repRange; e.needsWeight = !!f.needsWeight; e.note = f.note || null; }
+return e.sets.some(x => x.done);
+}
 function applySetting(key, val) {
 const s = state.settings;
 const n = val === '' || val == null ? NaN : Number(val);
@@ -4262,8 +4293,8 @@ else if (key === 'tmPct') { if ([0.85, 0.875, 0.9, 0.925].includes(n)) { state.u
 else if (key === 'autoCalibrate') { s.autoCalibrate = !!val; if (val) { state.undo = null; markCalibBase(); } }
 else if (key.startsWith('acc:')) { const k = key.split(':')[1]; if (!Object.prototype.hasOwnProperty.call(E.EX, k)) return;
 if (!(n >= 0 && n <= 2000)) { if (Number.isFinite(n)) toast('A weight from 0 to 2000 lb'); return 'reset'; } // said, and the field shows what was kept (A19 C1P7-03)
-if (n === 0) { state.undo = null; delete state.acc[k]; toast(`${E.EX[k].name} cleared: its next session asks for a starting weight`); save(); return 'reset'; } // 0 is no weight: kept, every set asked whether 0 was a typo
-state.undo = null; state.acc[k] = { weight: n, updated: null }; } // the Undo snapshot holds the accessory weights too
+if (n === 0) { state.undo = null; delete state.acc[k]; const done = rebaseAccessory(k); toast(`${E.EX[k].name} cleared: ${done ? 'the sets you did today set it again when you save' : 'its next session asks for a starting weight'}`); save(); return 'reset'; } // 0 is no weight: kept, every set asked whether 0 was a typo
+state.undo = null; state.acc[k] = { weight: n, updated: null }; rebaseAccessory(k); } // the Undo snapshot holds the accessory weights too
 else if (key === 'includePeak') s.includePeak = !!val;
 else if (key === 'warmupSets') s.warmupSets = !!val;
 else if (key === 'notify') { if (val) enableNotify(); else { s.notify = false; postSw({ type: 'rest-cancel' }); } }
@@ -4470,7 +4501,7 @@ case 'max-apply': if (ui.pendingMax) { const pm = ui.pendingMax; ui.pendingMax =
 case 'max-cancel': ui.pendingMax = null; render(); break;
 case 'delete-session': { if (state.current) { toast('Finish or discard the open session first'); break; } if (!d.sure) { ui.confirmDel = d.id; render(); break; } ui.confirmDel = null; const i = state.sessions.findIndex(s => s.id === d.id); if (i >= 0) { const s = state.sessions[i]; const inWeek = sessionsOfWeek().some(x => x.id === s.id); snapshot(`Deleted ${s.dayName} (${fmtDate(s.date)})`, { restoreSession: s }); state.sessions.splice(i, 1); Store.deleteSession(d.id);
 if (!s.skipped && inBlock(s) && (s.ts || 0) > (state.program.calibBaseTs || 0)) { const lines = [`${s.dayName} (${fmtDate(s.date)}) deleted.`].concat(recalibrateBlock(inWeek ? 'This week\'s review will leave it out.' : null)); lines.forEach(addLog); state.lastReport = { title: 'Session deleted', lines, sessionId: null }; }
-const acc = s.skipped ? [] : reAccessories(s, false); if (acc.length) { acc.forEach(addLog); if (state.lastReport && state.lastReport.title === 'Session deleted') state.lastReport.lines = state.lastReport.lines.concat(acc); else state.lastReport = { title: 'Session deleted', lines: acc, sessionId: null }; }
+const acc = s.skipped ? [] : reAccessories(s); if (acc.length) { acc.forEach(addLog); if (state.lastReport && state.lastReport.title === 'Session deleted') state.lastReport.lines = state.lastReport.lines.concat(acc); else state.lastReport = { title: 'Session deleted', lines: acc, sessionId: null }; }
 save(); render(); toast(state.undo ? 'Deleted. Undo is at the top of History.' : 'Deleted. Storage is full, so this cannot be undone.'); } break; } // a save that only fits without the Undo copy drops it (Store.saveLocal)
 }
 });
@@ -4507,6 +4538,7 @@ return `<div class="card"><h3>Replace this phone's data?</h3>
 function applyRestore(fresh, fromAside) { // fromAside: this phone's own copy, not a backup: its session stays and it has not been backed up
 ui.pendingRestore = null;
 if (!fromAside) { fresh.lastBackupAt = Date.now(); fresh.lastBackupKind = 'restore'; }
+let may = false; try { may = 'Notification' in window && Notification.permission === 'granted'; } catch (e) { /* no notifications here */ } if (!may) fresh.settings.notify = false;
 try {
 const oldIds = state.sessions.map(x => x.id), prev = state;
 if (!fromAside) fresh.current = null;
@@ -4554,9 +4586,13 @@ document.addEventListener('focusin', (ev) => { const t = ev.target; fieldIn = t 
 function askedAlready(t) { const sh = ui.sheet; return !!(sh && sh.kind === 'check' && sh.odd && sh.ei === Number(t.dataset.ei) && sh.si === Number(t.dataset.si) && sh.odd.field === t.dataset.set && String(sh.odd.typed) === t.value); }
 function commitSet(t) { // what a change event on a set field does
 delete t.dataset.recheck; clearTimeout(typeTimer); pendingType = null; if (fieldIn && fieldIn.el === t) fieldIn.v = t.value;
+const own = t.kept === t.value; t.kept = null; if (own) return;
 if (t.validity && t.validity.badInput) { toast('Use digits and one decimal point'); return; }
 if (askedAlready(t)) return;
-setField(Number(t.dataset.ei), Number(t.dataset.si), t.dataset.set, t.value);
+const ei = Number(t.dataset.ei), si = Number(t.dataset.si), isW = t.dataset.set === 'w'; setField(ei, si, t.dataset.set, t.value);
+const e = state.current && state.current.exercises[ei], x = e && e.sets[si]; if (!x || !t.isConnected || (ui.sheet && ui.sheet.kind === 'check')) return;
+const v = isW ? (x.actualW != null ? x.actualW : x.w) : x.actualReps, kept = v == null ? '' : String(v); if (t.value === kept) return;
+t.value = t.kept = kept; if (fieldIn && fieldIn.el === t) fieldIn.v = kept; if (isW) plateNote(ei, si, e, v);
 }
 let settingIn = null;
 document.addEventListener('focusin', (ev) => { const t = ev.target; settingIn = t && t.tagName === 'INPUT' && t.type !== 'checkbox' && t.dataset && t.dataset.setting ? { el: t, v: t.value } : null; });
@@ -4696,6 +4732,7 @@ const t = ev.target;
 if (t.dataset.draft && t.type !== 'checkbox') draft()[t.dataset.draft] = t.value;
 if (t.dataset.calc) { const [l, k] = t.dataset.calc.split(':'); const dr = draft(); dr.calc[l] = dr.calc[l] || {}; dr.calc[l][k] = t.value; }
 if (t.dataset.set && state.current) {
+t.kept = null;
 if (t.validity && t.validity.badInput) return;
 const at = { ei: Number(t.dataset.ei), si: Number(t.dataset.si), which: t.dataset.set };
 if (pendingType && (pendingType.ei !== at.ei || pendingType.si !== at.si || pendingType.which !== at.which)) applyPendingType(); // another field still waiting for its pause is saved first, not replaced (C2P2-01)
