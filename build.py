@@ -175,6 +175,7 @@ index = (
     '<link rel="apple-touch-icon" href="./icon-180.png">\n'
     '<link rel="icon" href="./icon-192.png">\n'
     '<meta name="readyset-build" content="__BUILD__">\n'
+    '<meta name="readyset-built" content="__BUILT__">\n'
     + head_common +
     '</head>\n<body>\n' + body + scripts + sw_reg + '</body>\n</html>\n'
 )
@@ -357,7 +358,17 @@ icons = {s: keep_icon(os.path.join(DIST, f'icon-{s}.png'), png(s)) for s in (180
 # id is what makes the worker fetch its assets again). An unchanged build keeps its id, so phones
 # only reload for real changes.
 build_id = hashlib.sha256((index + SW_TEMPLATE + manifest).encode('utf-8') + b''.join(icons[s] for s in sorted(icons))).hexdigest()[:12]
-index = index.replace('__BUILD__', build_id)
+# The day this id was first built, for the answer of "Check for updates". It is no part of the id, and a rebuild that
+# gives the same id keeps the day it has: a date alone must never reload the phones or change a file.
+import datetime, re as _re
+def built_on(path):
+    try:
+        old = open(path, encoding='utf-8').read()
+    except OSError:
+        old = ''
+    m = _re.search(r'<meta name="readyset-build" content="([^"]*)">\n<meta name="readyset-built" content="(\d{4}-\d\d-\d\d)">', old)
+    return m.group(2) if m and m.group(1) == build_id else datetime.date.today().isoformat()
+index = index.replace('__BUILD__', build_id).replace('__BUILT__', built_on(os.path.join(DIST, 'index.html')))
 
 # Self-checks, before anything is written: a build that fails one leaves the last good files in
 # place (a page whose scripts the CSP blocks is a blank app on the phone). Explicit checks, not
@@ -366,7 +377,6 @@ def check(ok, why):
     if not ok:
         raise SystemExit('build check failed: ' + why)
 # Every inline script must hash to a value in its CSP, byte for byte.
-import re as _re
 _html = index.encode('utf-8')
 _csp = _re.search(rb'Content-Security-Policy" content="([^"]*)"', _html).group(1).decode()
 check(len(_re.findall(rb'<script[\s>]', _html)) == len(_re.findall(rb'<script>', _html)), 'a script tag with attributes: the CSP allows only hashed inline scripts')

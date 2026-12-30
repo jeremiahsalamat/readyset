@@ -2659,7 +2659,7 @@
       case 'undo-dismiss': state.undo = null; save(); render(); break;
       case 'offer-dismiss': state.backupOffer = false; save(); render(); break;
       case 'apply-update': applyUpdateIfSafe(true); break;
-      case 'check-update': { lastUpdateCheck = 0; checkForUpdate(true).then(r => { if (r === 'latest') toast(`You have the latest version (build ${BUILD.slice(0, 7)})`); else if (r === 'guarded') toast('An update is waiting: close the app fully and reopen it'); else if (r === 'failed') toast('Could not reach the server. Try again with a connection'); }); break; }
+      case 'check-update': { lastUpdateCheck = 0; checkForUpdate(true).then(r => { if (r === 'latest') toast(`You have the latest version (build ${BUILD.slice(0, 7)}${BUILT ? ` from ${fmtDate(BUILT)}, ${BUILT.slice(0, 4)}` : ''})`); else if (r === 'guarded') toast('An update is waiting: close the app fully and reopen it'); else if (r === 'failed') toast('Could not reach the server. Try again with a connection'); }); break; }
       case 'deload-now-confirm': if (state.current) { toast('Finish or discard the open session first'); break; } ui.confirm = 'deload'; render(); break;
       case 'rest-now-confirm': if (state.current) { toast('Finish or discard the open session first'); break; } ui.confirm = 'rest'; render(); break;
       case 'deload-now': { if (state.current) { toast('Finish or discard the open session first'); break; } const easy = !E.BLOCKS[state.program.blockIdx].deload; /* Peak: an easy week stands in, and is named as one (A19 C1P7-02) */ snapshot(easy ? 'Easy week inserted' : 'Deload started early'); const ok = E.startDeloadNow(state); ui.confirm = null; ui.checkin = null; if (ok) addLog(easy ? 'Easy week inserted: Peak has no deload week.' : 'Deload started early.'); else { state.undo = null; toast('Already in a light week'); } save(); render(); break; }
@@ -2985,6 +2985,8 @@
   // lives in storage). The reload waits for a safe moment: not while typing, and not mid-session
   // unless you tap the banner.
   const BUILD = ((document.querySelector('meta[name="readyset-build"]') || {}).content || '').trim();
+  // The day it was built (build.py), only for the answer of "Check for updates".
+  const BUILT = (/^\d{4}-\d\d-\d\d$/.exec((document.querySelector('meta[name="readyset-built"]') || {}).content || '') || [''])[0];
   let lastUpdateCheck = 0, reloading = false;
   // Resolves to 'latest' | 'update' | 'guarded' | 'failed' | 'off' | 'throttled'.
   function checkForUpdate(force) {

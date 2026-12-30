@@ -22,7 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2026-12-30 with build `c240387b0b58` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2026-12-30 with build `9dcf41aa90ce` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -30,8 +30,8 @@ into either.
 
 ## Status
 
-- 2026-12-30: all six test suites pass (70,485 / 353 / 1,608 / 1,608 / 64 / 155); page 458,547 B, gzip about 134,300 B
-  (budget 450 KB / 135 KB: about 2 KB is left); build `c240387b0b58`, committed and pushed on 2026-12-30 on the owner's go-ahead: on GitHub Pages and on the
+- 2026-12-30: all six test suites pass (70,485 / 353 / 1,613 / 1,613 / 64 / 156); page 458,740 B, gzip about 134,400 B
+  (budget 450 KB / 135 KB: about 1 KB is left); build `9dcf41aa90ce`, committed and pushed on 2026-12-30 on the owner's go-ahead: on GitHub Pages and on the
   claude.ai copy.
 - Changes of 2026-12-30 (owner's request: up to five cycles of bug fixing and optimizing, no new features; no audit report; two
   independent reviewers by agent, each also reviewing the fixes to its findings; every finding reproduced before it was fixed; tests named OT
@@ -51,6 +51,7 @@ into either.
     day has no note about a weight it does not use; swapping an exercise ends its typo check.
   - Also: a pinned bar position follows "Your squat"; a restore on a new install leaves rest alerts off until they are allowed; what a rating does is said
     as it is in light and test weeks; the accessories' earned set reads "+1 set each"; two small alignments.
+  - **Check for updates** says when the build was made as well as which it is ("build 9dcf41a from Dec 30, 2026"), at the owner's request.
   - Checked and sound: random use of every control and field, Undo, reload, block replay, previews and post-screen arrows (about 150 walks);
     1.9 million planned sessions against the released engine (only the changes above, none asking for more work); the simulator over 24 seeds,
     both ways of modelling strength (gain and fatigue equal); overflow at 320 to 402 px, contrast in both themes, speed at 640 sessions (every tab under 21 ms).
@@ -279,7 +280,8 @@ Pages rebuilds in about a minute. The installed app checks `version.txt` every t
 the front and reloads itself when a new build is there (immediately when idle; mid-session a bar
 offers it, and it installs when the session ends or on a tap); all data lives in storage and survives the reload. Each build carries a
 content hash of the page, worker, manifest and icons (`meta readyset-build`, `docs/version.txt`,
-the service-worker cache name), so an unchanged build never triggers a reload. Never ask the owner to delete and re-add the icon: that
+the service-worker cache name), so an unchanged build never triggers a reload. Beside it stands the day that build was first made
+(`meta readyset-built`, shown by Check for updates): it is no part of the hash, and a rebuild that gives the same id keeps it. Never ask the owner to delete and re-add the icon: that
 deletes the data.
 
 If an update breaks the app, go back to the last good build:

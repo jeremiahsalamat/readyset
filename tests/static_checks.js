@@ -278,6 +278,7 @@ if (has('docs/index.html') && has('docs/manifest.webmanifest') && has('readyset.
   expect(idx.includes('<title>ReadySet</title>') && idx.includes('apple-mobile-web-app-title" content="ReadySet"'), 'built page title and home-screen name');
   const m = /<meta name="readyset-build" content="([a-f0-9]{12})">/.exec(idx);
   expect(!!m && ver.trim() === m[1] && /^[a-f0-9]+\n$/.test(ver) && sw.startsWith(`const BUILD = '${m && m[1]}';`), 'build id: meta tag, version.txt (bare hex) and worker agree');
+  const dm = /<meta name="readyset-built" content="(\d{4}-\d\d-\d\d)">/.exec(idx); expect(!!dm && !isNaN(Date.parse(dm[1])) && !sw.includes(dm[1]) && ver.trim() === ver.trim().slice(0, 12), 'build date: a real date in the page, and in nothing that tells a phone there is an update', dm && dm[1]);
   expect(idx.trimEnd().endsWith('</html>'), 'page ends in </html> (the worker checks it)');
   expect(!/position:\s*fixed/.test(idx), 'built page has no position: fixed');
   const inline = [...idx.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);

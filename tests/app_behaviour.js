@@ -340,6 +340,7 @@ class Page {
     this.toasts = []; this.errors = []; this.focusLog = []; this.writes = []; this.storageEvents = 0; this.downloads = []; this.blobUrls = 0;
     this.doc = new Document(this);
     if (o.build) { const m = new Element(this.doc, 'meta'); m.setAttribute('name', 'readyset-build'); m.setAttribute('content', o.build); this.doc.head.appendChild(m); }
+    if (o.built != null) { const m = new Element(this.doc, 'meta'); m.setAttribute('name', 'readyset-built'); m.setAttribute('content', o.built); this.doc.head.appendChild(m); }
     this.doc.body.innerHTML = BODY;
     this.winL = new Listeners();
     const win = {
@@ -5006,6 +5007,12 @@ test('AR: accessory weights, from the review of those fixes: by hand between set
   { const { w, p } = await arOpen({ acc: { leg_curl: { weight: 80, updated: null } } }); await start(p, 'green'); await finish(p, 2); await arEdit(p, last(w)); await lift(w, p, 15); await p.click('[data-action="edit-save"]'); expect(arAcc(w).weight === 85, 'a day planned with a weight set by hand, its sets ticked later in the editor: as live', arAcc(w)); }
   { const { w, p } = await arOpen({ program: { week: 5 }, acc: { leg_curl: { weight: 120, updated: null } } }); await start(p, 'green'); await lift(w, p, 12); await finish(p, 2); const light = last(w); for (let d = 1; d < 4; d++) await skipDay(p); await start(p, 'green'); await lift(w, p, 15); await finish(p, 2); const full = last(w); expect(w.stored().sessions.find(s => s.id === light).isDeload && arAcc(w).weight === 125, 'the fixture: a deload day, then a full day that earned 125', arAcc(w));
     const del = async (id) => { await p.click('#tabbar [data-view="history"]'); await openRow(p, id); await p.click(`[data-action="delete-session"][data-id="${id}"]`); await p.click(`[data-action="delete-session"][data-id="${id}"][data-sure="1"]`); }; await del(full); expect(arAcc(w) && arAcc(w).weight === 120, 'the full day deleted: 120 again', arAcc(w)); await del(light); expect(arAcc(w) && arAcc(w).weight === 120, 'and the deload day deleted too: still 120', arAcc(w)); }
+});
+test('Check for updates names the build and the day it was built', async () => {
+  const fetch = (u) => Promise.resolve({ ok: true, text: () => Promise.resolve(u.includes('version.txt') ? 'aaaaaa000001\n' : '') });
+  for (const [built, said] of [['2026-12-30', 'You have the latest version (build aaaaaa0 from Dec 30, 2026)'], ['2027-01-01', 'You have the latest version (build aaaaaa0 from Jan 1, 2027)'], ['soon', 'You have the latest version (build aaaaaa0)'], [null, 'You have the latest version (build aaaaaa0)']]) {
+    const w = new World(); seed(w, { blockIdx: 0, week: 1, dayIdx: 0, macroPos: 0 }); const p = await w.tab('A', { build: 'aaaaaa000001', built, protocol: 'http:', fetch }).open(); await p.click('#tabbar [data-view="settings"]'); await p.click('[data-action="check-update"]'); await w.advance(100);
+    expect(p.toasted(said), `built ${built}`, p.toasts.slice(-2)); }
 });
 process.on('unhandledRejection', (e) => { fails++; checks++; console.log('FAIL', current + ': unhandled rejection', e && e.stack); });
 // A test whose promise never settles empties the event loop: node then exits 0 with the later tests never run (C1P5-04).
