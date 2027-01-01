@@ -16,8 +16,8 @@ def read(name):
     with open(os.path.join(SRC, name), encoding='utf-8', newline='') as f:
         return f.read().replace('\r\n', '\n')
 
-# What ships leaves out the sources' full-line comments, indentation and blank lines (about 18% of
-# the page, a fifth of its gzip): src/ keeps them for reading. Nothing else changes, so a line that
+# What ships leaves out the sources' comments, indentation and blank lines (about a quarter of
+# the text, a third of its gzip): src/ keeps them for reading. Nothing else changes, so a line that
 # starts inside a template literal or a string (whose spaces are text) is kept exactly as written.
 # The scan below knows JS strings, templates with ${} nesting, comments and regex literals; when it
 # cannot follow a file it stops the build rather than guess. tests/static_checks.js parses each
@@ -74,7 +74,7 @@ def strip_js(src, name):
             if c == '`': stack.append('tpl'); j += 1; continue
             if c == '/':
                 nx = line[j + 1:j + 2]
-                if nx == '/': j = L; break
+                if nx == '/': out[-1] = line[:j].rstrip(); break  # a comment after code goes too; the line's end stays, so nothing joins
                 if nx == '*': in_block, j = True, j + 2; continue
                 if last in ENDS_EXPR: last, j = 'op', j + 1; continue
                 k, cls = j + 1, False

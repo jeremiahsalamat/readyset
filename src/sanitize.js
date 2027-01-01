@@ -271,7 +271,7 @@
       }
     } else if (s.autoCalibrate === false) d.ratio = {}; // calibration off: nothing is read from the sets, the ratios included
     else { try { E.seedRatios(d); } catch (e) { d.ratio = {}; } }
-    d.log = (Array.isArray(get(raw, 'log')) ? get(raw, 'log') : []).slice(0, 300).filter(isObj).map(l => ({ date: dateStr(get(l, 'date'), '2000-01-01'), msg: str(get(l, 'msg'), 300) })).filter(l => l.msg);
+    d.log = (Array.isArray(get(raw, 'log')) ? get(raw, 'log') : []).slice(0, 300).filter(isObj).map(l => ({ date: dateStr(get(l, 'date'), '2000-01-01'), msg: str(get(l, 'msg'), 400) })).filter(l => l.msg);
     const LR = get(raw, 'lastReport');
     const liftName = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
     d.lastReport = isObj(LR) && Array.isArray(get(LR, 'lines')) ? { title: str(get(LR, 'title'), 100, 'Update') || 'Update', lines: get(LR, 'lines').slice(0, 30).map(l => str(l, 300)).filter(Boolean), sessionId: idStr(get(LR, 'sessionId'), null) } : null;

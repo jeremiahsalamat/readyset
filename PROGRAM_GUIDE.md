@@ -225,7 +225,8 @@ before the next session, or the first one ever, asks one overall soreness questi
 | under 35 red | Light session recommended (Build: half the sets at 90% load; Strength: 70% / 70%; Peak: half the sets at 80%), or rest and keep the session for next time | The book's light-session recipe (pp.148-149). Light beats a day off for both fatigue and fitness (p.179) |
 
 Where the plan is already at two sets an exercise (a low dial, a deficit) a light day or a deload takes no set off, so it asks for no
-more reps in all than the training day it lightens: the load is what comes down.
+more reps in all than the training day it lightens: the load is what comes down. Nor does a deload or an easy week have more
+accessory sets than a training day at the same volume dial: one of each at -2, where until 2027-01-01 it had two.
 
 A second red check-in in one week switches the rest of that week to light sessions. That is the
 book's rule for a week that goes wrong: "Use Extra Light Sessions, not Deloads" (p.160).
@@ -239,7 +240,7 @@ watching the trend rather than any single number (Saw et al. 2016).
 
 **Coming back after a gap.** If a week or more passes without a session, the Today tab offers the
 layoff rule before you train: 7-13 days off, the current week repeats 5% lighter with earned sets
-cleared; 14-20 days, the block restarts at week 1 with the maxes 2.5% lower and the first week 2.5%
+cleared (a lift flagged twice comes back with one flag, as after an early deload, so the same bad weeks do not ask for a deload again); 14-20 days, the block restarts at week 1 with the maxes 2.5% lower and the first week 2.5%
 lighter; 21-41 days, the block restarts at week 1 (from Peak, the last Strength block) with the maxes
 5% lower and the first week 5% lighter; six weeks or more, the macro restarts at Build week 1 with
 the maxes 10% lower (sets this easy read them back slowly, so raise them by hand if the weights feel
@@ -327,7 +328,9 @@ the fatigue stop, the floor, calibration, the History detail and the weekly revi
 - It re-runs from scratch on any edit: tick, untick, an RPE changed later, a rep count or weight
   corrected. Picking an RPE on a set you have not ticked yet ticks it.
 - A weight you type into an undone set yourself is left alone; the note then gives the weight the
-  correction aims at, so you can choose.
+  correction aims at, so you can choose. It carries to the later sets you have not typed into: with one weight
+  typed on set 1 and another on set 2, sets 3 and 4 follow set 2. Sets the fatigue stop took off keep it too, if
+  they come back because its reading was corrected (not after a reload in between).
 - The note under the exercise says what the sets read, not only what the weight did: sets clearly
   easier than planned that cannot go up (the next plate step would pass the cap, or the session is a
   light or Peak one) read "Easier than planned: the weight stays", not "On target", and sets clearly harder than planned that your
@@ -637,7 +640,8 @@ tapering is consistent that what clears fatigue is the cut in sets, and what kee
 staying up (Bosquet et al. 2007, in mostly endurance athletes; strength reviews say the same). In simulation it
 was worth 0.1 to 0.3 of a point of strength over 76 weeks at the same fatigue, and as much in half the time in a deficit. The book
 is blunt that "if your deload is tough, you're not dropping the fatigue you should be" (p.174).
-Sessions in a deload week never count toward reviews or max calibration.
+Sessions in a deload week never count toward reviews or max calibration. With calibration off, a load cut the weekly review made
+stays in the deload, so it is never heavier than the week it relieves.
 
 **The deload you may skip.** The deloads come by the calendar: five light weeks in nineteen without the Peak
 block, two of them back to back at the end of the macro, whether or not there is fatigue to clear. When there
@@ -794,7 +798,7 @@ earned before the deficit are not brought back mid-block either: they are earned
 next run of each block starts from what was learned fed. If the volume dial stepped down during the
 cut it stays down until a clean, fed Build block earns it back; the log says so when you change the
 setting, and you can raise it by hand on the Program tab once you feel recovered. (None of this
-applies if the deficit was switched on and off again with nothing trained in it, or in a block's own deload, where there is
+applies if the deficit was switched on and off again with no training day of the block in it (the easy week before the block is none), or in a block's own deload, where there is
 nothing to ease. In an easy week or an early deload the wait starts when the block picks up again.)
 
 Planning around it: the Program tab says what the setting means for the block you are in. Build in

@@ -1001,7 +1001,7 @@
   // General undo: snapshot everything a program-level action can change (position, maxes, learned
   // set counts, the report and log) before the action, and offer one Undo until the next session.
   function snapshot(label, extra) {
-    state.undo = Object.assign({ label, snap: JSON.stringify({ program: state.program, lifts: state.lifts, learned: state.learned, ratio: state.ratio || {}, acc: state.acc, lastReport: state.lastReport || null, logLen: state.log.length, logHead: state.log[0] || null, tmPct: state.settings.tmPct }) }, extra || {});
+    state.undo = Object.assign({ label, snap: JSON.stringify({ program: state.program, lifts: state.lifts, learned: state.learned, ratio: state.ratio || {}, acc: state.acc, lastReport: state.lastReport || null, logLen: state.log.length, logHead: state.log.length ? state.log.slice(0, 4) : null, tmPct: state.settings.tmPct }) }, extra || {});
   }
   function undoLast() {
     const u = state.undo; if (!u) { render(); toast('Nothing to undo: a later change replaced it'); return; } // a bar a typed max cleared stays drawn until now (C1P7-02)
@@ -1013,25 +1013,28 @@
     state.program = clean.program; state.lifts = clean.lifts; state.learned = clean.learned; state.lastReport = clean.lastReport;
     if (snap.acc) state.acc = clean.acc;
     if (snap.ratio) state.ratio = clean.ratio; // what the undone action taught a variation's ratio goes with it (a snapshot from before ratios existed leaves them)
-    // New lines go on top, so everything above the entry that was on top at the snapshot is the action's.
-    const h = snap.logHead, hi = h ? state.log.findIndex(x => x && x.date === h.date && x.msg === h.msg) : -1;
+    // New lines go on top, so everything above the entry that was on top at the snapshot is the action's. Looked for no higher than
+    // it can now be, and as a run of four (a full log of 200 lines does not grow): two edits on one day end with the same line, and the
+    // second one's was taken for the first's.
+    const h = [].concat(snap.logHead || []), hi = h.length ? state.log.findIndex((x, i) => !(i < state.log.length - snap.logLen) && h.every((y, k) => { const z = state.log[i + k]; return z && z.date === y.date && z.msg === y.msg; })) : -1;
     if (hi >= 0) state.log.splice(0, hi);
-    else if (h === null) state.log.length = 0;
+    else if (snap.logHead === null) state.log.length = 0;
     else { const logLen = Number.isFinite(snap.logLen) ? Math.max(0, snap.logLen) : state.log.length; state.log.splice(0, Math.max(0, state.log.length - logLen)); }
     let gone = null; // the edited version an Undo of an edit takes away
     if (u.removeSessionId) { const i = state.sessions.findIndex(x => x.id === u.removeSessionId); if (i >= 0) { gone = state.sessions[i]; state.sessions.splice(i, 1); Store.deleteSession(u.removeSessionId); } }
     if (u.restoreSession) { state.sessions.push(u.restoreSession); state.sessions.sort((a, b) => (a.ts || 0) - (b.ts || 0)); if (state.deletedIds) state.deletedIds = window.AppCore.noteLive(state.deletedIds, u.restoreSession.id); Store.pushSession(u.restoreSession); }
     // A delete or an edit re-read the block's other sessions; read them again as they are now, so
-    // their per-session records match the maxes that are back.
+    // their per-session records match the maxes that are back. Those stay as the snapshot has them: sessions read by an older
+    // version read differently now, and an Undo moved the maxes without a word.
     const rs = u.restoreSession;
-    if (rs && (readForMaxes(rs) || readForMaxes(gone))) recalibrateBlock(null);
+    if (rs && (readForMaxes(rs) || readForMaxes(gone))) { const k = JSON.stringify([state.lifts, state.program, state.ratio]); recalibrateBlock(null); [state.lifts, state.program, state.ratio] = JSON.parse(k); }
     state.undo = null;
     save(); render(); toast(`Undone: ${u.label}`);
   }
   function renderUndo() { return state.undo ? `<div class="callout warn row between"><span>${esc(state.undo.label)}.</span><span class="row nowrap" style="gap:6px"><button class="btn sm" data-action="undo">Undo</button><button class="btn sm quiet icon" data-action="undo-dismiss" aria-label="Dismiss the Undo">✕</button></span></div>` : ''; }
   function skipSession() {
     const P = state.program, pos = E.positionLabel(state);
-    const s = { id: 's_' + Date.now(), ts: Date.now(), date: todayISO(), skipped: true, dayId: pos.day.id, dayName: pos.day.name, mesoCount: P.mesoCount, blockIdx: P.blockIdx, dayIdx: P.dayIdx, week: P.week, isRest: pos.isRest, isDeload: pos.isDeload, exercises: [] };
+    const s = { id: 's_' + Date.now(), ts: Date.now(), date: todayISO(), skipped: true, dayId: pos.day.id, dayName: pos.day.name, mesoCount: P.mesoCount, blockIdx: P.blockIdx, dayIdx: P.dayIdx, week: P.week, isRest: pos.isRest, isDeload: pos.isDeload, isTest: pos.isTest, exercises: [] };
     snapshot(`Skipped ${pos.day.name}`, { removeSessionId: s.id });
     state.sessions.push(s); Store.pushSession(s);
     addLog(`Skipped ${pos.day.name}.`);
@@ -1206,11 +1209,12 @@
       if (!x.done) { x.manualW = v != null && (!!x.manualW || v !== shown); delete x.carriedFrom; if (e.needsWeight && v != null) e.needsWeight = false; }
       // On leaving the field (not while typing) a working weight carries to the later undone work
       // sets you have not typed into yourself. They remember where it came from, so editing this set
-      // again, ticked or not, updates them too, and clearing it releases them. Warm-ups and test
+      // again, ticked or not, updates them too, and clearing it releases them. A weight typed on a later undone set takes them over; the
+      // record of a ticked set corrected does not: it says what was lifted, not what comes next. Warm-ups and test
       // attempts change one at a time.
       if (!fromTyping && x.kind === 'work') e.sets.forEach((y, j) => {
         if (j <= si || y.done || y.kind !== 'work') return;
-        if (x.done ? y.carriedFrom === si : (!y.manualW || y.carriedFrom === si)) { y.actualW = v; y.manualW = v != null && (v !== y.w || (!x.done && !!x.manualW)); if (y.manualW) y.carriedFrom = si; else delete y.carriedFrom; if (v != null && x.okW === v) y.okW = v; } // a weight you confirmed is not asked about again on every set; the plan's own number typed over a corrected one is yours too, and carries (A18 C1P5-01)
+        if (y.carriedFrom === si || !x.done && (!y.manualW || v != null && y.carriedFrom != null && y.carriedFrom < si)) { y.actualW = v; y.manualW = v != null && (v !== y.w || (!x.done && !!x.manualW)); if (y.manualW) y.carriedFrom = si; else delete y.carriedFrom; if (v != null && x.okW === v) y.okW = v; } // a weight you confirmed is not asked about again on every set; the plan's own number typed over a corrected one is yours too, and carries (A18 C1P5-01)
       });
     } else { x.actualReps = v; delete x.autoReps; }
     // A field edit re-aims the remaining sets but never cuts them: the fatigue stop waits for a
@@ -1374,7 +1378,7 @@
     let removed = 0;
     if (r && r.stop && !e.autoStopped && !typing && !noCut) {
       const keep = e.sets.filter(x => x.done || x.kind !== 'work'); removed = e.sets.length - keep.length;
-      if (removed > 0) { e.autoStopped = true; e.autoCut = removed; e.cut = (e.cut || 0) + removed; e.sets = keep; }
+      if (removed > 0) { e.autoStopped = true; e.autoCut = removed; e.cut = (e.cut || 0) + removed; cutOff.set(e, e.sets.filter(x => !keep.includes(x)).map(y => ({ y, from: e.sets[y.carriedFrom] }))); e.sets = keep; }
     }
     e.adjNote = adjNoteFor(e, r, target, evidence, missedAny, up);
     if (removed > 0) { if (!quiet) toast(`${e.name}: fatigue stop, remaining sets cut`); return removed; }
@@ -1427,7 +1431,9 @@
         if (ui.lastDeleted && ui.lastDeleted.ei === ei) ui.lastDeleted = null;
         if (ui.sheet && ui.sheet.ei === ei) { ui.sheet = null; renderSheet(); }
       }
+      const off = cutOff.get(e); cutOff.delete(e); // a changed max is no corrected reading: sets it brings back take the aim, as Restore's do, not the typed weight that was too hard
       recalcExercise(ei, true, false, true); // re-aimed (and cut sets put back if the stop no longer holds), never cut: the fatigue stop waits for the next set you log, not a Settings change
+      if (off && e.autoCut > 0) cutOff.set(e, off);
     }
     relabelRest(); // cut sets that came back name their exercise again (A15-R3-03)
     if (n) toast(why || 'Remaining sets rebased to the new max');
@@ -1482,10 +1488,18 @@
     const x = f && f.sets.find(y => y.kind === 'work');
     return x ? { w: e.plannedW != null && !fresh ? e.plannedW : x.w, reps: x.reps, pct: x.pct } : null;
   }
+  // count: the stop's own sets, taken back because its reading was corrected. One whose weight you typed comes back as typed, at the
+  // weight the set it was carried from has now; not once that set is deleted (deleteSet releases the sets that carry it). cutOff holds
+  // each exercise's until a reload.
+  const cutOff = new WeakMap();
   function putBackCut(e, count) {
     const n = Math.min(e.cut || 0, count != null ? count : e.cut || 0); if (!(n > 0)) return;
-    const last = e.sets.filter(x => x.kind === 'work').slice(-1)[0] || cutPlan(e);
-    for (let i = 0; i < n; i++) e.sets.push({ w: last ? last.w : e.plannedW, reps: last ? last.reps : 5, pct: last ? last.pct : null, kind: 'work', rpeTarget: e.rpeTarget, done: false, actualReps: null, rpe: null, actualW: null });
+    const last = e.sets.filter(x => x.kind === 'work').slice(-1)[0] || cutPlan(e), c = count && cutOff.get(e), kept = c && c.length === n ? c : [];
+    for (let i = 0; i < n; i++) {
+      const k = kept[i], at = k && k.from ? e.sets.indexOf(k.from) : -1, y = k && k.y.manualW && (!k.from || at >= 0) ? k.y : null;
+      if (y && k.from) { y.carriedFrom = at; const v = k.from.actualW; if (v !== y.actualW) { y.actualW = v; y.manualW = v != null && v !== y.w; if (!y.manualW) delete y.carriedFrom; } } // as setField carries it: the plan's own number is the plan's again
+      e.sets.push(y || { w: last ? last.w : e.plannedW, reps: last ? last.reps : 5, pct: last ? last.pct : null, kind: 'work', rpeTarget: e.rpeTarget, done: false, actualReps: null, rpe: null, actualW: null });
+    }
     e.cut = (e.cut || 0) - n; retarget(e);
   }
   // Effort is expected to climb from set to set (engine: TUNE.sustain), and each work set carries the rise it is read
@@ -2687,7 +2701,7 @@
       case 'delete-cancel': ui.confirmDel = null; render(); break;
       case 'max-apply': if (ui.pendingMax) { const pm = ui.pendingMax; ui.pendingMax = { l: pm.l, v: pm.v, ok: true }; applySetting('1rm:' + pm.l, pm.v); ui.pendingMax = null; render(); } break;
       case 'max-cancel': ui.pendingMax = null; render(); break;
-      case 'delete-session': { if (state.current) { toast('Finish or discard the open session first'); break; } if (!d.sure) { ui.confirmDel = d.id; render(); break; } ui.confirmDel = null; const i = state.sessions.findIndex(s => s.id === d.id); if (i >= 0) { const s = state.sessions[i]; const inWeek = sessionsOfWeek().some(x => x.id === s.id); snapshot(`Deleted ${s.dayName} (${fmtDate(s.date)})`, { restoreSession: s }); state.sessions.splice(i, 1); Store.deleteSession(d.id);
+      case 'delete-session': { if (state.current) { toast('Finish or discard the open session first'); break; } if (!d.sure) { ui.confirmDel = d.id; render(); break; } ui.confirmDel = ui.checkin = null; const i = state.sessions.findIndex(s => s.id === d.id); if (i >= 0) { const s = state.sessions[i]; const inWeek = sessionsOfWeek().some(x => x.id === s.id); snapshot(`Deleted ${s.dayName} (${fmtDate(s.date)})`, { restoreSession: s }); state.sessions.splice(i, 1); Store.deleteSession(d.id);
         if (!s.skipped && inBlock(s) && (s.ts || 0) > (state.program.calibBaseTs || 0)) { const lines = [`${s.dayName} (${fmtDate(s.date)}) deleted.`].concat(recalibrateBlock(inWeek ? 'This week\'s review will leave it out.' : null)); lines.forEach(addLog); state.lastReport = { title: 'Session deleted', lines, sessionId: null }; }
         const acc = s.skipped ? [] : reAccessories(s); if (acc.length) { acc.forEach(addLog); if (state.lastReport && state.lastReport.title === 'Session deleted') state.lastReport.lines = state.lastReport.lines.concat(acc); else state.lastReport = { title: 'Session deleted', lines: acc, sessionId: null }; }
         save(); render(); toast(state.undo ? 'Deleted. Undo is at the top of History.' : 'Deleted. Storage is full, so this cannot be undone.'); } break; } // a save that only fits without the Undo copy drops it (Store.saveLocal)
@@ -2840,9 +2854,10 @@
     const e = state.current.exercises[Number(f.dataset.ei)], x = e && e.sets[Number(f.dataset.si)];
     if (a === 'done' && !(x && x.done) && d.ei === f.dataset.ei && d.si === f.dataset.si) { // the tick that logs the set reads the field; "Undo set" does not (A15-AR-01), and the rating's own blur commits only where the browser sends change (A15-AR-03)
       // Except a first weight for sets that have none (an accessory with no plan yet): left uncommitted, it reached no
-      // later set, and each asked "Enter the weight first". It is committed first, as a desktop click does (C1P6-06).
+      // later set, and each asked "Enter the weight first". It is committed first, as a desktop click does (C1P6-06). So is one typed
+      // over a weight the later sets carry: no correction moves those, so they stayed 30 lb over the set just lifted.
       const v = f.dataset.set === 'w' && f.value !== '' && !(f.validity && f.validity.badInput) ? cleanW(f.value) : null, si = Number(f.dataset.si);
-      if (v == null || !x || x.kind !== 'work' || !e.sets.some((y, j) => j > si && !y.done && y.kind === 'work' && y.w == null && y.actualW == null) || oddEntry(e, x, v, null)) return false;
+      if (v == null || !x || x.kind !== 'work' || !e.sets.some((y, j) => j > si && !y.done && y.kind === 'work' && (y.w == null && y.actualW == null || y.carriedFrom != null && y.carriedFrom <= si)) || oddEntry(e, x, v, null)) return false;
     }
     try { f.blur(); } catch (e) { /* ignore */ }
     if (fieldIn && fieldIn.el === f && f.value !== fieldIn.v) commitSet(f); // no change event came on the way out

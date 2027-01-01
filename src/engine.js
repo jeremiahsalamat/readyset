@@ -354,7 +354,11 @@
     const out = { from: was, to: now || 'maintain', eased: false, cleared: false };
     if (now === 'deficit') return out; // an easing pass still running is kept: it does nothing in a deficit, and a mis-tap on the setting must not end it
     if (was !== 'deficit') return out;
-    const ran = (state.sessions || []).some(x => x && !x.skipped && x.energy === 'deficit' && (!since || !x.date || x.date >= since) && x.mesoCount === P.mesoCount && x.blockIdx === P.blockIdx) || !!(state.current && state.current.energy === 'deficit');
+    // Training days only. The easy week that ends a macro already carries the next block's number: one day of it in the deficit cleared
+    // the sets that block remembers (30 a week, 24 then). Nor the days before a break that started the block
+    // again, unless a week reviewed since then ran in one (a second, shorter gap moves blockSince too).
+    const fewer = (x) => x && !x.skipped && !x.isRest && !x.isDeload && x.energy === 'deficit';
+    const ran = (state.sessions || []).some(x => fewer(x) && (!since || !x.date || x.date >= since) && x.mesoCount === P.mesoCount && x.blockIdx === P.blockIdx && !(P.restarted && !P.blockDeficit && (x.ts || 0) <= (P.blockSince || 0))) || !!fewer(state.current);
     if (!ran) return out; // switched on and off again with nothing trained in it: nothing to ease
     for (const k of ['squat', 'bench', 'deadlift', 'acc']) if (P.setAdj[k] > 0) { P.setAdj[k] = 0; out.cleared = true; }
     const pos = position(state);
@@ -580,7 +584,7 @@
           if (mode === 'light') { volF = block.light.vol; intF = block.light.int; }
           else if (mode === 'trim') intF = TUNE.trim.load; // yellow day: a one-step load nudge, sets and reps unchanged
         }
-        const adj = (!rest && !isDeload && !isTest) ? ((P.loadAdj && P.loadAdj[lift]) || 0) : 0;
+        const la = (P.loadAdj && P.loadAdj[lift]) || 0, adj = rest || isTest ? 0 : isDeload ? Math.min(0, la) : la; // a deload keeps a cut (calibration off), or it came out heavier than the week it relieves; an earned jump it leaves out
         if (!rest && !isDeload && !isTest && P.layoffPct) intF *= 1 + P.layoffPct; // after a layoff: a flat cut off every barbell load this week
         let sets = base.sets;
         // Earned extra sets go to the competition lift only (coaches add sets to the main movement,
@@ -682,6 +686,8 @@
         let sets = sch.sets;
         if (!rest && !isDeload && !isTest) { const sa = (P.setAdj && P.setAdj.acc) || 0; sets += mode === 'full' && !deficit ? sa : Math.min(0, sa); sets = Math.max(1, sets + Math.min(0, P.volumeDial || 0)); } // a deficit keeps the written accessory sets (no earned one): cheap to recover from, and they hold the weekly sets per muscle
         sets = Math.max(1, Math.min(ACC_CAP, Math.round(sets * volF + 1e-9)));
+        // Nor more than a training day at this dial: at -2 that day has one set of each, and half of the written three was two.
+        if (rest || isDeload) sets = Math.min(sets, Math.max(1, (rest ? Math.max(...block.accessory.map(x => x.sets)) : sch.sets) + Math.min(0, P.volumeDial || 0)));
         const stored = accWeight(state, exId);
         const accStep = ex.load === 'db' ? (S.dbIncrement > 0 ? S.dbIncrement : 5) : 5;
         // A training week converts the stored weight to this block's rep range; a deload, test or easy week is cut by its own factor.
@@ -1604,9 +1610,9 @@
       L.stallRun = 0;
       const flagged = !!L.macroWasFlagged;
       if (flagged) {
-        for (const b of ['build', 'strength']) { state.learned[b] = state.learned[b] || {}; state.learned[b][k] = Math.max(-1, (state.learned[b][k] || 0) - 1); }
+        let less = false; for (const b of ['build', 'strength']) { const l = state.learned[b] = state.learned[b] || {}, was = l[k] || 0; l[k] = Math.max(-1, was - 1); if (l[k] < was) less = true; }
         out.restWeeks = 2;
-        out.lines.push(`${names[k]} did not move for two macros and was flagged: one set fewer per exercise next macro, two easy weeks first.`);
+        out.lines.push(`${names[k]} did not move for two macros and was flagged: ${less ? 'one set fewer per exercise next macro' : 'its sets are at their fewest already'}, two easy weeks first.`);
       } else if (state.program.macroDialDown) {
         continue; // recovery was already the limiter this macro: no more stimulus
       } else if (!buildHasRoom(state, k)) {
@@ -1639,7 +1645,8 @@
     if (days < 14 && (was.isDeload || was.rest)) { lines.push(`${days} days off: this light week already covers it, so it runs as planned.`); }
     else if (days < 14 && was.isTest) { P.week = Math.max(1, BLOCKS[P.blockIdx].weeks); P.dayIdx = 0; P.layoffPct = -0.05; lines.push(`${days} days off before a test: one more heavy week first, 5% lighter, then the test.`); }
     else if (days < 14) {
-      for (const k of ['squat', 'bench', 'deadlift']) P.setAdj[k] = Math.min(0, P.setAdj[k] || 0);
+      // The time off answers the flags, as a deload taken early does: a lift flagged twice had the week back ask for the deload again.
+      for (const k of ['squat', 'bench', 'deadlift']) { P.setAdj[k] = Math.min(0, P.setAdj[k] || 0); P.flags[k] = Math.min(1, P.flags[k] || 0); }
       P.setAdj.acc = Math.min(0, P.setAdj.acc || 0); const midWeek = P.dayIdx > 0; P.dayIdx = 0; P.layoffPct = -0.05; if (P.easeBack > 0) P.easeBack = easeLength(P); // the week starts again, and so does the second lifts' wait
       lines.push(`${days} days off: ${midWeek ? 'this week starts again' : 'the coming week runs'} 5% lighter with earned sets cleared.`);
     } else if (days < 21) {

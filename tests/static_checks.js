@@ -247,6 +247,7 @@ const TREE = "const a=require('internal/deps/acorn/acorn/dist/acorn');let s='';p
     'const a = (1 + 2) / 3 / 4;\n  // gone\nconst b = `t ${ (a) / 2 } u\n    kept`;\n',
     'const a = 1;\n  /*/\n  still a comment */\nconst b = `\n  x`;\n',
     "const a = `x ${ `y ${ '}' } z` }\n   w`;\n    // gone\nconst r = /[/`]/g;\n",
+    "const u = 'http://a' // b `c\nconst v = `t // kept\n  // kept too ${ u } // kept` // gone\nlet w = 8 / 2 / 1 // x /\n;[u].map(x => x) /* k */ // 'y\n",
   ];
   const PY = ['import sys, json', "s = open(sys.argv[1], encoding='utf-8').read()", "ns = {'__file__': sys.argv[1]}", "exec(s[:s.index('css, body, engine, sanitize')], ns)", 'out = []',
     'for c in json.load(sys.stdin):', "    try: out.append(ns['strip_js'](c, 'case'))", '    except SystemExit: out.append(None)', 'print(json.dumps(out))'].join('\n');

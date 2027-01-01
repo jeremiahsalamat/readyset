@@ -22,7 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2026-12-30 with build `9dcf41aa90ce` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2027-01-01 with build `32fd8be78616` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -30,6 +30,40 @@ into either.
 
 ## Status
 
+- 2027-01-01: all six test suites pass (70,497 / 353 / 1,660 / 1,660 / 64 / 158); page 429,472 B, gzip about 120,800 B
+  (budget 450 KB / 135 KB: about 30 KB is left); build `32fd8be78616`, committed and pushed on 2027-01-01 at the owner's request: on
+  GitHub Pages and on the claude.ai copy.
+- Changes of 2027-01-01 (owner's request: up to five cycles of checks and bug fixes, only what is sound and true; no audit report; three
+  reviewers by agent, one each for the engine, the session screen, and Program / History / Settings, then a fresh one for the whole diff
+  and again for the fixes to its findings; every finding reproduced before it was fixed; tests named TW and UN in the app suite, CY1 to CY5
+  in the engine suite, run against the old code, where they fail). No setting, set table or threshold changed:
+  - **Typed weights.** With one weight typed on set 1 and another on set 2, sets 3 and 4 follow set 2 (they stayed at set 1's, and an
+    accessory's first session stored that number for next time). Sets the fatigue stop took off come back at the weight typed for them
+    when its reading is corrected (a set ticked a rep short and then rated 8 brought them back at the plan's, or lower).
+  - **Undo.** It puts the maxes back exactly as they were, also in a block with sessions an older version read (the re-read under today's
+    rules moved them without a word: 347.5 to 340 in one case); it takes its own lines out of "Why things changed" when two edits end with
+    the same line; and a delete made with a check-in half answered shows the Undo it promises.
+  - **Time off answers the flags** (`layoffAdjust`): after 7 to 13 days off the week back asked for the deload the break had already been.
+  - **Leaving a deficit around an easy week** (`setEnergy`): a day of the easy week that ends a macro counted as the next block trained in a
+    deficit, which cleared the sets that block remembers (30 barbell sets in Build week 1, then 24 or 19).
+  - **Volume dial at -2:** deloads and easy weeks had two sets of each accessory where the training weeks had one; now one.
+  - Smaller: with calibration off a deload keeps the load cut of the weeks it relieves (it was 5 lb heavier); the stall report promises a
+    set fewer only where there is one to take; a skipped test day stays in its test week on the volume card; the longest Eating line in
+    the log is no longer cut off after a reload.
+  - **A smaller page** (`build.py`): comments after code are left out too, as full-line ones were: 458,740 to 429,472 B, about a tenth less to
+    download. The built scripts have the sources' syntax trees, as before.
+  - Checked and sound: 25 kinds of lifter through the real app for up to 46 weeks (`dev/walk/persona.js`): rated honestly or on target the maxes follow true strength, a
+    max typed 20% low or 15% high comes right, the plan comes back from the dial's floor within a macro; a harder rating, a missed set or a
+    worse check-in earns more work only where the minutes one lift gives up go to another, or a set rated just over RPE 6 now counts as
+    evidence (half a percent of cases, known); no stronger lifter gets a lighter bar (1.6 million plans); 1.9 million plans against the released
+    engine (only the accessory sets above changed, none upward); 44 random-use runs; the four tabs, the check-in and the session screen at 402 px.
+  - Left as they are: a set earned in the week back after 7 to 13 days off; clearing or deleting a typed set sends the later ones back to
+    the plan; correcting the weight of a ticked set moves only the sets that carry its weight; rating only one set of a lift a session never raises its max (the guide's rule); aims shown on test lines after a Training
+    Max change in mid-session.
+  - For the owner to decide: a competition, paused or block-pull deadlift pinned as the second lift runs sets of 8 in Build, where the guide
+    says deadlifts use 5-6 (only the deficit deadlift has its own table, `secondaryByEx`). It changes the set tables, so it was not done.
+- Waiting for the owner, from 2027-01-01, on the iPhone: two different weights typed in one exercise, the second one ticked at once; a set
+  ticked a rep short with a typed weight and then rated.
 - 2026-12-30: all six test suites pass (70,485 / 353 / 1,613 / 1,613 / 64 / 156); page 458,740 B, gzip about 134,400 B
   (budget 450 KB / 135 KB: about 1 KB is left); build `9dcf41aa90ce`, committed and pushed on 2026-12-30 on the owner's go-ahead: on GitHub Pages and on the
   claude.ai copy.
@@ -268,8 +302,8 @@ git push
 
 `build.py` checks the page (script hashes in the CSP, no attributed script tags, LF only, size
 budget) before it writes anything, so a failed build leaves the last good files in place.
-The built page leaves out the sources' full-line comments, indentation and blank lines (JS and
-CSS; `src/` keeps them): about 18% of the page and a fifth of its gzip, and without it the page
+The built page leaves out the sources' comments, indentation and blank lines (JS and
+CSS; `src/` keeps them): about a quarter of the text and a third of its gzip, and without it the page
 would be over its 450 KB budget. Lines inside a template
 literal or string are kept as written; a source the stripper cannot follow (an unclosed template,
 a string continued with a backslash) stops the build with the file and line. A `/` right after `if (...)`,
@@ -314,7 +348,8 @@ docs/index.html   standalone app; docs/sw.js (service worker), docs/manifest.web
 tests/            engine_fuzz.js, app_units.js, app_behaviour.js, sw_budget.js, static_checks.js (see Tests)
 dev/sim/          the training simulators (accessory.js: two engines side by side on the self-loaded exercises; sustain.js: two engines side by side with effort rising inside a
                   session); dev/reviews/ the review reports the rules came from
-dev/walk/         random walkers over the real app (walk.js: a lifter's weeks; monkey.js: any control, the screen against a fresh redraw) and
+dev/walk/         random walkers over the real app (walk.js: a lifter's weeks; monkey.js: any control, the screen against a fresh redraw),
+                  persona.js, lifters with one habit each (rates only the last set, trains three days, typed a max too high) for a macro or two, and
                   plandiff.js, every plan of two engines compared; usage in each file's head
 dev/mutate.js     mutation check of the lines changed since the last commit (see Tests)
 dev/artifact_page.py  writes readyset.html as the complete document the claude.ai publisher takes (see Artifact)
