@@ -22,7 +22,7 @@ into either.
 - Published app: https://jeremiahsalamat.github.io/readyset/ (GitHub Pages, `docs/` on `main`). Page file:
   `docs/index.html`, published with `docs/sw.js`, `docs/manifest.webmanifest`, `docs/version.txt` and `docs/icon-*.png`.
 - claude.ai copy: "ReadySet", https://claude.ai/artifact/3nBmAmwFdemozpSyvjyNCB, page file `readyset.html`, published
-  with `icon-180.png`. Republished on 2027-01-01 with build `32fd8be78616` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
+  with `icon-180.png`. Republished on 2027-01-01 with build `115d735b228c` (the same build as `docs/`). The publisher takes a complete HTML document, so the page is wrapped first:
   `python dev/artifact_page.py <a file in this folder>`, publish that file as `index.html`, then delete it.
   Audit 19 suspected this copy had drawn a blank page since 2026-10-26 (the frame guard); the guard lets the claude.ai
   host through, and whether the copy now draws and saves is still to be confirmed by opening it signed in. "Save backup
@@ -30,13 +30,13 @@ into either.
 
 ## Status
 
-- 2027-01-01: all six test suites pass (70,497 / 353 / 1,660 / 1,660 / 64 / 158); page 429,472 B, gzip about 120,800 B
-  (budget 450 KB / 135 KB: about 30 KB is left); build `32fd8be78616`, committed and pushed on 2027-01-01 at the owner's request: on
+- 2027-01-01: all six test suites pass (70,499 / 353 / 1,660 / 1,660 / 64 / 158); page 429,588 B, gzip about 120,800 B
+  (budget 450 KB / 135 KB: about 30 KB is left); build `115d735b228c`, committed and pushed on 2027-01-01 at the owner's request: on
   GitHub Pages and on the claude.ai copy.
 - Changes of 2027-01-01 (owner's request: up to five cycles of checks and bug fixes, only what is sound and true; no audit report; three
   reviewers by agent, one each for the engine, the session screen, and Program / History / Settings, then a fresh one for the whole diff
   and again for the fixes to its findings; every finding reproduced before it was fixed; tests named TW and UN in the app suite, CY1 to CY5
-  in the engine suite, run against the old code, where they fail). No setting, set table or threshold changed:
+  in the engine suite, run against the old code, where they fail). No setting or threshold changed, and one set table, the last item:
   - **Typed weights.** With one weight typed on set 1 and another on set 2, sets 3 and 4 follow set 2 (they stayed at set 1's, and an
     accessory's first session stored that number for next time). Sets the fatigue stop took off come back at the weight typed for them
     when its reading is corrected (a set ticked a rep short and then rated 8 brought them back at the plan's, or lower).
@@ -50,7 +50,7 @@ into either.
   - Smaller: with calibration off a deload keeps the load cut of the weeks it relieves (it was 5 lb heavier); the stall report promises a
     set fewer only where there is one to take; a skipped test day stays in its test week on the volume card; the longest Eating line in
     the log is no longer cut off after a reload.
-  - **A smaller page** (`build.py`): comments after code are left out too, as full-line ones were: 458,740 to 429,472 B, about a tenth less to
+  - **A smaller page** (`build.py`): comments after code are left out too, as full-line ones were: 458,740 to 429,588 B, about a tenth less to
     download. The built scripts have the sources' syntax trees, as before.
   - Checked and sound: 25 kinds of lifter through the real app for up to 46 weeks (`dev/walk/persona.js`): rated honestly or on target the maxes follow true strength, a
     max typed 20% low or 15% high comes right, the plan comes back from the dial's floor within a macro; a harder rating, a missed set or a
@@ -60,8 +60,10 @@ into either.
   - Left as they are: a set earned in the week back after 7 to 13 days off; clearing or deleting a typed set sends the later ones back to
     the plan; correcting the weight of a ticked set moves only the sets that carry its weight; rating only one set of a lift a session never raises its max (the guide's rule); aims shown on test lines after a Training
     Max change in mid-session.
-  - For the owner to decide: a competition, paused or block-pull deadlift pinned as the second lift runs sets of 8 in Build, where the guide
-    says deadlifts use 5-6 (only the deficit deadlift has its own table, `secondaryByEx`). It changes the set tables, so it was not done.
+  - **Sets of 6 for every pinned deadlift in Build** (`secondaryByEx`, the owner's choice the same day, a second build): a competition, paused
+    or block-pull deadlift pinned as the second lift ran 8s where the guide says deadlifts use 5-6; it now has the deficit deadlift's table.
+    Same sets and minutes, 5-7% more weight, about a fifth less total load, equal effort on the last set and never over its cap (22,656 plans);
+    nothing else changed in 373,248 plans. Test CY6.
 - Waiting for the owner, from 2027-01-01, on the iPhone: two different weights typed in one exercise, the second one ticked at once; a set
   ticked a rep short with a typed weight and then rated.
 - 2026-12-30: all six test suites pass (70,485 / 353 / 1,613 / 1,613 / 64 / 156); page 458,740 B, gzip about 134,400 B

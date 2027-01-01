@@ -572,6 +572,7 @@ biceps: ['db_curl', 'machine_curl'],
 delts: ['lateral_raise', 'face_pull'],
 abs: ['hanging_raise', 'cable_crunch'],
 };
+const PULLS_BUILD = [{ sets: 3, reps: 6, pct: 0.80 }, { sets: 3, reps: 6, pct: 0.825 }, { sets: 4, reps: 6, pct: 0.85 }, { sets: 4, reps: 6, pct: 0.875 }];
 const BLOCKS = [
 {
 id: 'build', name: 'Build', focus: 'Muscle and work capacity', weeks: 4, deload: true,
@@ -582,7 +583,7 @@ accessory: [{ sets: 2, reps: 12 }, { sets: 3, reps: 12 }, { sets: 3, reps: 12 },
 plus: 2, light: { vol: 0.5, int: 0.9 }, deloadA: { vol: 0.5, int: 0.9 }, deloadB: { vol: 0.5, int: 0.5 },
 variation: { squat_variation: 'paused_squat', bench_variation: 'close_grip', hinge_variation: 'rdl' },
 variationB: { squat_variation: 'high_bar_squat', bench_variation: 'larsen_press', hinge_variation: 'deficit_deadlift' },
-secondaryByEx: { deficit_deadlift: [{ sets: 3, reps: 6, pct: 0.80 }, { sets: 3, reps: 6, pct: 0.825 }, { sets: 4, reps: 6, pct: 0.85 }, { sets: 4, reps: 6, pct: 0.875 }] },
+secondaryByEx: { deficit_deadlift: PULLS_BUILD, paused_deadlift: PULLS_BUILD, block_pull: PULLS_BUILD, comp_deadlift: PULLS_BUILD },
 },
 {
 id: 'strength', name: 'Strength', focus: 'Heavier, fewer reps', weeks: 3, deload: true,

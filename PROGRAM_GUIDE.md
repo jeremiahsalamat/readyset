@@ -31,6 +31,8 @@ climbs week by week (see "Sets you can finish" below).
 Deadlifts use sets of 5-6 in Build rather than 7-8: the book's hypertrophy range runs 6-10 (p.338),
 and high-rep deadlifts are where form breaks down and lower-back fatigue piles up out of all
 proportion to the stimulus, which is why most coaches keep the pull at the low end of the range.
+That holds for every pull you can pin as the second lift as well (competition, paused, deficit or block pull): 6s, with more weight
+than the 8s would use. The Romanian deadlift keeps its 8s; it is there for hamstring volume.
 
 Intensities live inside the book's zones: hypertrophy 60-75% 1RM for 6-10 reps (p.338), strength
 75-90% for 3-6 reps (p.339), peaking 85-95% for 1-3 reps (p.340). No working set goes above 90%

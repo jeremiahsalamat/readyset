@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-7rZ8YXAFVaWBWs4ndZUJILAlLsJa++64mMsd5ZNfJto=' 'sha256-6j4b0mabOBXs+PiO9gVT12CLalHaMr1yUzEmuL+T9xo=' 'sha256-Oc9t1hYW9tTdjvIPhP4PDODuTCyczxlG5m18PZug8zU=' 'sha256-Ht/+OFeea9soqvT3WUxY4bJs3ffkvY1U/llKXwIQmgg=' 'sha256-myCgPvpz7UKblPsgSt8RG+dvhaAx2YEDzOR8uzFLh+k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-H+/eXONZRKbiVHIpFgVOCcTpA8QvATn1l3V69L5+KU0=' 'sha256-6j4b0mabOBXs+PiO9gVT12CLalHaMr1yUzEmuL+T9xo=' 'sha256-Oc9t1hYW9tTdjvIPhP4PDODuTCyczxlG5m18PZug8zU=' 'sha256-Ht/+OFeea9soqvT3WUxY4bJs3ffkvY1U/llKXwIQmgg=' 'sha256-myCgPvpz7UKblPsgSt8RG+dvhaAx2YEDzOR8uzFLh+k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="readyset-build" content="32fd8be78616">
+<meta name="readyset-build" content="115d735b228c">
 <meta name="readyset-built" content="2027-01-01">
 <title>ReadySet</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -585,6 +585,7 @@ biceps: ['db_curl', 'machine_curl'],
 delts: ['lateral_raise', 'face_pull'],
 abs: ['hanging_raise', 'cable_crunch'],
 };
+const PULLS_BUILD = [{ sets: 3, reps: 6, pct: 0.80 }, { sets: 3, reps: 6, pct: 0.825 }, { sets: 4, reps: 6, pct: 0.85 }, { sets: 4, reps: 6, pct: 0.875 }];
 const BLOCKS = [
 {
 id: 'build', name: 'Build', focus: 'Muscle and work capacity', weeks: 4, deload: true,
@@ -595,7 +596,7 @@ accessory: [{ sets: 2, reps: 12 }, { sets: 3, reps: 12 }, { sets: 3, reps: 12 },
 plus: 2, light: { vol: 0.5, int: 0.9 }, deloadA: { vol: 0.5, int: 0.9 }, deloadB: { vol: 0.5, int: 0.5 },
 variation: { squat_variation: 'paused_squat', bench_variation: 'close_grip', hinge_variation: 'rdl' },
 variationB: { squat_variation: 'high_bar_squat', bench_variation: 'larsen_press', hinge_variation: 'deficit_deadlift' },
-secondaryByEx: { deficit_deadlift: [{ sets: 3, reps: 6, pct: 0.80 }, { sets: 3, reps: 6, pct: 0.825 }, { sets: 4, reps: 6, pct: 0.85 }, { sets: 4, reps: 6, pct: 0.875 }] },
+secondaryByEx: { deficit_deadlift: PULLS_BUILD, paused_deadlift: PULLS_BUILD, block_pull: PULLS_BUILD, comp_deadlift: PULLS_BUILD },
 },
 {
 id: 'strength', name: 'Strength', focus: 'Heavier, fewer reps', weeks: 3, deload: true,

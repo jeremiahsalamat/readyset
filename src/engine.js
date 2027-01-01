@@ -179,6 +179,7 @@
   //   Peak:     primaries 85-90% for 1-3 reps, then a test week (p.340)
   // Week-to-week: +2.5-3% load and 0-1 barbell set in Build, load only in Strength except week 2's
   // third second-lift and accessory set (pp.79-82, 338-339). Accessories take total weekly sets up by 30-40% from week 1 to 2.
+  const PULLS_BUILD = [{ sets: 3, reps: 6, pct: 0.80 }, { sets: 3, reps: 6, pct: 0.825 }, { sets: 4, reps: 6, pct: 0.85 }, { sets: 4, reps: 6, pct: 0.875 }]; // a deadlift variation as Build's second lift
   const BLOCKS = [
     {
       id: 'build', name: 'Build', focus: 'Muscle and work capacity', weeks: 4, deload: true,
@@ -196,8 +197,9 @@
       // strength dose-response sits); the belt squat stays one swap away.
       variation: { squat_variation: 'paused_squat', bench_variation: 'close_grip', hinge_variation: 'rdl' },
       variationB: { squat_variation: 'high_bar_squat', bench_variation: 'larsen_press', hinge_variation: 'deficit_deadlift' },
-      // The deficit pull follows the same reasoning as the deadlift: 6s, not 8s (load up to keep the effort).
-      secondaryByEx: { deficit_deadlift: [{ sets: 3, reps: 6, pct: 0.80 }, { sets: 3, reps: 6, pct: 0.825 }, { sets: 4, reps: 6, pct: 0.85 }, { sets: 4, reps: 6, pct: 0.875 }] },
+      // Every pull from the floor or the blocks follows the deadlift's reasoning as the second lift too: 6s, not 8s (load up to keep the
+      // effort). Until 2027-01-01 only the deficit pull did, and a pinned competition, paused or block pull ran the 8s. The RDL keeps its 8s.
+      secondaryByEx: { deficit_deadlift: PULLS_BUILD, paused_deadlift: PULLS_BUILD, block_pull: PULLS_BUILD, comp_deadlift: PULLS_BUILD },
     },
     {
       id: 'strength', name: 'Strength', focus: 'Heavier, fewer reps', weeks: 3, deload: true,
